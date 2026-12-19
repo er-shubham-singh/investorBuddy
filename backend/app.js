@@ -1,0 +1,29 @@
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const cookieParser = require("cookie-parser");
+const env = require("./config/environment");
+const { notFound, errorHandler } = require("./middleware/error.middleware");
+
+const app = express();
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(cors({ origin: env.clientUrl, credentials: true }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(cookieParser());
+if (env.nodeEnv !== "test") app.use(morgan("dev"));
+
+app.get("/api/v1/health", (req, res) => res.json({ success: true, message: "Investors Buddy API is running" }));
+app.use("/api/v1/auth", require("./routes/auth.routes"));
+app.use("/api/v1/projects", require("./routes/project.routes"));
+app.use("/api/v1/investors", require("./routes/investor.routes"));
+app.use("/api/v1/interests", require("./routes/interest.routes"));
+app.use("/api/v1/cofounders", require("./routes/cofounder.routes"));
+app.use("/api/v1/contact", require("./routes/contact.routes"));
+app.use("/api/v1/admin", require("./routes/admin.routes"));
+
+app.use(notFound);
+app.use(errorHandler);
+
+module.exports = app;

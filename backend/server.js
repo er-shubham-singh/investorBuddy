@@ -1,0 +1,37 @@
+const http = require("http");
+const mongoose = require("mongoose");
+const app = require("./app");
+const env = require("./config/environment");
+const connectDB = require("./config/db");
+const User = require("./models/User");
+const { seed } = require("./seeds/seed");
+
+const server = http.createServer(app);
+
+async function start() {
+  try {
+    await connectDB(env.mongoUri);
+    if (env.nodeEnv !== "test") {
+      const hasDemoInvestor = await User.exists({ email: "nisha@investorsbuddy.com" });
+      if (!hasDemoInvestor) {
+        await seed();
+      }
+    }
+    server.listen(env.port, () => console.log(`Investors Buddy API listening on port ${env.port}`));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
+
+async function shutdown(signal) {
+  console.log(`${signal} received`);
+  await mongoose.disconnect();
+  server.close(() => process.exit(0));
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+if (require.main === module) start();
+
+module.exports = { app, server };
