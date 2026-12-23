@@ -104,6 +104,7 @@ export default function PublicNav() {
   const isUserView = viewMode === "user";
 
   return (
+    <>
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
       <div className="mx-auto max-w-7xl">
         <div className="vuronix-pill-border">
@@ -259,11 +260,13 @@ export default function PublicNav() {
             </div>
           </nav>
         </div>
+      </div>
+    </header>
 
-        {/* Mobile Drawer */}
-        {mobileOpen && (
-          <div className="vuronix-surface fixed inset-0 z-50 flex h-screen w-full flex-col justify-between bg-white/98 backdrop-blur-2xl lg:hidden">
-            <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
+    {/* Mobile Drawer (Rendered outside <header> so fixed inset-0 maps to the true viewport) */}
+    {mobileOpen && (
+      <div className="vuronix-surface fixed inset-0 z-[100] flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-white/98 backdrop-blur-2xl lg:hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-5 py-3.5">
               <Link href="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-teal-400 p-[2px]">
                   <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-slate-900">
@@ -283,7 +286,7 @@ export default function PublicNav() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-6">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
               {user?.role !== "admin" && (
                 <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
                   <button
@@ -344,7 +347,7 @@ export default function PublicNav() {
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/80 px-5 py-4">
+            <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/90 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               {user ? (
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -380,9 +383,8 @@ export default function PublicNav() {
                 </div>
               )}
             </div>
-          </div>
-        )}
       </div>
-    </header>
+    )}
+    </>
   );
 }
