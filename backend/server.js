@@ -17,7 +17,7 @@ async function start() {
         await seed();
       }
     }
-    server.listen(env.port, () => console.log(`Investors Buddy API listening on port ${env.port}`));
+    server.listen(env.port, () => console.log(`Investor Ally API listening on port ${env.port}`));
   } catch (error) {
     console.error(error.message);
     process.exit(1);

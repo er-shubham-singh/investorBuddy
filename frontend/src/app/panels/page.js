@@ -51,7 +51,7 @@ const panels = [
     icon: "Users",
     variant: "glass",
     badge: "Network",
-    description: "Discover active angels, VC firms, family offices, and syndicates backing projects on Investors Buddy.",
+    description: "Discover active angels, VC firms, family offices, and syndicates backing projects on Investor Ally.",
   },
 ];
 

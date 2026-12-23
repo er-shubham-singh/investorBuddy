@@ -374,7 +374,7 @@ export default async function ProjectDetail({ params }) {
               {project.fullDescription ||
                 project.shortDescription ||
                 project.tagline ||
-                `${project.name} is an active ${stageLabel} opportunity in ${project.industry || "technology"} open for investor bids on Investors Buddy.`}
+                `${project.name} is an active ${stageLabel} opportunity in ${project.industry || "technology"} open for investor bids on Investor Ally.`}
             </p>
           </div>
 

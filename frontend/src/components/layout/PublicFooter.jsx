@@ -13,7 +13,7 @@ export default function PublicFooter() {
                   <TiltIcon iconName="Building2" size={15} className="text-indigo-700" />
                 </span>
               </span>
-              <p className="vuronix-gradient-text font-extrabold tracking-tight">INVESTORS BUDDY</p>
+              <p className="vuronix-gradient-text font-extrabold tracking-tight">INVESTOR ALLY</p>
             </div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">
               Global venture discovery and bidding platform connecting ambitious projects across Pre-Seed, Seed, and growth stages with verified investors.
@@ -49,7 +49,7 @@ export default function PublicFooter() {
           </div>
         </div>
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-400 sm:flex-row">
-          <span>© 2026 Investors Buddy. All rights reserved.</span>
+          <span>© 2026 Investor Ally. All rights reserved.</span>
           <span>Independent venture discovery &amp; bidding platform.</span>
         </div>
       </div>

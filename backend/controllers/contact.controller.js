@@ -16,7 +16,7 @@ exports.submit = async (req, res) => {
   });
   res.status(201).json({
     success: true,
-    message: "Thank you for reaching out. Our Investors Buddy team will respond shortly.",
+    message: "Thank you for reaching out. Our Investor Ally team will respond shortly.",
     data: { inquiry },
   });
 };

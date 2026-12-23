@@ -121,7 +121,7 @@ function RegisterFormInner() {
               </span>
             </span>
             <span className="vuronix-gradient-text text-sm font-extrabold tracking-tight sm:text-[15px]">
-              INVESTORS BUDDY
+              INVESTOR ALLY
             </span>
           </Link>
 

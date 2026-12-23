@@ -753,7 +753,7 @@ export default function DashboardPage() {
               </span>
               <div>
                 <span className="block text-sm font-extrabold tracking-tight text-slate-950">
-                  INVESTORS <span className="text-emerald-600">BUDDY</span>
+                  INVESTOR <span className="text-emerald-600">ALLY</span>
                 </span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Investor Panel

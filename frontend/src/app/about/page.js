@@ -10,13 +10,13 @@ export default function AboutPage() {
       <PublicNav />
       <section className="mx-auto max-w-5xl px-5 py-16 md:px-8 md:py-24">
         <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">
-          <TiltIcon iconName="Clock" size={15} className="text-slate-900" /> About Investors Buddy
+          <TiltIcon iconName="Clock" size={15} className="text-slate-900" /> About Investor Ally
         </p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950 md:text-5xl">
           One independent platform connecting promising projects with verified investors.
         </h1>
         <p className="mt-6 text-lg leading-8 text-slate-600">
-          Investors Buddy was built with a clear mission: give ambitious creators a clean, admin-verified marketplace to showcase their projects across <strong>Pre-Seed</strong>, <strong>Seed</strong>, and <strong>growth stages</strong> so investors can discover, evaluate, and bid transparently in <strong>₹ INR</strong>.
+          Investor Ally was built with a clear mission: give ambitious creators a clean, admin-verified marketplace to showcase their projects across <strong>Pre-Seed</strong>, <strong>Seed</strong>, and <strong>growth stages</strong> so investors can discover, evaluate, and bid transparently in <strong>₹ INR</strong>.
         </p>
 
         <div className="mt-12 grid gap-6 md:grid-cols-3">

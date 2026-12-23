@@ -115,7 +115,7 @@ export default function InvestorOnboardModal() {
                 <TiltIcon iconName="CheckCircle2" variant="emerald" float size={28} className="mx-auto h-14 w-14" />
                 <h3 className="mt-4 text-2xl font-semibold text-slate-950">Global Investor Profile Active</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Your investor thesis is live on Investors Buddy. You can now explore and bid on verified projects across every stage.
+                  Your investor thesis is live on Investor Ally. You can now explore and bid on verified projects across every stage.
                 </p>
                 <div className="mt-6 flex justify-center gap-3">
                   <button

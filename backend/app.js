@@ -14,7 +14,7 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
 if (env.nodeEnv !== "test") app.use(morgan("dev"));
 
-app.get("/api/v1/health", (req, res) => res.json({ success: true, message: "Investors Buddy API is running" }));
+app.get("/api/v1/health", (req, res) => res.json({ success: true, message: "Investor Ally API is running" }));
 app.use("/api/v1/auth", require("./routes/auth.routes"));
 app.use("/api/v1/projects", require("./routes/project.routes"));
 app.use("/api/v1/investors", require("./routes/investor.routes"));

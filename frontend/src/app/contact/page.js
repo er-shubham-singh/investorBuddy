@@ -51,7 +51,7 @@ export default function ContactPage() {
     <main className="min-h-screen bg-slate-50">
       <PublicNav />
       <section className="mx-auto max-w-3xl px-5 py-16 md:px-8">
-        <p className="text-sm font-semibold text-emerald-700">Investors Buddy</p>
+        <p className="text-sm font-semibold text-emerald-700">Investor Ally</p>
         <h1 className="mt-2 text-4xl font-semibold text-slate-950">Contact our team</h1>
         <p className="mt-2 text-sm text-slate-600">
           Reach out regarding project listings, investor onboarding, bidding support, or partnerships.

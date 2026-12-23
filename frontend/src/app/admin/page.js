@@ -37,7 +37,7 @@ export default function AdminDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
         <div>
           <h1 className="text-xl font-semibold text-slate-950">Ecosystem Command Center</h1>
-          <p className="text-xs text-slate-500">Projects, approvals, bids, and investor activity across Investors Buddy</p>
+          <p className="text-xs text-slate-500">Projects, approvals, bids, and investor activity across Investor Ally</p>
         </div>
         <Link
           href="/admin/projects/create"

@@ -70,7 +70,7 @@ export default async function StartupsPage({ searchParams }) {
             <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
             <p className="mt-3 font-semibold text-slate-900">No matching startups found</p>
             <p className="mt-2 text-sm text-slate-500">
-              Try clearing a filter or register a new startup on Investors Buddy.
+              Try clearing a filter or register a new startup on Investor Ally.
             </p>
             <div className="mt-5 flex justify-center gap-3">
               <Link href="/startups" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">

@@ -2,7 +2,7 @@ import "./globals.css";
 import ToastProvider from "@/components/ui/ToastProvider";
 
 export const metadata = {
-  title: "Investors Buddy",
+  title: "Investor Ally",
   description: "Where startups meet the right investors.",
 };
 

@@ -116,7 +116,7 @@ export default function PublicNav() {
                 </span>
               </span>
               <span className="vuronix-gradient-text whitespace-nowrap text-sm font-extrabold tracking-tight sm:text-[15px]">
-                INVESTORS BUDDY
+                INVESTOR ALLY
               </span>
             </Link>
 
@@ -271,7 +271,7 @@ export default function PublicNav() {
                   </span>
                 </span>
                 <span className="vuronix-gradient-text text-sm font-extrabold tracking-tight">
-                  INVESTORS BUDDY
+                  INVESTOR ALLY
                 </span>
               </Link>
               <button

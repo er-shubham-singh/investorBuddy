@@ -28,7 +28,7 @@ export async function openRazorpayCheckout({
   orderId,
   amount,
   currency = "INR",
-  name = "Investors Buddy",
+  name = "Investor Ally",
   description,
   prefill = {},
   notes = {},

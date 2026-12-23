@@ -201,7 +201,7 @@ export default function ProjectPaymentModal({
         orderId: data.orderId,
         amount: data.amount,
         currency: data.currency || "INR",
-        name: "Investors Buddy",
+        name: "Investor Ally",
         description: `${data.plan.name} — ${data.project.name}${data.couponCode ? ` (${data.couponCode})` : ""}`,
         prefill: data.prefill,
         notes: {

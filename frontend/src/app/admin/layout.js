@@ -75,11 +75,11 @@ export default function AdminLayout({ children }) {
           <div className="flex items-center justify-between gap-3">
             <Link href="/admin" className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 font-bold text-slate-950">
-                IB
+                IA
               </span>
               <div>
                 <span className="block font-semibold">Admin Console</span>
-                <span className="block text-[10px] text-emerald-300">Investors Buddy</span>
+                <span className="block text-[10px] text-emerald-300">Investor Ally</span>
               </div>
             </Link>
             <button

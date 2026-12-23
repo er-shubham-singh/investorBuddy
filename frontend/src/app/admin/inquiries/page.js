@@ -344,7 +344,7 @@ export default function AdminInquiriesPage() {
 
                       <a
                         href={`mailto:${item.email}?subject=${encodeURIComponent(
-                          `Re: ${formatInquiryType(item.inquiryType)} — Investors Buddy`,
+                          `Re: ${formatInquiryType(item.inquiryType)} — Investor Ally`,
                         )}`}
                         className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
                       >

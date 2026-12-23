@@ -39,7 +39,7 @@ export function ButtonLoader({ label = "Loading...", tone = "white", size = "sm"
   );
 }
 
-export function PageLoader({ title = "Loading Investors Buddy", subtitle = "Please wait a moment...", fullScreen = true }) {
+export function PageLoader({ title = "Loading Investor Ally", subtitle = "Please wait a moment...", fullScreen = true }) {
   return (
     <div
       className={`flex flex-col items-center justify-center px-5 py-12 ${
@@ -51,7 +51,7 @@ export function PageLoader({ title = "Loading Investors Buddy", subtitle = "Plea
           <span className="absolute inset-0 animate-ping rounded-full bg-indigo-400/20" />
           <span className="absolute inset-1 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600 border-r-emerald-500" />
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-950 text-xs font-extrabold tracking-tight text-emerald-300 shadow">
-            IB
+            IA
           </span>
         </div>
         <p className="mt-5 text-base font-semibold text-slate-950">{title}</p>

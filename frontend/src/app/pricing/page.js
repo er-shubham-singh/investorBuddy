@@ -39,7 +39,7 @@ const FAQS = [
   },
   {
     q: "Is investor bidding free or paid?",
-    a: "Listing fees apply only to startups adding a project to Investors Buddy. Verified investors can browse deals and place bids in ₹ INR.",
+    a: "Listing fees apply only to startups adding a project to Investor Ally. Verified investors can browse deals and place bids in ₹ INR.",
   },
 ];
 

@@ -303,7 +303,7 @@ function SubmitStartupInner() {
             <TiltIcon iconName="Rocket" size={13} /> {editingProject ? "Edit Project Details" : "Add Your Project / Startup"}
           </span>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 md:text-4xl">
-            {editingProject ? `Update ${editingProject.name}` : "Add your project to Investors Buddy"}
+            {editingProject ? `Update ${editingProject.name}` : "Add your project to Investor Ally"}
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             Add your project thumbnail, live website URL, stage (`Pre-Seed` / `Seed` / etc.), and pitch details.{" "}
