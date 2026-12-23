@@ -39,7 +39,7 @@ export default async function InvestorsPage({ searchParams }) {
               Worldwide capital backing every stage
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Angels, VC firms, family offices, and global syndicates actively exploring Recoz Innovations ventures and independent startups.
+              Angels, VC firms, family offices, and syndicates actively discovering and bidding on verified projects.
             </p>
           </div>
           <InvestorOnboardModal />

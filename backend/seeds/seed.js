@@ -8,6 +8,7 @@ const Investor = require("../models/Investor");
 const Cofounder = require("../models/Cofounder");
 const Category = require("../models/Category");
 const InvestmentInterest = require("../models/InvestmentInterest");
+const { syncProjectBidStats } = require("../utils/bidStats");
 
 async function seed() {
   if (mongoose.connection.readyState === 0) {
@@ -48,23 +49,23 @@ async function seed() {
 
   const projects = [
     {
-      name: "RecozPay AI",
+      name: "RicozPay AI",
       slug: "recozpay-ai",
       tagline: "Autonomous cross-border treasury & B2B settlement engine",
-      shortDescription: "Flagship Recoz Innovations fintech powering instant multi-currency B2B settlements and FX hedging for emerging market exporters.",
-      fullDescription: "Born inside Recoz Innovations, RecozPay AI automates cross-border invoice settlement, compliance verification, and real-time treasury yield optimization across 28 currencies.",
+      shortDescription: "Flagship Ricoz Innovations fintech powering instant multi-currency B2B settlements and FX hedging for emerging market exporters.",
+      fullDescription: "Born inside Ricoz Innovations, RicozPay AI automates cross-border invoice settlement, compliance verification, and real-time treasury yield optimization across 28 currencies.",
       industry: "FinTech",
       category: savedCategories["FinTech"]._id,
       location: "Bangalore, India & London, UK",
       foundedYear: 2022,
       website: "https://recozinnovations.com",
       originType: "recoz",
-      cohortName: "Recoz Innovations Cohort I",
+      cohortName: "Ricoz Innovations Cohort I",
       lifecycleStage: "Multi-Round Funded",
       stage: "Series A",
       roundsRaisedCount: 3,
       fundingRounds: [
-        { roundName: "Angel & Studio Pre-Seed", stage: "Pre-Seed", amountRaised: 350000, valuation: 2500000, date: "2023-02", leadInvestors: ["Recoz Innovations Studio"], notes: "Initial product build and regulatory sandbox entry." },
+        { roundName: "Angel & Studio Pre-Seed", stage: "Pre-Seed", amountRaised: 350000, valuation: 2500000, date: "2023-02", leadInvestors: ["Ricoz Innovations Studio"], notes: "Initial product build and regulatory sandbox entry." },
         { roundName: "Seed Round", stage: "Seed", amountRaised: 1400000, valuation: 8000000, date: "2024-03", leadInvestors: ["Meridian Ventures", "Nisha Rao"], notes: "Scaled to 180 enterprise exporters." },
         { roundName: "Series A Bridge", stage: "Series A", amountRaised: 3250000, valuation: 22000000, date: "2025-11", leadInvestors: ["Northstar Global Capital"], notes: "Expanded UK & MENA settlement corridors." },
       ],
@@ -79,10 +80,10 @@ async function seed() {
       problemStatement: "Cross-border B2B exporters lose 3-5% on FX spreads and wait days for settlement reconciliation.",
       proposedSolution: "AI-routed local liquidity rails with automated compliance and instant T+0 payouts.",
       businessModel: "0.35% transaction fee + SaaS treasury tier",
-      uniqueValueProposition: "Licensed multi-corridor rails incubated within Recoz Innovations.",
+      uniqueValueProposition: "Licensed multi-corridor rails incubated within Ricoz Innovations.",
       marketOpportunity: "$18T global B2B cross-border trade volume.",
-      founder: { name: "Rohan Verma", designation: "Founder & CEO (Recoz Venture Lead)", bio: "Former payments architect scaling institutional settlement systems across APAC & EMEA." },
-      tags: ["Recoz Flagship", "Cross-Border", "Treasury AI"],
+      founder: { name: "Rohan Verma", designation: "Founder & CEO (Ricoz Venture Lead)", bio: "Former payments architect scaling institutional settlement systems across APAC & EMEA." },
+      tags: ["Ricoz Flagship", "Cross-Border", "Treasury AI"],
       status: "published",
       isFeatured: true,
       isVerified: true,
@@ -100,12 +101,12 @@ async function seed() {
       foundedYear: 2024,
       website: "https://example.com",
       originType: "recoz",
-      cohortName: "Recoz Innovations AI Lab",
+      cohortName: "Ricoz Innovations AI Lab",
       lifecycleStage: "In-Market",
       stage: "Seed",
       roundsRaisedCount: 1,
       fundingRounds: [
-        { roundName: "Pre-Seed Studio Grant", stage: "Pre-Seed", amountRaised: 420000, valuation: 3500000, date: "2025-04", leadInvestors: ["Recoz Innovations", "Meridian Ventures"], notes: "Launched production SDK and first 25 enterprise teams." },
+        { roundName: "Pre-Seed Studio Grant", stage: "Pre-Seed", amountRaised: 420000, valuation: 3500000, date: "2025-04", leadInvestors: ["Ricoz Innovations", "Meridian Ventures"], notes: "Launched production SDK and first 25 enterprise teams." },
       ],
       fundingRequired: 1500000,
       fundingRaised: 420000,
@@ -121,7 +122,7 @@ async function seed() {
       uniqueValueProposition: "Explainable, model-agnostic AI operations with zero vendor lock-in.",
       marketOpportunity: "Enterprise AI infrastructure spend is compounding at 42% CAGR.",
       founder: { name: "Aarav Mehta", designation: "Co-founder & CEO", bio: "AI platform operator and former distributed infrastructure engineer." },
-      tags: ["Recoz Portfolio", "LLMOps", "Enterprise AI"],
+      tags: ["Ricoz Portfolio", "LLMOps", "Enterprise AI"],
       status: "published",
       isFeatured: true,
       isVerified: true,
@@ -131,14 +132,14 @@ async function seed() {
       name: "EcoVolt Grid",
       slug: "ecovolt-grid",
       tagline: "Smart microgrid firmware & EV load balancing MVP",
-      shortDescription: "Recoz Innovations hardware-software MVP enabling commercial solar parks to dynamically balance EV fast chargers.",
+      shortDescription: "Ricoz Innovations hardware-software MVP enabling commercial solar parks to dynamically balance EV fast chargers.",
       fullDescription: "EcoVolt Grid is completing live pilot validation across 4 commercial charging depots, cutting peak transformer overload by 44%.",
       industry: "CleanTech",
       category: savedCategories["CleanTech"]._id,
       location: "Pune, India",
       foundedYear: 2025,
       originType: "recoz",
-      cohortName: "Recoz Innovations Climate Cohort",
+      cohortName: "Ricoz Innovations Climate Cohort",
       lifecycleStage: "MVP",
       stage: "MVP",
       roundsRaisedCount: 0,
@@ -156,8 +157,8 @@ async function seed() {
       businessModel: "Hardware lease + SaaS per charger",
       uniqueValueProposition: "Drop-in retrofit compatible with OCPP 2.0 chargers in under 2 hours.",
       marketOpportunity: "Commercial EV charging infrastructure across India & Southeast Asia.",
-      founder: { name: "Rohan Verma", designation: "Venture Builder, Recoz Innovations", bio: "Clean energy systems engineer building pragmatic grid software." },
-      tags: ["MVP", "EV Infrastructure", "Recoz Innovations"],
+      founder: { name: "Rohan Verma", designation: "Venture Builder, Ricoz Innovations", bio: "Clean energy systems engineer building pragmatic grid software." },
+      tags: ["MVP", "EV Infrastructure", "Ricoz Innovations"],
       status: "published",
       isFeatured: false,
       isVerified: true,
@@ -168,18 +169,18 @@ async function seed() {
       slug: "neuropulse-health",
       tagline: "Continuous remote cardiac & sleep recovery intelligence",
       shortDescription: "Clinical-grade wearable analytics helping cardiology clinics prevent hospital readmissions.",
-      fullDescription: "Incubated at Recoz Innovations, NeuroPulse Health integrates directly with hospital EHRs to flag early arrhythmia and sleep-apnea anomalies.",
+      fullDescription: "Incubated at Ricoz Innovations, NeuroPulse Health integrates directly with hospital EHRs to flag early arrhythmia and sleep-apnea anomalies.",
       industry: "HealthTech",
       category: savedCategories["HealthTech"]._id,
       location: "Hyderabad, India",
       foundedYear: 2024,
       originType: "recoz",
-      cohortName: "Recoz Health Studio",
+      cohortName: "Ricoz Health Studio",
       lifecycleStage: "In-Market",
       stage: "Pre-Seed",
       roundsRaisedCount: 1,
       fundingRounds: [
-        { roundName: "Angel Pre-Seed", stage: "Pre-Seed", amountRaised: 300000, valuation: 2800000, date: "2025-01", leadInvestors: ["Recoz Innovations", "Dr. Kavita Nair"], notes: "Completed clinical validation with 1,200 patients." },
+        { roundName: "Angel Pre-Seed", stage: "Pre-Seed", amountRaised: 300000, valuation: 2800000, date: "2025-01", leadInvestors: ["Ricoz Innovations", "Dr. Kavita Nair"], notes: "Completed clinical validation with 1,200 patients." },
       ],
       fundingRequired: 900000,
       fundingRaised: 300000,
@@ -195,7 +196,7 @@ async function seed() {
       uniqueValueProposition: "Validated clinical accuracy with seamless EHR integration.",
       marketOpportunity: "$45B global remote patient monitoring market.",
       founder: { name: "Dr. Ananya Rao", designation: "Founder & Chief Medical Officer", bio: "Cardiology researcher and digital health entrepreneur." },
-      tags: ["HealthTech", "In-Market", "Recoz Innovations"],
+      tags: ["HealthTech", "In-Market", "Ricoz Innovations"],
       status: "published",
       isFeatured: true,
       isVerified: true,
@@ -383,8 +384,31 @@ async function seed() {
   ];
 
   const savedProjects = {};
+  const defaultBidMetaBySlug = {
+    "recozpay-ai": { bidType: "Equity", bidStatus: "open", minBidAmount: 100000, adminBidAdjustCount: 12, adminBidAdjustAmount: 2400000 },
+    "aster-labs": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 7, adminBidAdjustAmount: 480000 },
+    "ecovolt-grid": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 5, adminBidAdjustAmount: 115000 },
+    "neuropulse-health": { bidType: "Convertible Note", bidStatus: "closing_soon", minBidAmount: 25000, adminBidAdjustCount: 6, adminBidAdjustAmount: 310000 },
+    "ledgerly": { bidType: "Equity", bidStatus: "open", minBidAmount: 250000, adminBidAdjustCount: 14, adminBidAdjustAmount: 4200000 },
+    "greengrid": { bidType: "Equity", bidStatus: "open", minBidAmount: 20000, adminBidAdjustCount: 4, adminBidAdjustAmount: 195000 },
+    "cartflow-studio": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 3, adminBidAdjustAmount: 65000 },
+    "orbital-freight": { bidType: "Equity", bidStatus: "closing_soon", minBidAmount: 100000, adminBidAdjustCount: 9, adminBidAdjustAmount: 1850000 },
+    "quantshield-cyber": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 2, adminBidAdjustAmount: 75000 },
+  };
   for (const data of projects) {
-    const project = await Project.findOneAndUpdate({ slug: data.slug }, data, { upsert: true, returnDocument: "after", runValidators: true });
+    const bidMeta = defaultBidMetaBySlug[data.slug] || {
+      bidType: "Equity",
+      bidStatus: "open",
+      minBidAmount: data.minTicketSize || 10000,
+      adminBidAdjustCount: 0,
+      adminBidAdjustAmount: 0,
+    };
+    const normalizedStage = data.stage === "MVP" ? "Pre-Seed" : data.stage;
+    const project = await Project.findOneAndUpdate(
+      { slug: data.slug },
+      { ...data, stage: normalizedStage, ...bidMeta },
+      { upsert: true, returnDocument: "after", runValidators: true },
+    );
     savedProjects[data.slug] = project;
   }
 
@@ -402,7 +426,7 @@ async function seed() {
       ticketSize: { min: 50000, max: 500000 },
       location: "Mumbai, India",
       geographicPreferences: ["India", "Southeast Asia", "Global Remote"],
-      portfolio: ["RecozPay AI", "Ledgerly", "Aster Labs"],
+      portfolio: ["RicozPay AI", "Ledgerly", "Aster Labs"],
       dealsCompleted: 14,
       isGlobalPartner: true,
       isVerified: true,
@@ -420,7 +444,7 @@ async function seed() {
       ticketSize: { min: 500000, max: 5000000 },
       location: "Singapore",
       geographicPreferences: ["Asia-Pacific", "India", "Europe"],
-      portfolio: ["Aster Labs", "RecozPay AI", "OrbitalFreight"],
+      portfolio: ["Aster Labs", "RicozPay AI", "OrbitalFreight"],
       dealsCompleted: 31,
       isGlobalPartner: true,
       isVerified: true,
@@ -455,7 +479,7 @@ async function seed() {
       ticketSize: { min: 2000000, max: 15000000 },
       location: "London, UK",
       geographicPreferences: ["Europe", "North America", "India", "MENA"],
-      portfolio: ["RecozPay AI", "Ledgerly"],
+      portfolio: ["RicozPay AI", "Ledgerly"],
       dealsCompleted: 27,
       isGlobalPartner: true,
       isVerified: true,
@@ -482,7 +506,7 @@ async function seed() {
     await Investor.findOneAndUpdate({ name: data.name }, data, { upsert: true, returnDocument: "after", runValidators: true });
   }
 
-  // Seed rich Co-Founder Profiles (both Recoz-aligned & external builders)
+  // Seed rich Co-Founder Profiles (both Ricoz-aligned & external builders)
   const cofounders = [
     {
       user: savedUsers["kabir@investorsbuddy.com"]._id,
@@ -491,7 +515,7 @@ async function seed() {
       experience: "9 years architecting high-throughput payment switches and core banking APIs across India & Singapore.",
       industries: ["FinTech", "AI & Data"],
       location: "Bangalore, India",
-      startupInterests: ["Recoz Innovations Ventures", "Cross-Border Payments", "AI Treasury"],
+      startupInterests: ["Ricoz Innovations Ventures", "Cross-Border Payments", "AI Treasury"],
       availability: "Full-time",
       status: "published",
     },
@@ -524,7 +548,7 @@ async function seed() {
       experience: "8+ years building distributed AI platforms and enterprise developer tools.",
       industries: ["AI & Data", "SaaS"],
       location: "Bangalore, India",
-      startupInterests: ["Developer tools", "Enterprise AI", "Recoz Innovations Ventures"],
+      startupInterests: ["Developer tools", "Enterprise AI", "Ricoz Innovations Ventures"],
       availability: "Full-time",
       status: "published",
     },
@@ -558,7 +582,7 @@ async function seed() {
       ticketAmount: 250000,
       equityPercent: 2.1,
       stageInterest: "Seed",
-      message: "Backed RecozPay AI in Seed and participating in Series A bridge expansion.",
+      message: "Backed RicozPay AI in Seed and participating in Series A bridge expansion.",
       requestDataRoom: true,
       status: "invested",
       investedAt: new Date("2024-03-18"),
@@ -574,7 +598,7 @@ async function seed() {
       ticketAmount: 120000,
       equityPercent: 1.6,
       stageInterest: "Seed",
-      message: "Strong engineering team inside Recoz AI Lab with impressive enterprise retention.",
+      message: "Strong engineering team inside Ricoz AI Lab with impressive enterprise retention.",
       requestDataRoom: true,
       status: "invested",
       investedAt: new Date("2025-05-10"),
@@ -676,14 +700,20 @@ async function seed() {
   ];
 
   for (const item of seededInterests) {
+    const projSlug = Object.keys(savedProjects).find((k) => String(savedProjects[k]._id) === String(item.project));
+    const bidType = projSlug && defaultBidMetaBySlug[projSlug]?.bidType ? defaultBidMetaBySlug[projSlug].bidType : "Equity";
     await InvestmentInterest.findOneAndUpdate(
       { project: item.project, investorEmail: item.investorEmail },
-      item,
+      { ...item, bidType, source: "investor" },
       { upsert: true, returnDocument: "after", runValidators: true },
     );
   }
 
-  console.log("Seed completed: 10 users (Admin, Founders, 3 Investors, 3 Co-Founders), 9 projects, 5 global investors, 5 co-founders, 8 portfolio investments");
+  for (const proj of Object.values(savedProjects)) {
+    await syncProjectBidStats(proj._id);
+  }
+
+  console.log("Seed completed: 10 users, 9 projects (with Pre-Seed/Seed/Series stages & bid counts), 5 global investors, 5 co-founders, 8 portfolio bids");
 }
 
 if (require.main === module) {

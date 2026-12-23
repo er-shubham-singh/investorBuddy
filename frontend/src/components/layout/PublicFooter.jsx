@@ -16,42 +16,41 @@ export default function PublicFooter() {
               <p className="vuronix-gradient-text font-extrabold tracking-tight">INVESTORS BUDDY</p>
             </div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">
-              Global venture discovery uniting Recoz Innovations portfolio companies and independent startups worldwide across MVP, In-Market, and Multi-Round growth stages.
+              Global venture discovery and bidding platform connecting ambitious projects across Pre-Seed, Seed, and growth stages with verified investors.
             </p>
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-900">Marketplace</p>
             <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/startups" className="hover:text-indigo-600">All Startups</Link>
-              <Link href="/startups?originType=recoz" className="hover:text-indigo-600">Recoz Innovations</Link>
-              <Link href="/startups?lifecycleStage=MVP" className="hover:text-indigo-600">MVP Stage Deals</Link>
-              <Link href="/startups?lifecycleStage=Multi-Round+Funded" className="hover:text-indigo-600">Multi-Round Winners</Link>
+              <Link href="/startups" className="hover:text-indigo-600">All Projects</Link>
+              <Link href="/startups?stage=Pre-Seed" className="hover:text-indigo-600">Pre-Seed Deals</Link>
+              <Link href="/startups?stage=Seed" className="hover:text-indigo-600">Seed Deals</Link>
+              <Link href="/startups?lifecycleStage=Multi-Round+Funded" className="hover:text-indigo-600">Multi-Round Projects</Link>
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Ecosystem</p>
+            <p className="text-sm font-semibold text-slate-900">Platform</p>
             <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/investors" className="hover:text-indigo-600">Global Investors</Link>
-              <Link href="/submit-startup" className="hover:text-indigo-600">Register Startup</Link>
-              <Link href="/co-founders" className="hover:text-indigo-600">Find Co-Founder</Link>
-              <Link href="/about" className="hover:text-indigo-600">About Recoz & IB</Link>
+              <Link href="/investors" className="hover:text-indigo-600">Investors</Link>
+              <Link href="/submit-startup" className="hover:text-indigo-600">Add Project</Link>
+              <Link href="/my-projects" className="hover:text-indigo-600">My Projects</Link>
+              <Link href="/about" className="hover:text-indigo-600">About Us</Link>
               <Link href="/contact" className="font-medium text-indigo-600 hover:underline">Contact Us</Link>
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Dedicated Panels</p>
+            <p className="text-sm font-semibold text-slate-900">Account</p>
             <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
+              <Link href="/login" className="hover:text-indigo-600">Sign In</Link>
+              <Link href="/register" className="hover:text-indigo-600">Create Investor Account</Link>
               <Link href="/investor-panel" className="hover:text-indigo-600">Investor Panel</Link>
-              <Link href="/founder-panel" className="hover:text-indigo-600">Founder Panel</Link>
-              <Link href="/cofounder-panel" className="hover:text-indigo-600">Co-Founder Panel</Link>
-              <Link href="/recoz-panel" className="hover:text-indigo-600">Recoz Studio Panel</Link>
               <Link href="/admin" className="hover:text-indigo-600">Admin Console</Link>
             </div>
           </div>
         </div>
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-400 sm:flex-row">
-          <span>© 2026 Investors Buddy · Powered by Recoz Innovations.</span>
-          <span>Open to global investors & external founders worldwide.</span>
+          <span>© 2026 Investors Buddy. All rights reserved.</span>
+          <span>Independent venture discovery &amp; bidding platform.</span>
         </div>
       </div>
     </footer>

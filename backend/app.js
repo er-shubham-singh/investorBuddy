@@ -21,6 +21,9 @@ app.use("/api/v1/investors", require("./routes/investor.routes"));
 app.use("/api/v1/interests", require("./routes/interest.routes"));
 app.use("/api/v1/cofounders", require("./routes/cofounder.routes"));
 app.use("/api/v1/contact", require("./routes/contact.routes"));
+app.use("/api/v1/notifications", require("./routes/notification.routes"));
+app.use("/api/v1/upload", require("./routes/upload.routes"));
+app.use("/api/v1/payments", require("./routes/payment.routes"));
 app.use("/api/v1/admin", require("./routes/admin.routes"));
 
 app.use(notFound);

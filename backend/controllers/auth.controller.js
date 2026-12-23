@@ -1,5 +1,20 @@
 const User = require("../models/User");
+const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
+const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
+const { computeProfileCompletion } = require("../utils/notifications");
+
+function normalizePhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+function isValidPhone(normalized) {
+  return /^\d{7,15}$/.test(normalized);
+}
 
 function setTokenCookie(res, token) {
   res.cookie("token", token, {
@@ -10,26 +25,183 @@ function setTokenCookie(res, token) {
   });
 }
 
+function serializeUser(user) {
+  const completion = computeProfileCompletion(user);
+  return {
+    id: user._id,
+    _id: user._id,
+    name: user.name,
+    email: user.email || "",
+    role: user.role,
+    avatar: user.avatar || "",
+    phone: user.phone || "",
+    bio: user.bio || "",
+    location: user.location || "",
+    company: user.company || "",
+    designation: user.designation || "",
+    linkedin: user.linkedin || "",
+    website: user.website || "",
+    authProvider: user.authProvider || "local",
+    profileCompletion: completion.percentage,
+    missingProfileFields: completion.missingFields,
+  };
+}
+
 exports.register = async (req, res) => {
-  const { name, email, password, role } = req.body;
-  if (!name || !email || !password) return res.status(400).json({ success: false, message: "Name, email and password are required" });
-  if (await User.findOne({ email })) return res.status(409).json({ success: false, message: "Email is already registered" });
-  const safeRole = ["founder", "investor", "cofounder"].includes(role) ? role : "founder";
-  const user = await User.create({ name, email, password, role: safeRole });
+  const { name, identifier, email, phone, password, accountType, role } = req.body || {};
+  const cleanName = String(name || "").trim();
+  const rawIdentifier = String(identifier || "").trim();
+
+  let cleanEmail = String(email || "").trim().toLowerCase();
+  let cleanPhone = String(phone || "").trim();
+
+  if (rawIdentifier && !cleanEmail && !cleanPhone) {
+    if (rawIdentifier.includes("@")) {
+      cleanEmail = rawIdentifier.toLowerCase();
+    } else {
+      cleanPhone = rawIdentifier;
+    }
+  }
+
+  if (!cleanName || !password) {
+    return res.status(400).json({ success: false, message: "Full name and password are required" });
+  }
+  if (!cleanEmail && !cleanPhone) {
+    return res.status(400).json({ success: false, message: "Please provide either an email address or a mobile number" });
+  }
+  if (String(password).length < 8) {
+    return res.status(400).json({ success: false, message: "Password must be at least 8 characters long" });
+  }
+
+  if (cleanEmail) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address" });
+    }
+    if (await User.findOne({ email: cleanEmail })) {
+      return res.status(409).json({ success: false, message: "Email address is already registered" });
+    }
+  }
+
+  let phoneNormalized;
+  if (cleanPhone) {
+    const normalized = normalizePhone(cleanPhone);
+    if (!isValidPhone(normalized)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid mobile number (7–15 digits)" });
+    }
+    const existingPhone = await User.findOne({ phoneNormalized: normalized });
+    if (existingPhone) {
+      return res.status(409).json({ success: false, message: "Mobile number is already registered" });
+    }
+    phoneNormalized = normalized;
+  }
+
+  // Strictly allow only "user" or "investor" on public registration (never admin/founder/cofounder)
+  const requested = String(accountType || role || "user").toLowerCase();
+  const safeRole = requested === "investor" ? "investor" : "user";
+  const userData = {
+    name: cleanName,
+    password,
+    role: safeRole,
+    authProvider: "local",
+    phone: cleanPhone,
+  };
+  if (cleanEmail) userData.email = cleanEmail;
+  if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
+
+  const user = await User.create(userData);
   const token = generateToken(user);
   setTokenCookie(res, token);
-  res.status(201).json({ success: true, message: "Account created", data: { user: { id: user._id, name: user.name, email: user.email, role: user.role }, token } });
+  res.status(201).json({ success: true, message: "Account created", data: { user: serializeUser(user), token } });
 };
 
 exports.login = async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ success: false, message: "Email and password are required" });
-  const user = await User.findOne({ email }).select("+password");
-  if (!user || !(await user.comparePassword(password))) return res.status(401).json({ success: false, message: "Invalid email or password" });
+  const { identifier, email, phone, password } = req.body || {};
+  const rawIdentifier = String(identifier || email || phone || "").trim();
+  if (!rawIdentifier || !password) {
+    return res.status(400).json({ success: false, message: "Email or mobile number and password are required" });
+  }
+
+  let user = null;
+  if (rawIdentifier.includes("@")) {
+    user = await User.findOne({ email: rawIdentifier.toLowerCase() }).select("+password");
+  } else {
+    const normalized = normalizePhone(rawIdentifier);
+    if (!isValidPhone(normalized)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address or mobile number" });
+    }
+    user = await User.findOne({ phoneNormalized: normalized }).select("+password");
+    // Fallback for legacy profiles that saved `phone` before `phoneNormalized` was indexed
+    if (!user) {
+      const tail = normalized.slice(-10);
+      const tailRegex = new RegExp(`${tail.split("").join("\\D*")}\\D*$`);
+      const candidates = await User.find({ phone: { $regex: tailRegex } }).select("+password");
+      user = candidates.find((candidate) => normalizePhone(candidate.phone) === normalized) || null;
+      if (user && !user.phoneNormalized) {
+        user.phoneNormalized = normalized;
+        await user.save().catch(() => {});
+      }
+    }
+  }
+
+  if (!user || !(await user.comparePassword(password))) {
+    return res.status(401).json({ success: false, message: "Invalid email/mobile number or password" });
+  }
   if (user.status !== "active") return res.status(403).json({ success: false, message: "Account is not active" });
   const token = generateToken(user);
   setTokenCookie(res, token);
-  res.json({ success: true, message: "Logged in", data: { user: { id: user._id, name: user.name, email: user.email, role: user.role }, token } });
+  res.json({ success: true, message: "Logged in", data: { user: serializeUser(user), token } });
+};
+
+exports.firebaseLogin = async (req, res) => {
+  const { idToken, accountType } = req.body || {};
+  try {
+    const decoded = await verifyFirebaseIdToken(idToken, env.firebaseProjectId);
+    const email = String(decoded.email || "").trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ success: false, message: "Your Firebase account does not provide an email address." });
+    }
+
+    const requested = String(accountType || "user").toLowerCase();
+    const safeNewRole = requested === "investor" ? "investor" : "user";
+
+    let user = await User.findOne({ $or: [{ firebaseUid: decoded.sub }, { email }] });
+    if (user) {
+      if (user.status !== "active") {
+        return res.status(403).json({ success: false, message: "Account is not active" });
+      }
+      if (!user.firebaseUid) user.firebaseUid = decoded.sub;
+      if (!user.avatar && decoded.picture) user.avatar = decoded.picture;
+      if (decoded.email_verified && !user.isEmailVerified) user.isEmailVerified = true;
+      await user.save();
+    } else {
+      const displayName = String(decoded.name || email.split("@")[0] || "Member").trim();
+      const signInProvider = decoded.firebase?.sign_in_provider || "firebase";
+      user = await User.create({
+        name: displayName,
+        email,
+        firebaseUid: decoded.sub,
+        authProvider: signInProvider === "google.com" ? "google" : "firebase",
+        avatar: decoded.picture || "",
+        isEmailVerified: Boolean(decoded.email_verified),
+        role: safeNewRole,
+        status: "active",
+      });
+    }
+
+    const token = generateToken(user);
+    setTokenCookie(res, token);
+    res.json({
+      success: true,
+      message: "Signed in with Firebase",
+      data: { user: serializeUser(user), token },
+    });
+  } catch (err) {
+    const status = err.statusCode || 401;
+    res.status(status).json({
+      success: false,
+      message: err.message || "Firebase authentication failed",
+    });
+  }
 };
 
 exports.logout = (req, res) => {
@@ -38,5 +210,79 @@ exports.logout = (req, res) => {
 };
 
 exports.me = (req, res) => {
-  res.json({ success: true, data: { user: req.user } });
+  res.json({ success: true, data: { user: serializeUser(req.user) } });
+};
+
+exports.updateProfile = async (req, res) => {
+  const updates = {};
+  const unsetFields = {};
+  const allowedStrings = ["name", "bio", "location", "company", "designation", "avatar"];
+  for (const key of allowedStrings) {
+    if (req.body[key] !== undefined) {
+      updates[key] = String(req.body[key] || "").trim();
+    }
+  }
+  if (req.body.email !== undefined) {
+    const cleanEmail = String(req.body.email || "").trim().toLowerCase();
+    if (cleanEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+      }
+      const existingEmail = await User.findOne({
+        email: cleanEmail,
+        _id: { $ne: req.user._id },
+      });
+      if (existingEmail) {
+        return res.status(409).json({ success: false, message: "This email address is already linked to another account." });
+      }
+      updates.email = cleanEmail;
+    }
+  }
+  if (req.body.phone !== undefined) {
+    const cleanPhone = String(req.body.phone || "").trim();
+    if (!cleanPhone) {
+      updates.phone = "";
+      unsetFields.phoneNormalized = 1;
+    } else {
+      const normalized = normalizePhone(cleanPhone);
+      if (!isValidPhone(normalized)) {
+        return res.status(400).json({ success: false, message: "Please enter a valid mobile number (7–15 digits)." });
+      }
+      const existingPhone = await User.findOne({
+        phoneNormalized: normalized,
+        _id: { $ne: req.user._id },
+      });
+      if (existingPhone) {
+        return res.status(409).json({ success: false, message: "This mobile number is already linked to another account." });
+      }
+      updates.phone = cleanPhone;
+      updates.phoneNormalized = normalized;
+    }
+  }
+  if (updates.name !== undefined && !updates.name) {
+    return res.status(400).json({ success: false, message: "Full name cannot be empty." });
+  }
+  for (const urlField of ["linkedin", "website"]) {
+    if (req.body[urlField] !== undefined) {
+      let val = String(req.body[urlField] || "").trim();
+      if (val && !/^https?:\/\//i.test(val)) val = `https://${val}`;
+      updates[urlField] = val;
+    }
+  }
+
+  const updateOp = Object.keys(unsetFields).length
+    ? { $set: updates, $unset: unsetFields }
+    : { $set: updates };
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    updateOp,
+    { new: true, runValidators: true },
+  ).select("-password");
+
+  res.json({
+    success: true,
+    message: "Profile updated successfully",
+    data: { user: serializeUser(user) },
+  });
 };

@@ -6,7 +6,14 @@ import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import ExpressInterestModal from "@/components/projects/ExpressInterestModal";
 import { API_URL } from "@/lib/config";
-import { formatCurrency, formatFullCurrency, getFundingPercent, getLifecycleBadgeStyle } from "@/lib/format";
+import {
+  formatBidderCount,
+  formatCurrency,
+  formatFullCurrency,
+  getBidStatusMeta,
+  getFundingPercent,
+  getStageBadgeStyle,
+} from "@/lib/format";
 
 async function getProject(slug) {
   try {
@@ -19,130 +26,569 @@ async function getProject(slug) {
   }
 }
 
+function normalizeUrl(url) {
+  if (!url) return "";
+  const trimmed = String(url).trim();
+  if (!trimmed) return "";
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function getRoleBadgeClass(role) {
+  const r = String(role || "").toLowerCase();
+  if (r.includes("marketing")) return "border-pink-200 bg-pink-50 text-pink-700";
+  if (r === "hop" || r.includes("product")) return "border-violet-200 bg-violet-50 text-violet-700";
+  if (r === "hot" || r.includes("tech")) return "border-sky-200 bg-sky-50 text-sky-700";
+  if (r === "hod" || r.includes("design")) return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-indigo-200 bg-indigo-50 text-indigo-700";
+}
+
+function formatShortDate(dateValue) {
+  if (!dateValue) return "";
+  try {
+    return new Date(dateValue).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
 export default async function ProjectDetail({ params }) {
   const { slug } = await params;
   const project = await getProject(slug);
   if (!project) notFound();
 
   const pct = getFundingPercent(project.fundingRaised, project.fundingRequired);
-  const isRecoz = project.originType === "recoz";
   const traction = project.traction || {};
   const rounds = project.fundingRounds || [];
+  const recentBids = project.recentBids || [];
+  const tags = Array.isArray(project.tags) ? project.tags : [];
+  const team = Array.isArray(project.team) ? project.team : [];
+
+  const stageLabel = project.stage || "Pre-Seed";
+  const bidType = project.bidType || "Equity";
+  const bidStatus = project.bidStatus || "open";
+  const bidCount = Number(project.bidCount ?? project.interestsCount ?? 0);
+  const totalBidAmount = Number(project.totalBidAmount || 0);
+  const minBidAmount = Number(project.minBidAmount || project.minTicketSize || 10000);
+  const statusMeta = getBidStatusMeta(bidStatus);
+  const websiteHref = normalizeUrl(project.website);
+  const pitchDeckHref = normalizeUrl(project.pitchDeckUrl);
 
   const tractionItems = [
-    ["Monthly Revenue", traction.monthlyRevenue, "CircleDollarSign"],
-    ["Active Users / Clients", traction.activeUsers, "Users"],
-    ["Growth Rate", traction.growthRateMoM, "TrendingUp"],
-    ["Key Milestone", traction.keyMilestone, "Award"],
-  ].filter(([, val]) => Boolean(val));
+    { label: "Monthly Revenue", value: traction.monthlyRevenue, icon: "CircleDollarSign", tone: "emerald" },
+    { label: "Active Users / Clients", value: traction.activeUsers, icon: "Users", tone: "indigo" },
+    { label: "Growth Rate", value: traction.growthRateMoM, icon: "TrendingUp", tone: "sky" },
+    { label: "Key Milestone", value: traction.keyMilestone, icon: "Award", tone: "amber" },
+  ].filter((item) => Boolean(item.value));
+
+  const secondaryMemoCards = [
+    { title: "Business Model", text: project.businessModel, icon: "Briefcase" },
+    { title: "Market Opportunity", text: project.marketOpportunity, icon: "Globe2" },
+    { title: "Competitive Advantage", text: project.uniqueValueProposition, icon: "Sparkles" },
+    { title: "Use of Funds", text: project.useOfFunds, icon: "Target" },
+  ].filter((item) => Boolean(item.text));
+
+  const heroSubtitle = project.tagline || project.shortDescription || "";
+
+  const sectionLinks = [
+    { href: "#overview", label: "Overview" },
+    { href: "#bidding", label: `Bids (${bidCount})` },
+    tractionItems.length > 0 && { href: "#traction", label: "Traction" },
+    (rounds.length > 0 || (project.roundsRaisedCount || 0) > 0) && { href: "#funding", label: "Funding" },
+    (project.problemStatement || project.proposedSolution || secondaryMemoCards.length > 0) && {
+      href: "#memo",
+      label: "Deal Memo",
+    },
+    (project.founder?.name || team.length > 0) && { href: "#team", label: "Leadership" },
+  ].filter(Boolean);
 
   return (
-    <main>
+    <main className="min-h-screen bg-slate-50/60">
       <PublicNav />
-      <div className="border-b border-slate-200 bg-slate-50/70">
-        <div className="mx-auto max-w-7xl px-5 py-10 md:px-8">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-            <Link href="/startups" className="hover:text-slate-900">Startups</Link>
-            <span>/</span>
-            <span className="text-slate-800">{project.name}</span>
+
+      {/* Editorial Hero Header */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 bg-white">
+        <div className="hero-grid pointer-events-none absolute inset-0 opacity-60" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-400/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/12 blur-3xl"
+        />
+
+        <div className="relative mx-auto max-w-7xl px-5 pb-10 pt-6 md:px-8 md:pb-12 md:pt-8">
+          {/* Top Breadcrumb Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <Link
+                href="/startups"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"
+              >
+                ← All Projects
+              </Link>
+              <span className="text-slate-300">/</span>
+              <span className="truncate font-semibold text-slate-900">{project.name}</span>
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {project.isVerified && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  <TiltIcon iconName="BadgeCheck" size={14} /> Verified Listing
+                </span>
+              )}
+              {websiteHref && (
+                <a
+                  href={websiteHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                >
+                  {project.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+                  <TiltIcon iconName="ExternalLink" size={12} />
+                </a>
+              )}
+            </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="icon-3d-orb flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl text-2xl font-bold text-emerald-400">
-                {project.name?.charAt(0)}
+          {/* 2-Column Hero */}
+          <div className="mt-7 grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+            {/* Left Identity Column */}
+            <div>
+              {/* Status Badges */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${getStageBadgeStyle(stageLabel)}`}>
+                  <TiltIcon iconName="Layers" size={12} /> {stageLabel}
+                </span>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}>
+                  <span className={`h-2 w-2 rounded-full ${statusMeta.dotClass}`} />
+                  {statusMeta.label}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+                  {bidType}
+                </span>
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-3xl font-semibold text-slate-950 md:text-4xl">{project.name}</h1>
-                  {project.isVerified && <TiltIcon iconName="BadgeCheck" className="text-emerald-600" />}
-                  {isRecoz ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-emerald-300">
-                      <TiltIcon iconName="Sparkles" size={12} /> Recoz Innovations
-                    </span>
+
+              {/* Crest + Title */}
+              <div className="mt-5 flex items-center gap-4">
+                <div className="icon-3d-orb flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-2xl font-bold text-emerald-300 shadow-lg">
+                  {project.coverImage ? (
+                    <img src={project.coverImage} alt={project.name} className="h-full w-full object-cover" />
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
-                      <TiltIcon iconName="Globe2" size={12} /> External Startup
-                    </span>
+                    project.name?.charAt(0)?.toUpperCase()
                   )}
-                  <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${getLifecycleBadgeStyle(project.lifecycleStage)}`}>
-                    <TiltIcon iconName="Clock" size={12} /> {project.lifecycleStage || "MVP"}
-                  </span>
                 </div>
-                <p className="mt-2 text-base text-slate-600">{project.tagline || project.shortDescription}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <TiltIcon iconName="MapPin" size={14} /> {project.location || "Global"}
+                <div className="min-w-0">
+                  <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-[42px] lg:leading-[1.1]">
+                    {project.name}
+                  </h1>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
+                    {project.industry && <span>{project.industry}</span>}
+                    {project.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <TiltIcon iconName="MapPin" size={12} /> {project.location}
+                      </span>
+                    )}
+                    {project.foundedYear && <span>Est. {project.foundedYear}</span>}
+                  </div>
+                </div>
+              </div>
+
+              {/* Subtitle / Pitch */}
+              {heroSubtitle && (
+                <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+                  {heroSubtitle}
+                </p>
+              )}
+
+              {/* Tags */}
+              {tags.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1 text-xs font-semibold text-emerald-800"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Hero Action Buttons */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {websiteHref && (
+                  <a
+                    href={websiteHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+                  >
+                    Visit Live Website <TiltIcon iconName="ExternalLink" size={15} />
+                  </a>
+                )}
+                {pitchDeckHref && (
+                  <a
+                    href={pitchDeckHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                  >
+                    <TiltIcon iconName="FileText" size={15} className="text-indigo-600" /> View Pitch Deck
+                  </a>
+                )}
+                <a
+                  href="#bidding"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+                >
+                  <TiltIcon iconName="Users" size={15} className="text-emerald-600" /> {formatBidderCount(bidCount)}
+                </a>
+              </div>
+            </div>
+
+            {/* Right Showcase Frame */}
+            <div className="relative">
+              <div className="vuronix-surface relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 shadow-2xl shadow-indigo-950/15">
+                {project.coverImage ? (
+                  <img
+                    src={project.coverImage}
+                    alt={`${project.name} showcase`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="relative flex h-full w-full flex-col items-center justify-center p-8 text-center">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(16,185,129,0.28),transparent_48%),radial-gradient(circle_at_80%_75%,rgba(99,102,241,0.34),transparent_48%)]" />
+                    <span className="relative flex h-20 w-20 items-center justify-center rounded-3xl border border-white/15 bg-white/10 text-4xl font-extrabold text-emerald-300 backdrop-blur-md">
+                      {project.name?.charAt(0)?.toUpperCase()}
+                    </span>
+                    <p className="relative mt-4 text-lg font-semibold text-white">{project.name}</p>
+                    <p className="relative mt-1 text-xs font-medium text-slate-300">
+                      {project.industry || "Venture"} · {stageLabel} Deal Room
+                    </p>
+                  </div>
+                )}
+
+                {/* Subtle Bottom Overlay Bar */}
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent px-5 pb-4 pt-10 text-white">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-emerald-300">
+                      {stageLabel} Round · {bidType}
+                    </p>
+                    <p className="truncate text-sm font-semibold">
+                      {pct}% of {formatCurrency(project.fundingRequired)} goal
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-md">
+                    {bidCount} {bidCount === 1 ? "Bid" : "Bids"}
                   </span>
-                  <span>{project.industry || "Technology"}</span>
-                  {project.foundedYear && <span>Founded {project.foundedYear}</span>}
-                  {project.cohortName && <span className="text-emerald-700">{project.cohortName}</span>}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 3D Traction Strip */}
-          {tractionItems.length > 0 && (
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {tractionItems.map(([label, val, iconName]) => (
-                <TiltCard3D key={label} intensity={7} lift={-4} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <div className="card-3d-depth flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">{label}</p>
-                      <p className="mt-1 text-base font-semibold text-slate-950">{val}</p>
-                    </div>
-                    <TiltIcon iconName={iconName} variant="glass" size={16} className="h-9 w-9 shrink-0 text-emerald-700" />
-                  </div>
-                </TiltCard3D>
-              ))}
-            </div>
-          )}
+          {/* 4-Card Executive KPI Strip */}
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="card-3d-depth flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Bidders</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-950">{bidCount}</p>
+                  <p className="text-[11px] text-slate-500">{bidCount === 1 ? "investor participating" : "investors participating"}</p>
+                </div>
+                <TiltIcon iconName="Users" variant="glass" size={18} className="h-10 w-10 text-indigo-600" />
+              </div>
+            </TiltCard3D>
+
+            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="card-3d-depth flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Bid Volume</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-700">{formatCurrency(totalBidAmount)}</p>
+                  <p className="text-[11px] text-slate-500">{bidType} structure</p>
+                </div>
+                <TiltIcon iconName="TrendingUp" variant="emerald" size={18} className="h-10 w-10" />
+              </div>
+            </TiltCard3D>
+
+            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="card-3d-depth flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Raised / Target</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-950">{formatCurrency(project.fundingRaised)}</p>
+                  <p className="text-[11px] text-slate-500">of {formatCurrency(project.fundingRequired)} ({pct}%)</p>
+                </div>
+                <TiltIcon iconName="Target" variant="glass" size={18} className="h-10 w-10 text-emerald-700" />
+              </div>
+            </TiltCard3D>
+
+            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="card-3d-depth flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Min. Bid Amount</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-950">{formatCurrency(minBidAmount)}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {project.valuation ? `Cap ${formatCurrency(project.valuation)}` : "Open valuation"}
+                  </p>
+                </div>
+                <TiltIcon iconName="CircleDollarSign" variant="orb" size={18} className="h-10 w-10 text-emerald-300" />
+              </div>
+            </TiltCard3D>
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Section Anchor Bar */}
+      <div className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-5 py-3 md:px-8">
+          {sectionLinks.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="shrink-0 rounded-full border border-transparent px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              {item.label}
+            </a>
+          ))}
         </div>
       </div>
 
-      <section className="mx-auto grid max-w-7xl gap-8 px-5 py-12 md:px-8 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-10">
-          {/* Funding Rounds Timeline */}
+      {/* Main Content + Sticky Deal Room Sidebar */}
+      <section className="mx-auto grid max-w-7xl gap-8 px-5 py-10 md:px-8 lg:grid-cols-[1fr_380px] lg:gap-10 lg:py-12">
+        <div className="min-w-0 space-y-8">
+          {/* Executive Summary */}
+          <div
+            id="overview"
+            className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs md:p-8"
+          >
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+              <TiltIcon iconName="FileText" size={13} /> Executive Summary
+            </p>
+            <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
+              About {project.name}
+            </h2>
+            <p className="mt-4 max-w-[70ch] whitespace-pre-line text-[15px] leading-7 text-slate-600">
+              {project.fullDescription ||
+                project.shortDescription ||
+                project.tagline ||
+                `${project.name} is an active ${stageLabel} opportunity in ${project.industry || "technology"} open for investor bids on Investors Buddy.`}
+            </p>
+          </div>
+
+          {/* Investor Bidding Orderbook */}
+          <div
+            id="bidding"
+            className="scroll-mt-24 overflow-hidden rounded-3xl border border-indigo-200/80 bg-white shadow-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 bg-indigo-50/40 px-6 py-5 md:px-8">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-700">
+                  <TiltIcon iconName="Users" size={13} /> Live Investor Interest
+                </p>
+                <h2 className="mt-1 text-xl font-semibold text-slate-950">
+                  {formatBidderCount(bidCount)}
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-semibold text-indigo-700">
+                  {bidType} Round
+                </span>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  {formatFullCurrency(totalBidAmount)} Total Bids
+                </span>
+              </div>
+            </div>
+
+            <div className="p-6 md:px-8">
+              {recentBids.length > 0 ? (
+                <div className="divide-y divide-slate-100">
+                  {recentBids.map((bid) => (
+                    <div
+                      key={bid._id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-xs font-bold text-emerald-300">
+                          {bid.investorName?.charAt(0)?.toUpperCase() || "I"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-950">
+                            {bid.investorName}
+                            {bid.organization ? (
+                              <span className="ml-1.5 text-xs font-normal text-slate-500">
+                                ({bid.organization})
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {bid.investorType || "Investor"} · {bid.bidType || bidType}
+                            {bid.equityPercent > 0 ? ` · ${bid.equityPercent}% equity` : ""}
+                            {bid.createdAt ? ` · ${formatShortDate(bid.createdAt)}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-emerald-700">
+                          {formatFullCurrency(bid.ticketAmount)}
+                        </p>
+                        <span
+                          className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            bid.status === "invested"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-indigo-100 text-indigo-700"
+                          }`}
+                        >
+                          {bid.status === "invested" ? "Committed" : "Active Bid"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-8 text-center">
+                  <TiltIcon iconName="CircleDollarSign" variant="glass" size={20} className="h-11 w-11 text-indigo-600" />
+                  <p className="mt-3 text-sm font-semibold text-slate-900">
+                    {bidCount > 0 ? `${formatBidderCount(bidCount)} (${formatFullCurrency(totalBidAmount)})` : "No public bids yet"}
+                  </p>
+                  <p className="mt-1 max-w-md text-xs text-slate-500">
+                    {bidCount > 0
+                      ? "Previous bids have been recorded for this round. Use the deal room panel to submit your own bid."
+                      : `Be the first investor to place a ${bidType} bid on ${project.name}.`}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Traction Metrics */}
+          {tractionItems.length > 0 && (
+            <div id="traction" className="scroll-mt-24 space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Verified Progress</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Traction &amp; Highlights</h2>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {tractionItems.map((item) => (
+                  <TiltCard3D
+                    key={item.label}
+                    intensity={5}
+                    lift={-3}
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                  >
+                    <div className="card-3d-depth flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{item.label}</p>
+                        <p className="mt-1.5 text-lg font-bold text-slate-950">{item.value}</p>
+                      </div>
+                      <TiltIcon iconName={item.icon} variant="glass" size={17} className="h-10 w-10 shrink-0 text-emerald-700" />
+                    </div>
+                  </TiltCard3D>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Problem vs Solution + Deal Memo Cards */}
+          {(project.problemStatement || project.proposedSolution || secondaryMemoCards.length > 0) && (
+            <div id="memo" className="scroll-mt-24 space-y-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Investment Thesis</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Deal Memo</h2>
+              </div>
+
+              {(project.problemStatement || project.proposedSolution) && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {project.problemStatement && (
+                    <div className="rounded-3xl border border-rose-200/70 bg-white p-6 shadow-xs">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
+                        The Problem
+                      </span>
+                      <p className="mt-3 text-sm leading-7 text-slate-600">{project.problemStatement}</p>
+                    </div>
+                  )}
+                  {project.proposedSolution && (
+                    <div className="rounded-3xl border border-emerald-200/70 bg-white p-6 shadow-xs">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        The Solution
+                      </span>
+                      <p className="mt-3 text-sm leading-7 text-slate-600">{project.proposedSolution}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {secondaryMemoCards.length > 0 && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {secondaryMemoCards.map((card) => (
+                    <div
+                      key={card.title}
+                      className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                          <TiltIcon iconName={card.icon} size={16} />
+                        </span>
+                        <h3 className="text-base font-semibold text-slate-950">{card.title}</h3>
+                      </div>
+                      <p className="mt-3 text-sm leading-7 text-slate-600">{card.text}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Funding Rounds Vertical Timeline */}
           {(rounds.length > 0 || (project.roundsRaisedCount || 0) > 0) && (
-            <TiltCard3D intensity={4} lift={-3} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="card-3d-depth flex flex-wrap items-center justify-between gap-2">
+            <div
+              id="funding"
+              className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs md:p-8"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700">
                     <TiltIcon iconName="Clock" size={13} /> Capital History
                   </p>
-                  <h2 className="mt-1 text-xl font-semibold text-slate-950">
+                  <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
                     Prior Funding Rounds ({project.roundsRaisedCount || rounds.length})
                   </h2>
                 </div>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
                   {formatCurrency(project.fundingRaised)} Raised to Date
                 </span>
               </div>
+
               {rounds.length > 0 ? (
-                <div className="card-3d-depth-sm mt-5 space-y-4">
+                <div className="relative mt-6 space-y-4 pl-8 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-slate-200">
                   {rounds.map((round, index) => (
                     <div
                       key={`${round.roundName}-${index}`}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:items-center"
+                      className="relative flex flex-col justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/75 p-4 sm:flex-row sm:items-center"
                     >
+                      <span className="absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950 text-[11px] font-bold text-emerald-300 ring-4 ring-white">
+                        {index + 1}
+                      </span>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-950 text-[11px] font-bold text-emerald-300">
-                            {index + 1}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-slate-950">{round.roundName || round.stage}</p>
-                          {round.date && <span className="text-xs text-slate-500">· {round.date}</span>}
+                          {round.date && (
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500 border border-slate-200">
+                              {round.date}
+                            </span>
+                          )}
                         </div>
                         {round.leadInvestors?.length > 0 && (
                           <p className="mt-1 text-xs text-slate-600">
-                            Backed by: <strong className="text-slate-800">{round.leadInvestors.join(", ")}</strong>
+                            Backed by: <strong className="text-slate-900">{round.leadInvestors.join(", ")}</strong>
                           </p>
                         )}
                         {round.notes && <p className="mt-1 text-xs text-slate-500">{round.notes}</p>}
                       </div>
                       <div className="text-left sm:text-right">
-                        <p className="text-base font-semibold text-emerald-700">
+                        <p className="text-base font-bold text-emerald-700">
                           {formatFullCurrency(round.amountRaised)}
                         </p>
                         {round.valuation > 0 && (
@@ -153,144 +599,222 @@ export default async function ProjectDetail({ params }) {
                   ))}
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-slate-600">
-                  This startup has completed {project.roundsRaisedCount} prior funding round(s).
+                <p className="mt-4 text-sm text-slate-600">
+                  This project has completed {project.roundsRaisedCount} prior funding round(s).
                 </p>
               )}
-            </TiltCard3D>
+            </div>
           )}
 
-          {[
-            ["Executive Summary", project.fullDescription || project.shortDescription],
-            ["Problem Statement", project.problemStatement],
-            ["Proposed Solution", project.proposedSolution],
-            ["Business Model", project.businessModel],
-            ["Market Opportunity", project.marketOpportunity],
-            ["Competitive Advantage", project.uniqueValueProposition],
-            ["Use of Funds", project.useOfFunds],
-          ].map(
-            ([title, text]) =>
-              text && (
-                <section key={title}>
-                  <h2 className="text-xl font-semibold text-slate-950">{title}</h2>
-                  <p className="mt-3 leading-7 text-slate-600">{text}</p>
-                </section>
-              ),
-          )}
+          {/* Leadership & Department Heads */}
+          {(project.founder?.name || team.length > 0) && (
+            <div id="team" className="scroll-mt-24 space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">The People Behind It</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
+                  Leadership &amp; Department Heads
+                </h2>
+              </div>
 
-          {project.founder?.name && (
-            <section>
-              <h2 className="text-xl font-semibold text-slate-950">Leadership & Founder</h2>
-              <TiltCard3D intensity={5} lift={-3} className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="card-3d-depth flex items-start gap-4">
-                  <TiltIcon iconName="Users" variant="orb" size={18} className="h-11 w-11 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-slate-950">{project.founder.name}</p>
-                    <p className="text-sm font-medium text-emerald-700">{project.founder.designation}</p>
-                    {project.founder.bio && <p className="mt-2 text-sm leading-6 text-slate-600">{project.founder.bio}</p>}
+              {project.founder?.name && (
+                <div className="rounded-3xl border border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/20 text-xl font-bold text-emerald-300 ring-1 ring-emerald-400/40">
+                      {project.founder.name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="inline-block rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        {project.founder.designation || "Project Lead"}
+                      </span>
+                      <p className="mt-1.5 text-lg font-semibold text-white">{project.founder.name}</p>
+                      {project.founder.bio && (
+                        <p className="mt-1.5 text-sm leading-6 text-slate-300">{project.founder.bio}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </TiltCard3D>
-            </section>
+              )}
+
+              {team.length > 0 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {team.map((member, idx) => (
+                    <TiltCard3D
+                      key={`${member.role}-${member.name}-${idx}`}
+                      intensity={5}
+                      lift={-3}
+                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                    >
+                      <div className="card-3d-depth flex items-start gap-3.5">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-sm font-bold text-white shadow-sm">
+                          {member.name?.charAt(0)?.toUpperCase() || "T"}
+                        </span>
+                        <div className="min-w-0">
+                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${getRoleBadgeClass(member.role)}`}>
+                            {member.role}
+                          </span>
+                          <p className="mt-1.5 font-semibold text-slate-950">{member.name}</p>
+                          {member.bio && (
+                            <p className="mt-1 text-xs leading-5 text-slate-600">{member.bio}</p>
+                          )}
+                          {(member.email || member.linkedin) && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              {member.email && (
+                                <a
+                                  href={`mailto:${member.email}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                                >
+                                  {member.email}
+                                </a>
+                              )}
+                              {member.linkedin && (
+                                <a
+                                  href={normalizeUrl(member.linkedin)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100"
+                                >
+                                  LinkedIn <TiltIcon iconName="ExternalLink" size={10} />
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </TiltCard3D>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
-        {/* Sticky 3D Deal Room Sidebar */}
+        {/* Sticky Institutional Deal Room Sidebar */}
         <aside className="h-fit lg:sticky lg:top-24">
-          <TiltCard3D intensity={5} lift={-4} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-md">
-            <div className="card-3d-depth flex items-center justify-between">
-              <div>
-                <p className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-slate-500">
-                  <TiltIcon iconName="Clock" size={13} /> Current Round
-                </p>
-                <p className="mt-1 text-2xl font-semibold text-slate-950">{project.stage}</p>
-              </div>
-              <span className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                {pct}% Funded
-              </span>
-            </div>
+          <div className="vuronix-surface overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-950/8">
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500" />
 
-            <div className="card-3d-depth-sm mt-5">
-              <div className="flex justify-between text-xs text-slate-600">
-                <span>Raised: <strong className="text-slate-950">{formatFullCurrency(project.fundingRaised)}</strong></span>
-                <span>Goal: <strong className="text-slate-950">{formatFullCurrency(project.fundingRequired)}</strong></span>
-              </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-
-            <div className="card-3d-depth-sm mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 text-sm">
-              <div>
-                <p className="text-xs text-slate-500">Min. Ticket</p>
-                <p className="mt-0.5 font-semibold text-slate-950">
-                  {formatFullCurrency(project.minTicketSize || 10000)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">Valuation Cap</p>
-                <p className="mt-0.5 font-semibold text-slate-950">
-                  {project.valuation ? formatCurrency(project.valuation) : "Negotiable"}
-                </p>
-              </div>
-              {project.equityOffered > 0 && (
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs text-slate-500">Equity Offered</p>
-                  <p className="mt-0.5 font-semibold text-slate-950">{project.equityOffered}%</p>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <TiltIcon iconName="Layers" size={12} /> Current Stage
+                  </p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">{stageLabel}</p>
                 </div>
-              )}
-              <div>
-                <p className="text-xs text-slate-500">Prior Rounds</p>
-                <p className="mt-0.5 font-semibold text-slate-950">{project.roundsRaisedCount || 0}</p>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                  {statusMeta.label}
+                </span>
               </div>
-            </div>
 
-            {project.preferredInvestorTypes?.length > 0 && (
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="text-xs font-medium text-slate-500">Target Investors</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {project.preferredInvestorTypes.map((type) => (
-                    <span key={type} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                      {type}
-                    </span>
-                  ))}
+              {/* Funding Progress */}
+              <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50/90 p-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-lg font-bold text-slate-950">{formatCurrency(project.fundingRaised)}</span>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    {pct}% Funded
+                  </span>
+                </div>
+                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-emerald-500 to-teal-400 transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Raised so far</span>
+                  <span className="font-semibold text-slate-700">Goal {formatFullCurrency(project.fundingRequired)}</span>
                 </div>
               </div>
-            )}
 
-            <div className="card-3d-depth">
+              {/* Key Bid Metrics Grid */}
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700">Bidders</p>
+                  <p className="mt-0.5 text-base font-bold text-slate-950">{bidCount} People</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Total Bids</p>
+                  <p className="mt-0.5 text-base font-bold text-emerald-800">{formatCurrency(totalBidAmount)}</p>
+                </div>
+              </div>
+
+              {/* Deal Terms Table */}
+              <dl className="mt-5 divide-y divide-slate-100 text-sm">
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-xs text-slate-500">Min. Bid Amount</dt>
+                  <dd className="font-semibold text-slate-950">{formatFullCurrency(minBidAmount)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-xs text-slate-500">Bid Type</dt>
+                  <dd className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">{bidType}</dd>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-xs text-slate-500">Valuation Cap</dt>
+                  <dd className="font-semibold text-slate-950">
+                    {project.valuation ? formatCurrency(project.valuation) : "Negotiable"}
+                  </dd>
+                </div>
+                {project.equityOffered > 0 && (
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-xs text-slate-500">Equity Offered</dt>
+                    <dd className="font-semibold text-slate-950">{project.equityOffered}%</dd>
+                  </div>
+                )}
+                {project.roundsRaisedCount > 0 && (
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-xs text-slate-500">Prior Rounds</dt>
+                    <dd className="font-semibold text-slate-950">{project.roundsRaisedCount}</dd>
+                  </div>
+                )}
+              </dl>
+
+              {/* CTA Stack */}
               <ExpressInterestModal
                 projectId={project._id}
                 projectName={project.name}
-                stage={project.stage}
-                minTicketSize={project.minTicketSize}
+                projectSlug={project.slug}
+                stage={stageLabel}
+                bidType={bidType}
+                bidStatus={bidStatus}
+                bidCount={bidCount}
+                totalBidAmount={totalBidAmount}
+                minTicketSize={minBidAmount}
+                triggerLabel="Place Bid on This Project"
               />
 
-              {project.pitchDeckUrl && (
+              {pitchDeckHref && (
                 <a
-                  href={project.pitchDeckUrl}
+                  href={pitchDeckHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                  className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
                 >
                   View Pitch Deck <TiltIcon iconName="FileText" size={15} />
                 </a>
               )}
 
-              {project.website && (
+              {websiteHref && (
                 <a
-                  href={project.website}
+                  href={websiteHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                  className="mt-2.5 flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-slate-50"
                 >
-                  Visit Website <TiltIcon iconName="ExternalLink" size={15} />
+                  Visit Project Website <TiltIcon iconName="ExternalLink" size={15} />
                 </a>
               )}
+
+              {/* Trust Strip */}
+              <div className="mt-5 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-[11px] font-medium text-slate-500">
+                <TiltIcon iconName="ShieldCheck" size={13} className="text-emerald-600" />
+                <span>Admin-verified deal room · INR (₹) bidding</span>
+              </div>
             </div>
-          </TiltCard3D>
+          </div>
         </aside>
       </section>
+
       <PublicFooter />
     </main>
   );

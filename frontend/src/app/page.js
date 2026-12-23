@@ -27,23 +27,23 @@ async function getHomeData() {
 }
 
 const marqueeItems = [
-  { label: "Recoz Innovations Portfolio", icon: "Sparkles" },
-  { label: "MVP & Prototype Funding", icon: "Rocket" },
+  { label: "Admin-Verified Projects", icon: "ShieldCheck" },
+  { label: "Pre-Seed & Seed Deals", icon: "Rocket" },
   { label: "In-Market Revenue Deals", icon: "TrendingUp" },
-  { label: "2–3+ Multi-Round Winners", icon: "Award" },
-  { label: "External Startups Open", icon: "Globe2" },
-  { label: "Global Angel & VC Network", icon: "Briefcase" },
-  { label: "Co-Founder Matchmaking", icon: "Users" },
-  { label: "Verified Deal Rooms", icon: "ShieldCheck" },
+  { label: "Multi-Round Growth", icon: "Award" },
+  { label: "Direct Bidding in ₹ INR", icon: "CircleDollarSign" },
+  { label: "Angel & VC Network", icon: "Briefcase" },
+  { label: "Live Website Previews", icon: "Globe2" },
+  { label: "Verified Deal Rooms", icon: "Sparkles" },
 ];
 
 export default async function Home() {
   const { projects, stats } = await getHomeData();
 
   const metrics = [
-    ["Recoz Innovations Startups", stats ? `${stats.recozCount || 0}` : "Live", "Sparkles"],
-    ["External Startups Open", stats ? `${stats.externalCount || 0}` : "Open", "Globe2"],
-    ["Global Investors", stats ? `${stats.investorsCount || 0}+` : "Worldwide", "Users"],
+    ["Verified Projects", stats ? `${stats.publishedCount || 0}` : "Live", "Sparkles"],
+    ["Early Stage Deals", stats ? `${(stats.mvpCount || 0) + (stats.inMarketCount || 0)}` : "Open", "Rocket"],
+    ["Registered Investors", stats ? `${stats.investorsCount || 0}+` : "Worldwide", "Users"],
     ["Capital Raised Tracked", stats?.totalRaised ? formatCurrency(stats.totalRaised) : "Multi-Stage", "CircleDollarSign"],
   ];
 
@@ -97,16 +97,14 @@ export default async function Home() {
               Specialized panels for every role in the deal flow.
             </h2>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              Switch effortlessly between dedicated workspaces built for Global Investors, Co-Founders, Startup Founders, Recoz Innovations Studio leads, and Platform Admins.
+              Everything you need to discover verified projects, place bids in ₹ INR, submit and track your own projects, and manage approvals.
             </p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {[
-                { title: "Investor Panel", sub: "Track invested capital & commitments", href: "/investor-panel", icon: "CircleDollarSign", variant: "emerald" },
-                { title: "Co-Founder Panel", sub: "Publish builder profile & match", href: "/cofounder-panel", icon: "UserPlus", variant: "orb" },
-                { title: "Founder Panel", sub: "Manage startups & data rooms", href: "/founder-panel", icon: "Rocket", variant: "orb" },
-                { title: "Recoz Studio Panel", sub: "All Recoz Innovations ventures", href: "/recoz-panel", icon: "Sparkles", variant: "emerald" },
-                { title: "Admin Panel", sub: "Approvals, verification & analytics", href: "/admin", icon: "ShieldCheck", variant: "orb" },
-                { title: "All Panels Hub", sub: "Explore every workspace", href: "/panels", icon: "LayoutDashboard", variant: "glass" },
+                { title: "Investor Panel", sub: "Track bids & portfolio in ₹ INR", href: "/investor-panel", icon: "CircleDollarSign", variant: "emerald" },
+                { title: "Add Project", sub: "Submit with thumbnail & website", href: "/submit-startup", icon: "Rocket", variant: "orb" },
+                { title: "My Projects", sub: "Manage & edit submitted projects", href: "/my-projects", icon: "FolderKanban", variant: "emerald" },
+                { title: "Admin Panel", sub: "Approvals, stages & bid manager", href: "/admin", icon: "ShieldCheck", variant: "orb" },
               ].map((panel) => (
                 <TiltCard3D key={panel.title} intensity={7} lift={-4} className="vuronix-surface rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-300">
                   <Link href={panel.href} className="card-3d-depth flex items-center gap-3">
@@ -183,7 +181,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Recoz Innovations vs External Open Ecosystem (Crisp White) */}
+      {/* Dual Value Section: Investors vs Project Creators */}
       <section className="section-white border-b border-slate-200 py-10 md:py-14">
         <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:px-5 md:grid-cols-2 md:gap-6 md:px-8">
           <TiltCard3D intensity={7} lift={-6} className="overflow-hidden rounded-3xl border border-slate-900 bg-slate-950 text-white shadow-xl">
@@ -191,20 +189,20 @@ export default async function Home() {
               <div className="absolute -right-20 -top-20 h-60 w-60 rounded-full bg-indigo-500/20 blur-3xl" />
               <div className="card-3d-depth flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                  <TiltIcon iconName="Sparkles" size={13} /> Flagship Venture Studio
+                  <TiltIcon iconName="Sparkles" size={13} /> For Investors
                 </span>
-                <TiltIcon iconName="Clock" size={20} float className="text-emerald-300" />
+                <TiltIcon iconName="CircleDollarSign" size={20} float className="text-emerald-300" />
               </div>
-              <h3 className="card-3d-depth mt-5 text-2xl font-semibold md:text-3xl">Recoz Innovations Startups</h3>
+              <h3 className="card-3d-depth mt-5 text-2xl font-semibold md:text-3xl">Bid on Verified Projects</h3>
               <p className="card-3d-depth-sm mt-3 text-sm leading-6 text-slate-300">
-                Discover every venture incubated, engineered, and backed within Recoz Innovations — complete with verified traction data, funding round history, and direct founder access for global investors.
+                Browse admin-verified projects across Pre-Seed, Seed, and growth stages — inspect live bidder counts, deal terms, leadership, and place bids directly in ₹ INR.
               </p>
               <div className="card-3d-depth mt-7 flex flex-wrap gap-3">
                 <Link
-                  href="/startups?originType=recoz"
+                  href="/startups"
                   className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white"
                 >
-                  Explore Recoz Portfolio <TiltIcon iconName="ArrowRight" size={16} />
+                  Explore Projects <TiltIcon iconName="ArrowRight" size={16} />
                 </Link>
               </div>
             </div>
@@ -214,28 +212,28 @@ export default async function Home() {
             <div className="relative p-8">
               <div className="card-3d-depth flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
-                  <TiltIcon iconName="Globe2" size={13} /> Open To External Startups
+                  <TiltIcon iconName="Rocket" size={13} /> For Project Creators
                 </span>
-                <TiltIcon iconName="Rocket" size={18} variant="glass" float className="h-10 w-10 text-indigo-700" />
+                <TiltIcon iconName="Plus" size={18} variant="glass" float className="h-10 w-10 text-indigo-700" />
               </div>
               <h3 className="card-3d-depth mt-5 text-2xl font-semibold text-slate-950 md:text-3xl">
-                Outside Startups Welcome
+                List &amp; Showcase Your Project
               </h3>
               <p className="card-3d-depth-sm mt-3 text-sm leading-6 text-slate-600">
-                Building outside Recoz Innovations? Any independent founder worldwide can register on Investors Buddy, showcase their MVP, traction, or prior funding rounds, and raise directly from our global investor network.
+                Add your project with a thumbnail image, live website URL, leadership team, tags, and funding target. After admin verification, it goes live for investors to bid on.
               </p>
               <div className="card-3d-depth mt-7 flex flex-wrap gap-3">
                 <Link
                   href="/submit-startup"
                   className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700"
                 >
-                  Register External Startup <TiltIcon iconName="ArrowRight" size={16} />
+                  Add Your Project <TiltIcon iconName="ArrowRight" size={16} />
                 </Link>
                 <Link
-                  href="/startups?originType=external"
+                  href="/my-projects"
                   className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:border-slate-900"
                 >
-                  View External Deals
+                  My Projects
                 </Link>
               </div>
             </div>
@@ -267,7 +265,7 @@ export default async function Home() {
             <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
             <h3 className="mt-4 font-semibold text-slate-900">Startups loading or awaiting backend connection</h3>
             <p className="mt-2 text-sm text-slate-500">
-              Start the backend API & seed script to display live Recoz Innovations and external startups, or register a new startup right away.
+              Start the backend API to display live verified projects, or add a new project right away.
             </p>
             <Link
               href="/submit-startup"
@@ -293,7 +291,7 @@ export default async function Home() {
                 One global deal room for Angels, VCs, Family Offices & Syndicates.
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-7 text-slate-300">
-                Whether you write $25K MVP checks or lead $5M+ Series A/B rounds, explore curated Recoz Innovations startups and independent global founders in one transparent ecosystem.
+                Whether you write ₹10 Lakh MVP checks or lead ₹5 Cr+ Series A/B rounds, explore curated, admin-verified projects in one transparent bidding marketplace.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link

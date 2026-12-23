@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
+import MyProjectsLink from "@/components/projects/MyProjectsLink";
 import { formatCurrency } from "@/lib/format";
 
 export default function FloatingHero({ stats }) {
@@ -13,11 +14,11 @@ export default function FloatingHero({ stats }) {
     // Left column (4 staggered chips)
     {
       position: "lg:left-2 lg:top-4 xl:left-6",
-      href: "/startups?originType=recoz",
+      href: "/startups?stage=Pre-Seed",
       icon: "Sparkles",
       variant: "orb",
-      title: "Recoz Innovations",
-      sub: stats ? `${stats.recozCount || 0} Ventures` : "Studio Portfolio",
+      title: "Pre-Seed Projects",
+      sub: stats ? `${stats.mvpCount || 0} Early Deals` : "Early Stage",
       delay: 0,
       yRange: [0, -7, 0],
       rotateRange: [-1.4, 0.9, -1.4],
@@ -169,16 +170,16 @@ export default function FloatingHero({ stats }) {
           >
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-white/90 px-3.5 py-1 text-xs font-semibold text-indigo-700 shadow-sm backdrop-blur-md">
               <TiltIcon iconName="Sparkles" size={14} className="text-indigo-600" />
-              <span>Recoz Innovations Portfolio × Global Startup Exchange</span>
+              <span>Verified Project Exchange &amp; Investor Bidding</span>
             </div>
 
             <h1 className="text-4xl font-semibold leading-[1.06] tracking-tight text-slate-950 sm:text-5xl md:text-6xl">
               Every startup stage meets{" "}
-              <span className="vuronix-gradient-text">global capital.</span>
+              <span className="vuronix-gradient-text">smart capital.</span>
             </h1>
 
             <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-              Explore vetted ventures built inside <strong className="font-semibold text-slate-900">Recoz Innovations</strong> alongside external startups worldwide — from early <strong className="font-semibold text-slate-900">MVP</strong> to <strong className="font-semibold text-slate-900">In-Market</strong> traction and <strong className="font-semibold text-slate-900">2–3+ Multi-Round</strong> scale.
+              Discover admin-verified projects across <strong className="font-semibold text-slate-900">Pre-Seed</strong>, <strong className="font-semibold text-slate-900">Seed</strong>, and <strong className="font-semibold text-slate-900">Multi-Round</strong> stages — place bids in <strong className="font-semibold text-slate-900">₹ INR</strong> or submit your own project to raise.
             </p>
 
             <div className="mx-auto mt-6 grid w-full max-w-md grid-cols-2 gap-2.5 sm:max-w-none sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
@@ -192,8 +193,9 @@ export default function FloatingHero({ stats }) {
                 href="/submit-startup"
                 className="vuronix-surface inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-indigo-200 bg-white/90 px-3 text-xs font-semibold text-indigo-900 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-400 sm:h-12 sm:gap-2 sm:px-6 sm:text-sm"
               >
-                <TiltIcon iconName="Rocket" size={15} className="text-indigo-600" /> Register Startup
+                <TiltIcon iconName="Plus" size={15} className="text-indigo-600" /> Add Your Project
               </Link>
+              <MyProjectsLink variant="hero" />
               <Link
                 href="/investor-panel"
                 className="vuronix-surface col-span-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/90 px-5 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:text-indigo-700 sm:h-12 sm:w-auto"

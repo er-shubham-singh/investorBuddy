@@ -1,6 +1,15 @@
 const Project = require("../models/Project");
 const Investor = require("../models/Investor");
+const InvestmentInterest = require("../models/InvestmentInterest");
 const slugify = require("../utils/slugGenerator");
+const { syncProjectBidStats } = require("../utils/bidStats");
+const { computeProjectChanges } = require("../utils/projectDiff");
+const { createNotification } = require("../utils/notifications");
+const { isCloudinaryConfigured, uploadImageToCloudinary } = require("../config/cloudinary");
+
+const ALLOWED_STAGES = ["Idea", "MVP", "Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
+const ALLOWED_BID_STATUSES = ["open", "closing_soon", "closed"];
+const ALLOWED_BID_TYPES = ["Equity", "SAFE", "Convertible Note", "Debt", "Revenue Share"];
 
 function normalizeProjectPayload(body, userRole, existingProject) {
   const payload = { ...body };
@@ -27,8 +36,73 @@ function normalizeProjectPayload(body, userRole, existingProject) {
     }
   }
 
+  if (Array.isArray(payload.team)) {
+    payload.team = payload.team
+      .filter((m) => m && String(m.name || "").trim() && String(m.role || "").trim())
+      .map((m) => {
+        let linkedin = m.linkedin ? String(m.linkedin).trim().slice(0, 300) : "";
+        if (linkedin && !/^https?:\/\//i.test(linkedin)) {
+          linkedin = `https://${linkedin}`;
+        }
+        return {
+          name: String(m.name).trim().slice(0, 120),
+          role: String(m.role).trim().slice(0, 80),
+          email: m.email ? String(m.email).trim().toLowerCase().slice(0, 160) : "",
+          linkedin,
+          bio: m.bio ? String(m.bio).trim().slice(0, 300) : "",
+          photo: m.photo ? String(m.photo).trim() : "",
+        };
+      });
+  }
+
+  if (payload.tags !== undefined) {
+    const rawTags = Array.isArray(payload.tags)
+      ? payload.tags
+      : typeof payload.tags === "string"
+        ? payload.tags.split(",")
+        : [];
+    const seen = new Set();
+    payload.tags = rawTags
+      .map((t) => String(t || "").trim().replace(/^#+/, "").slice(0, 32))
+      .filter((t) => {
+        if (!t) return false;
+        const key = t.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 15);
+  }
+
   if (payload.roundsRaisedCount !== undefined) {
     payload.roundsRaisedCount = Math.max(0, Number(payload.roundsRaisedCount || 0));
+  }
+
+  if (payload.minBidAmount !== undefined && payload.minBidAmount !== "") {
+    const minBid = Math.max(0, Number(payload.minBidAmount || 0));
+    payload.minBidAmount = minBid;
+    if (payload.minTicketSize === undefined || payload.minTicketSize === "") {
+      payload.minTicketSize = minBid;
+    }
+  } else if (payload.minTicketSize !== undefined && payload.minTicketSize !== "") {
+    payload.minBidAmount = Math.max(0, Number(payload.minTicketSize || 0));
+  }
+
+  if (payload.bidStatus && !ALLOWED_BID_STATUSES.includes(payload.bidStatus)) {
+    delete payload.bidStatus;
+  }
+  if (payload.bidType && !ALLOWED_BID_TYPES.includes(payload.bidType)) {
+    delete payload.bidType;
+  }
+  if (payload.stage && !ALLOWED_STAGES.includes(payload.stage)) {
+    delete payload.stage;
+  }
+
+  if (payload.adminBidAdjustCount !== undefined && payload.adminBidAdjustCount !== "") {
+    payload.adminBidAdjustCount = Math.max(0, Number(payload.adminBidAdjustCount || 0));
+  }
+  if (payload.adminBidAdjustAmount !== undefined && payload.adminBidAdjustAmount !== "") {
+    payload.adminBidAdjustAmount = Math.max(0, Number(payload.adminBidAdjustAmount || 0));
   }
 
   if (!payload.lifecycleStage && payload.stage) {
@@ -40,12 +114,67 @@ function normalizeProjectPayload(body, userRole, existingProject) {
     }
   }
 
+  if (!payload.coverImage && (payload.thumbnailUrl || payload.thumbnailImage)) {
+    payload.coverImage = payload.thumbnailUrl || payload.thumbnailImage;
+  }
+  delete payload.thumbnailUrl;
+  delete payload.thumbnailImage;
+
+  if (typeof payload.website === "string") {
+    const trimmed = payload.website.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      payload.website = `https://${trimmed}`;
+    } else {
+      payload.website = trimmed;
+    }
+  }
+
   if (userRole !== "admin") {
     const requestedStatus = payload.status;
-    payload.status = requestedStatus === "draft" ? "draft" : "pending";
+    if (existingProject) {
+      // Owner edits ALWAYS require Admin re-approval before going live again
+      if (requestedStatus === "draft") {
+        payload.status = "draft";
+        payload.hasPendingChanges = false;
+        payload.reviewStatus = "none";
+      } else {
+        payload.status = "pending";
+        payload.isVerified = false;
+        payload.hasPendingChanges = true;
+        payload.reviewStatus = "updated_pending";
+        payload.submittedForReviewAt = new Date();
+      }
+    } else {
+      payload.status = requestedStatus === "draft" ? "draft" : "pending";
+      payload.isVerified = false;
+      payload.hasPendingChanges = payload.status === "pending";
+      payload.reviewStatus = payload.status === "pending" ? "new_submission" : "none";
+      if (payload.status === "pending") payload.submittedForReviewAt = new Date();
+    }
     delete payload.isFeatured;
     delete payload.isVerified;
+    delete payload.adminBidAdjustCount;
+    delete payload.adminBidAdjustAmount;
+    delete payload.bidCount;
+    delete payload.totalBidAmount;
+    if (existingProject) {
+      payload.isVerified = false;
+    }
+  } else if (payload.status === "published") {
+    payload.hasPendingChanges = false;
+    payload.reviewStatus = "none";
   }
+
+  // Short elevator pitch is optional
+  if (payload.shortDescription === undefined || payload.shortDescription === null) {
+    if (!existingProject) payload.shortDescription = "";
+  } else {
+    payload.shortDescription = String(payload.shortDescription).trim().slice(0, 280);
+  }
+  if (!payload.currency) payload.currency = "INR";
+
+  // Never allow direct client override of computed initialBids list
+  delete payload.initialBids;
 
   if (!existingProject && payload.name && !payload.slug) {
     payload.slug = slugify(payload.name);
@@ -54,6 +183,39 @@ function normalizeProjectPayload(body, userRole, existingProject) {
   }
 
   return payload;
+}
+
+async function attachLiveBidFallback(projects) {
+  if (!Array.isArray(projects) || projects.length === 0) return projects;
+  const ids = projects.map((p) => p._id);
+  const aggs = await InvestmentInterest.aggregate([
+    { $match: { project: { $in: ids }, status: { $ne: "declined" } } },
+    {
+      $group: {
+        _id: "$project",
+        liveBidCount: { $sum: 1 },
+        liveBidAmount: { $sum: "$ticketAmount" },
+      },
+    },
+  ]);
+  const map = new Map(aggs.map((a) => [String(a._id), a]));
+
+  return projects.map((doc) => {
+    const obj = typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
+    const agg = map.get(String(obj._id));
+    const liveBidCount = agg?.liveBidCount || 0;
+    const liveBidAmount = agg?.liveBidAmount || 0;
+    const baseCount = Math.max(0, Number(obj.adminBidAdjustCount || 0));
+    const baseAmount = Math.max(0, Number(obj.adminBidAdjustAmount || 0));
+    obj.liveBidCount = liveBidCount;
+    obj.liveBidAmount = liveBidAmount;
+    obj.bidCount = baseCount + liveBidCount;
+    obj.totalBidAmount = baseAmount + liveBidAmount;
+    obj.bidType = obj.bidType || "Equity";
+    obj.bidStatus = obj.bidStatus || "open";
+    obj.minBidAmount = obj.minBidAmount || obj.minTicketSize || 10000;
+    return obj;
+  });
 }
 
 exports.listPublic = async (req, res) => {
@@ -77,10 +239,11 @@ exports.listPublic = async (req, res) => {
     newest: { createdAt: -1 },
     mostFunded: { fundingRaised: -1, createdAt: -1 },
     mostRounds: { roundsRaisedCount: -1, fundingRaised: -1 },
+    mostBidded: { bidCount: -1, totalBidAmount: -1 },
   };
   const sort = sortMap[req.query.sort] || sortMap.featured;
 
-  const [projects, total, recozCount, externalCount, mvpCount, inMarketCount, multiRoundCount] = await Promise.all([
+  const [rawProjects, total, recozCount, externalCount, mvpCount, inMarketCount, multiRoundCount] = await Promise.all([
     Project.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).select("-documents"),
     Project.countDocuments(filter),
     Project.countDocuments({ status: "published", originType: "recoz" }),
@@ -89,6 +252,8 @@ exports.listPublic = async (req, res) => {
     Project.countDocuments({ status: "published", lifecycleStage: "In-Market" }),
     Project.countDocuments({ status: "published", lifecycleStage: "Multi-Round Funded" }),
   ]);
+
+  const projects = await attachLiveBidFallback(rawProjects);
 
   res.json({
     success: true,
@@ -144,9 +309,17 @@ exports.getBySlug = async (req, res) => {
   const project = await Project.findOne({ slug: req.params.slug }).populate("category", "name slug");
   if (!project) return res.status(404).json({ success: false, message: "Project not found" });
 
+  const userEmailLower = req.user?.email ? String(req.user.email).trim().toLowerCase() : "";
+  const isTeamMember =
+    Boolean(userEmailLower) &&
+    Array.isArray(project.team) &&
+    project.team.some((m) => String(m.email || "").trim().toLowerCase() === userEmailLower);
+
   const isOwnerOrAdmin =
     req.user &&
-    (req.user.role === "admin" || (project.createdBy && String(project.createdBy) === String(req.user._id)));
+    (req.user.role === "admin" ||
+      (project.createdBy && String(project.createdBy) === String(req.user._id)) ||
+      isTeamMember);
 
   if (project.status !== "published" && !isOwnerOrAdmin) {
     return res.status(404).json({ success: false, message: "Project not found" });
@@ -154,45 +327,204 @@ exports.getBySlug = async (req, res) => {
 
   Project.updateOne({ _id: project._id }, { $inc: { viewsCount: 1 } }).catch(() => {});
 
-  const publicProject = project.toObject();
+  const [publicProject] = await attachLiveBidFallback([project]);
   if (!isOwnerOrAdmin) {
     publicProject.documents = publicProject.documents?.filter((document) => !document.restricted) || [];
   }
+  const recentBids = await InvestmentInterest.find({
+    project: project._id,
+    status: { $ne: "declined" },
+  })
+    .sort({ createdAt: -1 })
+    .limit(12)
+    .select("investorName investorType organization ticketAmount equityPercent bidType status source createdAt");
+  publicProject.recentBids = recentBids;
   res.json({ success: true, data: { project: publicProject } });
 };
 
 exports.listMine = async (req, res) => {
-  const projects = await Project.find({ createdBy: req.user._id }).sort({ updatedAt: -1 });
+  const userEmailLower = String(req.user.email || "").trim().toLowerCase();
+  const filter = userEmailLower
+    ? { $or: [{ createdBy: req.user._id }, { "team.email": userEmailLower }] }
+    : { createdBy: req.user._id };
+
+  const rawProjects = await Project.find(filter).sort({ updatedAt: -1 });
+  const hydrated = await attachLiveBidFallback(rawProjects);
+
+  const projects = hydrated.map((p) => {
+    const isOwner = p.createdBy && String(p.createdBy) === String(req.user._id);
+    const matchingTeam =
+      !isOwner && userEmailLower && Array.isArray(p.team)
+        ? p.team.find((m) => String(m.email || "").trim().toLowerCase() === userEmailLower)
+        : null;
+    return {
+      ...p,
+      accessRole: req.user.role === "admin" ? "admin" : isOwner ? "owner" : "team",
+      teamRole: matchingTeam?.role || "",
+    };
+  });
+
   res.json({ success: true, data: { projects } });
+};
+
+exports.getMineById = async (req, res) => {
+  const project = await Project.findById(req.params.id);
+  if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+
+  const isOwner = project.createdBy && String(project.createdBy) === String(req.user._id);
+  if (req.user.role !== "admin" && !isOwner) {
+    return res.status(403).json({ success: false, message: "You do not have permission to view/edit this project" });
+  }
+
+  const [hydrated] = await attachLiveBidFallback([project]);
+  res.json({ success: true, data: { project: hydrated } });
+};
+
+exports.ownerSetStatus = async (req, res) => {
+  const existing = await Project.findById(req.params.id);
+  if (!existing) return res.status(404).json({ success: false, message: "Project not found" });
+
+  const isOwner = existing.createdBy && String(existing.createdBy) === String(req.user._id);
+  if (req.user.role !== "admin" && !isOwner) {
+    return res.status(403).json({ success: false, message: "Permission denied" });
+  }
+
+  const requestedStatus = req.body.status;
+  const requestedStage = req.body.stage;
+  const updates = { lastUpdatedBy: req.user._id };
+
+  if (requestedStage && ALLOWED_STAGES.includes(requestedStage)) {
+    updates.stage = requestedStage;
+  }
+
+  if (req.user.role === "admin") {
+    if (requestedStatus && ["draft", "pending", "published", "rejected", "archived"].includes(requestedStatus)) {
+      updates.status = requestedStatus;
+      if (requestedStatus === "published") {
+        updates.hasPendingChanges = false;
+        updates.reviewStatus = "none";
+      }
+    }
+  } else {
+    // Non-admin status/stage updates require admin verification before appearing publicly
+    if (requestedStatus === "draft") {
+      updates.status = "draft";
+      updates.hasPendingChanges = false;
+      updates.reviewStatus = "none";
+      updates.changedFields = [];
+    } else {
+      const diff = computeProjectChanges(existing, updates);
+      updates.status = "pending";
+      updates.isVerified = false;
+      updates.hasPendingChanges = true;
+      updates.reviewStatus = existing.status === "draft" ? "new_submission" : "updated_pending";
+      updates.submittedForReviewAt = new Date();
+      if (diff.length > 0) {
+        const mergedMap = new Map(
+          (Array.isArray(existing.changedFields) ? existing.changedFields : []).map((c) => [c.field, c]),
+        );
+        for (const item of diff) {
+          if (mergedMap.has(item.field)) {
+            mergedMap.set(item.field, { ...item, oldValue: mergedMap.get(item.field).oldValue });
+          } else {
+            mergedMap.set(item.field, item);
+          }
+        }
+        updates.changedFields = Array.from(mergedMap.values());
+      }
+    }
+  }
+
+  await Project.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true });
+  const refreshed = await Project.findById(req.params.id);
+  const [hydrated] = await attachLiveBidFallback([refreshed]);
+
+  res.json({
+    success: true,
+    message: req.user.role === "admin"
+      ? "Project status updated."
+      : "Update submitted for Admin approval before appearing publicly.",
+    data: { project: hydrated },
+  });
 };
 
 exports.adminList = async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
+  if (req.query.stage) filter.stage = req.query.stage;
+  if (req.query.bidStatus) filter.bidStatus = req.query.bidStatus;
   if (req.query.originType) filter.originType = req.query.originType;
   if (req.query.lifecycleStage) filter.lifecycleStage = req.query.lifecycleStage;
   if (req.query.search) filter.$text = { $search: req.query.search };
 
-  const [projects, total] = await Promise.all([
+  const [rawProjects, total] = await Promise.all([
     Project.find(filter).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit),
     Project.countDocuments(filter),
   ]);
+  const projects = await attachLiveBidFallback(rawProjects);
   res.json({ success: true, data: { projects, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
 };
 
 exports.create = async (req, res) => {
+  const initialBids = Array.isArray(req.body.initialBids) ? req.body.initialBids : [];
   const payload = normalizeProjectPayload(req.body, req.user.role, null);
   payload.createdBy = req.user._id;
   if (!payload.slug) return res.status(400).json({ success: false, message: "Startup name is required" });
+
+  if (payload.coverImage && payload.coverImage.startsWith("data:image/") && isCloudinaryConfigured()) {
+    try {
+      const uploaded = await uploadImageToCloudinary({
+        dataUrl: payload.coverImage,
+        folder: "investors-buddy/projects",
+      });
+      payload.coverImage = uploaded.secure_url;
+    } catch (err) {
+      console.error("Cloudinary upload failed on create:", err.message);
+    }
+  }
 
   if (await Project.findOne({ slug: payload.slug })) {
     payload.slug = `${payload.slug}-${Date.now().toString(36).slice(-4)}`;
   }
 
   const project = await Project.create(payload);
-  res.status(201).json({ success: true, message: "Startup submitted successfully", data: { project } });
+
+  // If admin included individual initial bid records during project creation, insert them and sync totals
+  if (req.user.role === "admin" && initialBids.length > 0) {
+    const validBidTypes = ["Equity", "SAFE", "Convertible Note", "Debt", "Revenue Share"];
+    const validStatuses = ["pending", "reviewed", "connected", "invested", "declined"];
+    const docs = initialBids
+      .filter((b) => b && b.investorName && Number(b.ticketAmount || 0) > 0)
+      .map((b) => {
+        const name = String(b.investorName).trim();
+        const status = validStatuses.includes(b.status) ? b.status : "pending";
+        return {
+          project: project._id,
+          investorName: name,
+          investorEmail: String(b.investorEmail || `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@bidder.local`).trim(),
+          investorType: b.investorType || "Angel Investor",
+          organization: b.organization || "",
+          ticketAmount: Math.max(0, Number(b.ticketAmount || 0)),
+          equityPercent: Math.max(0, Number(b.equityPercent || 0)),
+          bidType: validBidTypes.includes(b.bidType) ? b.bidType : project.bidType || "Equity",
+          stageInterest: project.stage,
+          message: b.message || "Initial bid added by Admin",
+          source: "admin",
+          status,
+          investedAt: status === "invested" ? new Date() : undefined,
+        };
+      });
+    if (docs.length > 0) {
+      await InvestmentInterest.insertMany(docs);
+    }
+  }
+
+  await syncProjectBidStats(project._id);
+  const refreshed = await Project.findById(project._id);
+  const [hydrated] = await attachLiveBidFallback([refreshed]);
+  res.status(201).json({ success: true, message: "Project created successfully", data: { project: hydrated } });
 };
 
 exports.update = async (req, res) => {
@@ -205,8 +537,117 @@ exports.update = async (req, res) => {
   }
 
   const payload = normalizeProjectPayload(req.body, req.user.role, existing);
-  const project = await Project.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
-  res.json({ success: true, message: "Project updated", data: { project } });
+  payload.lastUpdatedBy = req.user._id;
+
+  if (payload.coverImage && payload.coverImage.startsWith("data:image/") && isCloudinaryConfigured()) {
+    try {
+      const uploaded = await uploadImageToCloudinary({
+        dataUrl: payload.coverImage,
+        folder: "investors-buddy/projects",
+      });
+      payload.coverImage = uploaded.secure_url;
+    } catch (err) {
+      console.error("Cloudinary upload failed on update:", err.message);
+    }
+  }
+  // Record exact field-level diff so Admin can see every single update clearly before approving
+  if (req.user.role !== "admin") {
+    const newChanges = computeProjectChanges(existing, payload);
+    if (payload.status === "pending") {
+      const existingChanges = Array.isArray(existing.changedFields) ? existing.changedFields : [];
+      const mergedMap = new Map(existingChanges.map((c) => [c.field, c]));
+      for (const item of newChanges) {
+        if (mergedMap.has(item.field)) {
+          mergedMap.set(item.field, { ...item, oldValue: mergedMap.get(item.field).oldValue });
+        } else {
+          mergedMap.set(item.field, item);
+        }
+      }
+      payload.changedFields = Array.from(mergedMap.values());
+    } else if (payload.status === "draft") {
+      payload.changedFields = [];
+    }
+  } else if (payload.status === "published") {
+    payload.changedFields = [];
+  }
+
+  await Project.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
+  await syncProjectBidStats(req.params.id);
+  const refreshed = await Project.findById(req.params.id);
+  const [hydrated] = await attachLiveBidFallback([refreshed]);
+  res.json({
+    success: true,
+    message: req.user.role === "admin"
+      ? "Project updated"
+      : "Project updated and sent for Admin approval before going live.",
+    data: { project: hydrated },
+  });
+};
+
+exports.updateStageAndBidMeta = async (req, res) => {
+  const existing = await Project.findById(req.params.id);
+  if (!existing) return res.status(404).json({ success: false, message: "Project not found" });
+
+  const updates = {};
+  if (req.body.stage && ALLOWED_STAGES.includes(req.body.stage)) {
+    updates.stage = req.body.stage;
+  }
+  if (req.body.lifecycleStage && ["MVP", "In-Market", "Multi-Round Funded"].includes(req.body.lifecycleStage)) {
+    updates.lifecycleStage = req.body.lifecycleStage;
+  }
+  if (req.body.status && ["draft", "pending", "published", "rejected", "archived"].includes(req.body.status)) {
+    updates.status = req.body.status;
+    if (req.body.status === "published") {
+      updates.hasPendingChanges = false;
+      updates.reviewStatus = "none";
+      updates.changedFields = [];
+    }
+  }
+  if (req.body.bidStatus && ALLOWED_BID_STATUSES.includes(req.body.bidStatus)) {
+    updates.bidStatus = req.body.bidStatus;
+  }
+  if (req.body.bidType && ALLOWED_BID_TYPES.includes(req.body.bidType)) {
+    updates.bidType = req.body.bidType;
+  }
+  if (req.body.minBidAmount !== undefined && req.body.minBidAmount !== "") {
+    const minBid = Math.max(0, Number(req.body.minBidAmount || 0));
+    updates.minBidAmount = minBid;
+    updates.minTicketSize = minBid;
+  }
+  if (req.body.fundingRequired !== undefined && req.body.fundingRequired !== "") {
+    updates.fundingRequired = Math.max(0, Number(req.body.fundingRequired || 0));
+  }
+  if (req.body.fundingRaised !== undefined && req.body.fundingRaised !== "") {
+    updates.fundingRaised = Math.max(0, Number(req.body.fundingRaised || 0));
+  }
+  if (req.body.adminBidAdjustCount !== undefined && req.body.adminBidAdjustCount !== "") {
+    updates.adminBidAdjustCount = Math.max(0, Number(req.body.adminBidAdjustCount || 0));
+  }
+  if (req.body.adminBidAdjustAmount !== undefined && req.body.adminBidAdjustAmount !== "") {
+    updates.adminBidAdjustAmount = Math.max(0, Number(req.body.adminBidAdjustAmount || 0));
+  }
+
+  await Project.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true });
+  await syncProjectBidStats(req.params.id);
+  const refreshed = await Project.findById(req.params.id);
+  const [hydrated] = await attachLiveBidFallback([refreshed]);
+
+  if (existing.createdBy && updates.status && updates.status !== existing.status && (updates.status === "published" || updates.status === "rejected")) {
+    createNotification({
+      user: existing.createdBy,
+      type: updates.status === "published" ? "project_approved" : "project_rejected",
+      audience: "user",
+      title: updates.status === "published" ? `${refreshed.name} is now live!` : `${refreshed.name} needs updates`,
+      message:
+        updates.status === "published"
+          ? `Admin approved your project ${refreshed.name}. It is now visible to investors on the main website.`
+          : `Admin reviewed ${refreshed.name} and requested changes before publishing.`,
+      link: updates.status === "published" ? `/startups/${refreshed.slug}` : "/my-projects",
+      project: refreshed._id,
+    }).catch(() => {});
+  }
+
+  res.json({ success: true, message: "Project stage & bid settings updated", data: { project: hydrated } });
 };
 
 exports.remove = async (req, res) => {
@@ -218,8 +659,33 @@ exports.remove = async (req, res) => {
 exports.setStatus = async (req, res) => {
   const allowed = ["draft", "pending", "published", "rejected", "archived"];
   if (!allowed.includes(req.body.status)) return res.status(400).json({ success: false, message: "Invalid status" });
-  const project = await Project.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true, runValidators: true });
+  const updates = { status: req.body.status };
+  if (req.body.status === "published") {
+    updates.hasPendingChanges = false;
+    updates.reviewStatus = "none";
+    updates.changedFields = [];
+  }
+  if (typeof req.body.adminReviewNote === "string") {
+    updates.adminReviewNote = req.body.adminReviewNote.trim();
+  }
+  const project = await Project.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true });
   if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+
+  if (project.createdBy && (req.body.status === "published" || req.body.status === "rejected")) {
+    createNotification({
+      user: project.createdBy,
+      type: req.body.status === "published" ? "project_approved" : "project_rejected",
+      audience: "user",
+      title: req.body.status === "published" ? `${project.name} is now live!` : `${project.name} needs updates`,
+      message:
+        req.body.status === "published"
+          ? `Admin approved your project ${project.name}. It is now visible to investors on the main website.`
+          : `Admin reviewed ${project.name} and requested changes before publishing.${updates.adminReviewNote ? ` Note: ${updates.adminReviewNote}` : ""}`,
+      link: req.body.status === "published" ? `/startups/${project.slug}` : "/my-projects",
+      project: project._id,
+    }).catch(() => {});
+  }
+
   res.json({ success: true, message: "Project status updated", data: { project } });
 };
 

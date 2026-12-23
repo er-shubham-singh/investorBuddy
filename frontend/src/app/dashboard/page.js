@@ -1,34 +1,147 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import TiltIcon from "@/components/ui/TiltIcon";
-import TiltCard3D from "@/components/ui/TiltCard3D";
-import { API_URL, INDUSTRIES, LIFECYCLE_STAGES } from "@/lib/config";
-import { formatCurrency, formatFullCurrency, getLifecycleBadgeStyle } from "@/lib/format";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BellRing,
+  Briefcase,
+  Building2,
+  Check,
+  CheckCheck,
+  CircleDollarSign,
+  Clock,
+  Compass,
+  Filter,
+  Globe,
+  Globe2,
+  LayoutDashboard,
+  Link2,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Rocket,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+  User,
+  UserCircle,
+  Users,
+  X,
+} from "lucide-react";
+import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
+import NotificationBell from "@/components/layout/NotificationBell";
+import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
+import { toast } from "@/components/ui/ToastProvider";
+import { API_URL, BID_TYPES, INDUSTRIES, LIFECYCLE_STAGES } from "@/lib/config";
+import { signOutFirebase } from "@/lib/firebase";
+import {
+  formatBidderCount,
+  formatCurrency,
+  formatFullCurrency,
+  getStageBadgeStyle,
+} from "@/lib/format";
 
-const CHART_COLORS = ["#059669", "#0f172a", "#0284c7", "#d97706"];
+const CHART_COLORS = ["#059669", "#4f46e5", "#0284c7", "#d97706", "#0d9488"];
+
+const STATUS_META = {
+  invested: {
+    label: "Invested",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    dot: "bg-emerald-500",
+  },
+  connected: {
+    label: "Connected",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    dot: "bg-sky-500",
+  },
+  pending: {
+    label: "Pending",
+    badge: "bg-amber-50 text-amber-800 border-amber-200",
+    dot: "bg-amber-500",
+  },
+  declined: {
+    label: "Declined",
+    badge: "bg-red-50 text-red-700 border-red-200",
+    dot: "bg-red-500",
+  },
+};
+
+function getInitials(name) {
+  return String(name || "IB")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function timeAgo(dateValue) {
+  if (!dateValue) return "";
+  const diffSec = Math.floor((Date.now() - new Date(dateValue).getTime()) / 1000);
+  if (diffSec < 60) return "Just now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return `${Math.floor(diffSec / 86400)}d ago`;
+}
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("investments");
 
   const [myProjects, setMyProjects] = useState([]);
   const [availableStartups, setAvailableStartups] = useState([]);
   const [interests, setInterests] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [interestMode, setInterestMode] = useState("founder");
+  const [interestMode, setInterestMode] = useState("investor");
 
   const [investorProfile, setInvestorProfile] = useState(null);
   const [cofounderProfile, setCofounderProfile] = useState(null);
-  const [saveMsg, setSaveMsg] = useState("");
+  const [personalForm, setPersonalForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    location: "",
+    company: "",
+    designation: "",
+    bio: "",
+    linkedin: "",
+    website: "",
+  });
+  const [savingPersonal, setSavingPersonal] = useState(false);
+
   const [commitModalOpen, setCommitModalOpen] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [committing, setCommitting] = useState(false);
-  const [quickEmail, setQuickEmail] = useState("nisha@investorsbuddy.com");
-  const [quickPassword, setQuickPassword] = useState("Investor123!");
-  const [quickLoginError, setQuickLoginError] = useState("");
+
+  // Portfolio table filters
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+
+  // Guest quick login
+  const [quickIdentifier, setQuickIdentifier] = useState("");
+  const [quickPassword, setQuickPassword] = useState("");
   const [quickLoggingIn, setQuickLoggingIn] = useState(false);
 
   async function loadAll() {
@@ -41,20 +154,40 @@ export default function DashboardPage() {
       const mePayload = await meRes.json();
       const activeUser = mePayload?.data?.user;
       setUser(activeUser);
+      setPersonalForm({
+        name: activeUser?.name || "",
+        email: activeUser?.email || "",
+        phone: activeUser?.phone || "",
+        location: activeUser?.location || "",
+        company: activeUser?.company || "",
+        designation: activeUser?.designation || "",
+        bio: activeUser?.bio || "",
+        linkedin: activeUser?.linkedin || "",
+        website: activeUser?.website || "",
+      });
 
-      const urlTab = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tab") : null;
-      const validTabs = ["overview", "investments", "cofounder", "startups", "recoz", "thesis"];
+      const urlTab =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("tab")
+          : null;
+      if (urlTab === "startups") {
+        window.location.replace("/my-projects");
+        return;
+      }
+      const validTabs = ["overview", "investments", "cofounder", "thesis"];
       if (urlTab && validTabs.includes(urlTab)) setActiveTab(urlTab);
-      else if (activeUser.role === "investor") setActiveTab("investments");
       else if (activeUser.role === "cofounder") setActiveTab("cofounder");
-      else setActiveTab("overview");
+      else setActiveTab("investments");
 
-      const [projRes, intRes, invRes, cfRes, pubRes] = await Promise.all([
+      const [projRes, intRes, invRes, cfRes, pubRes, notifRes] = await Promise.all([
         fetch(`${API_URL}/projects/mine`, { credentials: "include" }),
         fetch(`${API_URL}/interests/mine`, { credentials: "include" }),
         fetch(`${API_URL}/investors/me`, { credentials: "include" }),
         fetch(`${API_URL}/cofounders/mine`, { credentials: "include" }),
         fetch(`${API_URL}/projects?limit=30`, { credentials: "include" }),
+        fetch(`${API_URL}/notifications?audience=investor&limit=15`, {
+          credentials: "include",
+        }),
       ]);
 
       if (projRes.ok) setMyProjects((await projRes.json())?.data?.projects || []);
@@ -62,13 +195,21 @@ export default function DashboardPage() {
         const iPayload = await intRes.json();
         setInterests(iPayload?.data?.interests || []);
         setSummary(iPayload?.data?.summary || null);
-        setInterestMode(iPayload?.data?.mode || "founder");
+        setInterestMode(iPayload?.data?.mode || "investor");
       }
       if (invRes.ok) setInvestorProfile((await invRes.json())?.data?.investor || null);
       if (cfRes.ok) setCofounderProfile((await cfRes.json())?.data?.cofounder || null);
-      if (pubRes.ok) setAvailableStartups((await pubRes.json())?.data?.projects || []);
+      if (pubRes.ok) {
+        const list = (await pubRes.json())?.data?.projects || [];
+        setAvailableStartups(list);
+        const firstOpen = list.find((p) => p.bidStatus !== "closed");
+        if (firstOpen) setSelectedProjectId((prev) => prev || firstOpen._id);
+      }
+      if (notifRes.ok) setNotifications((await notifRes.json())?.data?.notifications || []);
     } catch {
-      // ignore
+      toast.error("Unable to load dashboard data. Please refresh.", {
+        title: "Connection error",
+      });
     } finally {
       setLoading(false);
     }
@@ -78,8 +219,20 @@ export default function DashboardPage() {
     loadAll();
   }, []);
 
+  function switchTab(tabId) {
+    setActiveTab(tabId);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tabId);
+      window.history.replaceState({}, "", url.toString());
+    }
+  }
+
   async function handleLogout() {
-    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+    await signOutFirebase();
+    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(
+      () => {},
+    );
     window.location.href = "/";
   }
 
@@ -91,13 +244,75 @@ export default function DashboardPage() {
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      setInterests((prev) => prev.map((item) => (item._id === id ? { ...item, status } : item)));
+      setInterests((prev) =>
+        prev.map((item) => (item._id === id ? { ...item, status } : item)),
+      );
+      toast.success(`Bid status marked as ${status}.`, { title: "Updated" });
+    } else {
+      toast.error("Unable to update bid status.", { title: "Update failed" });
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    await fetch(`${API_URL}/notifications/read-all`, {
+      method: "PATCH",
+      credentials: "include",
+    }).catch(() => {});
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    toast.success("All alerts marked as read.");
+  }
+
+  function focusProfileField(key) {
+    if (typeof document === "undefined") return;
+    const el = document.querySelector(`[data-investor-profile-field="${key}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => el.focus(), 180);
+    }
+  }
+
+  async function savePersonalProfile(event) {
+    event.preventDefault();
+    setSavingPersonal(true);
+    try {
+      const res = await fetch(`${API_URL}/auth/profile`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(personalForm),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.message || "Unable to save personal details.");
+      const updatedUser = payload.data?.user;
+      setUser(updatedUser);
+      setPersonalForm({
+        name: updatedUser?.name || "",
+        email: updatedUser?.email || "",
+        phone: updatedUser?.phone || "",
+        location: updatedUser?.location || "",
+        company: updatedUser?.company || "",
+        designation: updatedUser?.designation || "",
+        bio: updatedUser?.bio || "",
+        linkedin: updatedUser?.linkedin || "",
+        website: updatedUser?.website || "",
+      });
+      toast.success("Your profile details are updated!", {
+        title:
+          updatedUser?.profileCompletion === 100
+            ? "Profile 100% complete"
+            : "Profile saved",
+      });
+    } catch (err) {
+      toast.error(err.message || "Unable to save personal details.", {
+        title: "Save failed",
+      });
+    } finally {
+      setSavingPersonal(false);
     }
   }
 
   async function saveInvestorProfile(event) {
     event.preventDefault();
-    setSaveMsg("");
     const form = new FormData(event.currentTarget);
     const res = await fetch(`${API_URL}/investors/profile`, {
       method: "PUT",
@@ -108,24 +323,36 @@ export default function DashboardPage() {
         type: form.get("type"),
         location: form.get("location"),
         thesis: form.get("thesis"),
-        industries: String(form.get("industries") || "").split(",").map((s) => s.trim()).filter(Boolean),
+        industries: String(form.get("industries") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
         focusLifecycleStages: form.getAll("focusLifecycleStages"),
-        geographicPreferences: String(form.get("regions") || "Global").split(",").map((s) => s.trim()).filter(Boolean),
-        ticketSize: { min: Number(form.get("minTicket") || 0), max: Number(form.get("maxTicket") || 0) },
+        geographicPreferences: String(form.get("regions") || "Global")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        ticketSize: {
+          min: Number(form.get("minTicket") || 0),
+          max: Number(form.get("maxTicket") || 0),
+        },
       }),
     });
     const payload = await res.json();
     if (res.ok) {
       setInvestorProfile(payload.data.investor);
-      setSaveMsg("Global Investor Profile updated.");
+      toast.success("Your Investor Profile & thesis are up to date.", {
+        title: "Profile saved",
+      });
     } else {
-      setSaveMsg(payload.message || "Unable to update profile.");
+      toast.error(payload.message || "Unable to update investor profile.", {
+        title: "Save failed",
+      });
     }
   }
 
   async function saveCofounderProfile(event) {
     event.preventDefault();
-    setSaveMsg("");
     const form = new FormData(event.currentTarget);
     const res = await fetch(`${API_URL}/cofounders/profile`, {
       method: "PUT",
@@ -136,17 +363,30 @@ export default function DashboardPage() {
         location: form.get("location"),
         availability: form.get("availability"),
         experience: form.get("experience"),
-        skills: String(form.get("skills") || "").split(",").map((s) => s.trim()).filter(Boolean),
-        industries: String(form.get("industries") || "").split(",").map((s) => s.trim()).filter(Boolean),
-        startupInterests: String(form.get("startupInterests") || "").split(",").map((s) => s.trim()).filter(Boolean),
+        skills: String(form.get("skills") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        industries: String(form.get("industries") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        startupInterests: String(form.get("startupInterests") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
       }),
     });
     const payload = await res.json();
     if (res.ok) {
       setCofounderProfile(payload.data.cofounder);
-      setSaveMsg("Co-Founder Profile published & updated.");
+      toast.success("Co-Founder profile published & updated.", {
+        title: "Profile saved",
+      });
     } else {
-      setSaveMsg(payload.message || "Unable to update co-founder profile.");
+      toast.error(payload.message || "Unable to update co-founder profile.", {
+        title: "Save failed",
+      });
     }
   }
 
@@ -157,281 +397,1080 @@ export default function DashboardPage() {
     const projectId = form.get("projectId");
     const ticketAmount = Number(form.get("ticketAmount") || 0);
     const equityPercent = Number(form.get("equityPercent") || 0);
-    const message = form.get("message") || "Committed via Investor Panel";
+    const bidType = form.get("bidType") || "Equity";
+    const commitDirect = form.get("commitDirect") === "on";
+    const message = form.get("message") || "Bid placed via Investor Panel";
+
+    if (!projectId) {
+      toast.error("Please select an open project to bid on.");
+      setCommitting(false);
+      return;
+    }
+    if (!ticketAmount || ticketAmount <= 0) {
+      toast.error("Please enter a valid bid amount in ₹ INR.");
+      setCommitting(false);
+      return;
+    }
 
     try {
-      const res = await fetch(`${API_URL}/projects/${projectId}/interest`, {
+      const res = await fetch(`${API_URL}/projects/${projectId}/bid`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
           investorName: investorProfile?.name || user.name,
-          investorEmail: user.email,
+          investorEmail: user.email || "",
           investorType: investorProfile?.type || "Angel Investor",
           organization: investorProfile?.name || user.name,
-          location: investorProfile?.location || "Global",
+          location: investorProfile?.location || "India",
           ticketAmount,
+          bidType,
           equityPercent,
-          commitDirect: true,
+          commitDirect,
           message,
         }),
       });
+      const payload = await res.json();
       if (res.ok) {
         setCommitModalOpen(false);
+        toast.success(
+          commitDirect
+            ? `Confirmed ${formatFullCurrency(ticketAmount)} investment in your portfolio.`
+            : `Your ${formatFullCurrency(ticketAmount)} bid has been placed!`,
+          { title: commitDirect ? "Investment confirmed" : "Bid submitted" },
+        );
         await loadAll();
+      } else {
+        toast.error(payload.message || "Unable to place bid.", {
+          title: "Bid failed",
+        });
       }
     } finally {
       setCommitting(false);
     }
   }
 
-  if (loading) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-slate-100 text-sm text-slate-600">
-        Loading Investor & Co-Founder Panel...
-      </div>
-    );
-  }
-
   async function handleQuickPanelLogin(event) {
     event.preventDefault();
-    setQuickLoginError("");
     setQuickLoggingIn(true);
     try {
       const res = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: quickEmail, password: quickPassword }),
+        body: JSON.stringify({
+          identifier: quickIdentifier.trim(),
+          password: quickPassword,
+        }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.message || "Unable to sign in");
+      if (payload.data?.user?.role === "admin") {
+        window.location.href = "/admin";
+        return;
+      }
+      if (payload.data?.user?.role !== "investor") {
+        await fetch(`${API_URL}/auth/logout`, {
+          method: "POST",
+          credentials: "include",
+        }).catch(() => {});
+        toast.warning(
+          "This account is a Startup account. Please use an Investor account for this panel.",
+          { title: "Investor account required" },
+        );
+        return;
+      }
+      toast.success("Welcome to your Investor Panel!", { title: "Signed in" });
       await loadAll();
     } catch (err) {
-      setQuickLoginError(err.message);
+      toast.error(err.message || "Unable to sign in", {
+        title: "Sign in failed",
+      });
     } finally {
       setQuickLoggingIn(false);
     }
   }
 
+  // Computed metrics & filtered list
+  const investedList = useMemo(
+    () => interests.filter((i) => i.status === "invested"),
+    [interests],
+  );
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: interests.length, invested: 0, connected: 0, pending: 0, declined: 0 };
+    for (const item of interests) {
+      if (counts[item.status] !== undefined) counts[item.status] += 1;
+    }
+    return counts;
+  }, [interests]);
+
+  const filteredInterests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = interests.filter((item) => {
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        item.project?.name,
+        item.project?.industry,
+        item.project?.stage,
+        item.bidType,
+        item.investorName,
+        item.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+
+    const sorted = [...list];
+    if (sortBy === "amount_desc") {
+      sorted.sort((a, b) => Number(b.ticketAmount || 0) - Number(a.ticketAmount || 0));
+    } else if (sortBy === "amount_asc") {
+      sorted.sort((a, b) => Number(a.ticketAmount || 0) - Number(b.ticketAmount || 0));
+    } else {
+      sorted.sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
+      );
+    }
+    return sorted;
+  }, [interests, statusFilter, searchQuery, sortBy]);
+
+  const unreadAlertCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications],
+  );
+
+  const openStartups = useMemo(
+    () => availableStartups.filter((p) => p.bidStatus !== "closed"),
+    [availableStartups],
+  );
+
+  const selectedProject = useMemo(
+    () => openStartups.find((p) => p._id === selectedProjectId) || openStartups[0] || null,
+    [openStartups, selectedProjectId],
+  );
+
+  const trimmedQuickId = quickIdentifier.trim();
+  const isQuickPhoneLike =
+    trimmedQuickId.length > 0 &&
+    !trimmedQuickId.includes("@") &&
+    /^[\d+\s()-]+$/.test(trimmedQuickId);
+
+  if (loading) {
+    return (
+      <PageLoader
+        title="Loading Investor Panel"
+        subtitle="Fetching your bids, portfolio & live alerts..."
+        fullScreen
+      />
+    );
+  }
+
+  // Logged-out Investor Gate
   if (!user) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-5 py-10">
-        <TiltCard3D intensity={5} lift={-3} className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
-          <TiltIcon iconName="CircleDollarSign" variant="emerald" float size={24} className="mx-auto h-14 w-14" />
-          <h1 className="mt-5 text-2xl font-semibold text-slate-950">Investor & Partner Panel</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Pre-filled with demo Investor credentials (<strong className="text-slate-900">Nisha Rao</strong>) so you can view the Investor Panel immediately.
-          </p>
+      <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-5 py-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[680px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl"
+        />
+        <div className="relative z-10 w-full max-w-[460px]">
+          <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.16)]">
+            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+            <div className="p-8 text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                <CircleDollarSign size={26} />
+              </span>
+              <span className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+                Investor View · Login Required
+              </span>
+              <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+                Investor Panel
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-500">
+                Sign in with your <strong>Investor</strong> account to bid in ₹ INR, track your portfolio, and receive live outbid alerts.
+              </p>
 
-          <form onSubmit={handleQuickPanelLogin} className="mt-5 space-y-3 text-left">
-            <input
-              type="email"
-              required
-              value={quickEmail}
-              onChange={(e) => setQuickEmail(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm"
-            />
-            <input
-              type="password"
-              required
-              value={quickPassword}
-              onChange={(e) => setQuickPassword(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm"
-            />
-            {quickLoginError && <p className="text-xs font-medium text-red-600">{quickLoginError}</p>}
-            <button
-              disabled={quickLoggingIn}
-              className="vuronix-gradient-btn h-11 w-full rounded-full text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {quickLoggingIn ? "Signing in..." : "Open Investor Panel →"}
-            </button>
-          </form>
+              <FirebaseAuthButton
+                label="Continue with Google (Investor)"
+                accountType="investor"
+                onSuccess={() => loadAll()}
+                className="mt-6 text-left"
+              />
 
-          <div className="mt-5 flex flex-wrap justify-center gap-3 text-xs">
-            <Link href="/login" className="font-semibold text-indigo-600 hover:underline">
-              Switch Role on Login Page
-            </Link>
-            <span className="text-slate-300">·</span>
-            <Link href="/register" className="font-semibold text-slate-700 hover:underline">
-              Create Account
-            </Link>
-            <span className="text-slate-300">·</span>
-            <Link href="/" className="text-slate-500 hover:text-slate-900">
-              Back to Main Site
-            </Link>
+              <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="h-px flex-1 bg-slate-200" />
+                <span>Or email / mobile number</span>
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+
+              <form onSubmit={handleQuickPanelLogin} autoComplete="off" className="space-y-3 text-left">
+                <div className="relative">
+                  {isQuickPhoneLike ? (
+                    <Phone size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600" />
+                  ) : (
+                    <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  )}
+                  <input
+                    type="text"
+                    required
+                    inputMode={isQuickPhoneLike ? "tel" : "email"}
+                    placeholder="you@email.com or +91 98765 43210"
+                    value={quickIdentifier}
+                    onChange={(e) => setQuickIdentifier(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                  />
+                </div>
+                <div className="relative">
+                  <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Enter your password"
+                    value={quickPassword}
+                    onChange={(e) => setQuickPassword(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                  />
+                </div>
+                <button
+                  disabled={quickLoggingIn}
+                  className="vuronix-gradient-btn h-12 w-full rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  {quickLoggingIn ? (
+                    <ButtonLoader label="Signing in..." />
+                  ) : (
+                    "Sign In as Investor →"
+                  )}
+                </button>
+              </form>
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs">
+                <Link
+                  href="/register?mode=investor&next=/investor-panel"
+                  className="font-semibold text-indigo-600 hover:underline"
+                >
+                  Create Investor Account
+                </Link>
+                <span className="text-slate-300">·</span>
+                <Link href="/user-panel" className="font-semibold text-slate-700 hover:underline">
+                  Startup View
+                </Link>
+                <span className="text-slate-300">·</span>
+                <Link href="/" className="text-slate-500 hover:text-slate-900">
+                  Home
+                </Link>
+              </div>
+            </div>
           </div>
-        </TiltCard3D>
+        </div>
+      </main>
+    );
+  }
+
+  // Strict separation: Startup accounts cannot open Investor Panel without logging in as Investor
+  if (user.role !== "investor" && user.role !== "admin") {
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 px-5 py-10">
+        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl">
+          <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 to-orange-500" />
+          <div className="p-8 text-center">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-600">
+              <Lock size={24} />
+            </span>
+            <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
+              Investor Account Required
+            </span>
+            <h1 className="mt-3 text-2xl font-bold text-slate-950">
+              Log in as Investor to Access
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              You are currently signed in as a <strong>Startup</strong> account ({user.email || user.phone}). Startup View and Investor View are kept strictly separate.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOutFirebase();
+                  await fetch(`${API_URL}/auth/logout`, {
+                    method: "POST",
+                    credentials: "include",
+                  }).catch(() => {});
+                  window.location.href = "/login?mode=investor&next=/investor-panel";
+                }}
+                className="vuronix-gradient-btn inline-flex h-11 items-center justify-center rounded-full px-6 text-sm font-semibold text-white"
+              >
+                Log in as Investor →
+              </button>
+              <Link
+                href="/user-panel"
+                className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Back to Startup View
+              </Link>
+            </div>
+          </div>
+        </div>
       </main>
     );
   }
 
   const tabs = [
-    { id: "overview", label: "Overview", icon: "LayoutDashboard" },
-    { id: "investments", label: "Investor Panel", icon: "CircleDollarSign" },
-    { id: "cofounder", label: "Co-Founder Panel", icon: "UserPlus" },
-    { id: "startups", label: "Founder Panel", icon: "Rocket" },
-    { id: "recoz", label: "Recoz Studio Panel", icon: "Sparkles" },
-    { id: "thesis", label: "Investor Profile", icon: "Briefcase" },
+    { id: "investments", label: "Bids & Portfolio", icon: CircleDollarSign },
+    { id: "overview", label: "Analytics", icon: LayoutDashboard },
+    { id: "thesis", label: "Investor Profile", icon: Briefcase },
   ];
 
-  const investedList = interests.filter((i) => i.status === "invested");
-  const totalInvested = summary?.totalInvested ?? investedList.reduce((acc, i) => acc + Number(i.ticketAmount || 0), 0);
+  const totalInvested =
+    summary?.totalInvested ??
+    investedList.reduce((acc, i) => acc + Number(i.ticketAmount || 0), 0);
   const activePipeline = summary?.activePipeline ?? 0;
-  const stageChartData = summary?.byStage?.length ? summary.byStage : [{ name: "No investments yet", amount: 0 }];
-  const originChartData = summary?.byOrigin?.filter((o) => o.amount > 0) || [];
+  const totalCommittedAndPending = interests
+    .filter((i) => i.status !== "declined")
+    .reduce((acc, i) => acc + Number(i.ticketAmount || 0), 0);
+  const avgBid = interests.length
+    ? Math.round(totalCommittedAndPending / Math.max(1, interests.filter((i) => i.status !== "declined").length))
+    : 0;
+  const stageChartData = summary?.byStage?.length
+    ? summary.byStage
+    : [{ name: "No investments yet", amount: 0 }];
+  const hasStageChartData = stageChartData.length > 0 && stageChartData.some((d) => Number(d.amount) > 0);
 
   return (
-    <div className="min-h-screen bg-slate-100 md:grid md:grid-cols-[260px_1fr]">
-      {/* Sidebar */}
-      <aside className="border-b border-slate-800 bg-slate-950 px-4 py-5 text-white md:flex md:min-h-screen md:flex-col md:justify-between md:border-b-0 md:px-5 md:py-6">
+    <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[260px_1fr]">
+      {/* Refined Light Sidebar */}
+      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r">
         <div>
-          <Link href="/" className="flex items-center gap-3">
-            <TiltIcon iconName="Building2" variant="emerald" size={18} className="h-9 w-9" />
-            <div>
-              <span className="block font-semibold">Partner Panel</span>
-              <span className="block text-[10px] uppercase tracking-wider text-emerald-300">
-                {user.role} Portal
+          {/* Brand */}
+          <div className="flex items-center justify-between px-5 py-4 lg:border-b lg:border-slate-100 lg:py-5">
+            <Link href="/" className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 p-[1.5px] shadow-sm">
+                <span className="flex h-full w-full items-center justify-center rounded-[10px] bg-white">
+                  <Building2 size={16} className="text-indigo-600" />
+                </span>
               </span>
+              <div>
+                <span className="block text-sm font-extrabold tracking-tight text-slate-950">
+                  INVESTORS <span className="text-emerald-600">BUDDY</span>
+                </span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Investor Panel
+                </span>
+              </div>
+            </Link>
+            <div className="lg:hidden">
+              <NotificationBell />
             </div>
-          </Link>
-
-          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[.04] p-3">
-            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-            <p className="truncate text-xs text-slate-400">{user.email}</p>
           </div>
 
-          <nav className="mt-5 flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setSaveMsg("");
-                  setActiveTab(tab.id);
-                }}
-                className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
-                  activeTab === tab.id
-                    ? "bg-emerald-500/20 font-semibold text-emerald-300"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
+          {/* User Chip */}
+          <div className="mx-4 mt-4 hidden items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 lg:flex">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white shadow-sm">
+              {getInitials(user.name)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-slate-950">{user.name}</p>
+              <p className="truncate text-[11px] text-slate-500">
+                {user.email || user.phone || "Investor"}
+              </p>
+            </div>
+          </div>
+
+          {/* Nav Links */}
+          <nav className="flex gap-1.5 overflow-x-auto px-4 pb-3 pt-2 lg:mt-5 lg:flex-col lg:overflow-visible lg:pb-0">
+            <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
+              Workspace
+            </p>
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => switchTab(tab.id)}
+                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                    active
+                      ? "bg-slate-950 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon size={16} className={active ? "text-emerald-300" : "text-slate-400"} />
+                    {tab.label}
+                  </span>
+                  {tab.id === "investments" && unreadAlertCount > 0 && (
+                    <span
+                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
+                        active ? "bg-emerald-400 text-slate-950" : "bg-red-50 text-red-600"
+                      }`}
+                    >
+                      {unreadAlertCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <p className="mb-1 mt-5 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
+              Explore
+            </p>
+            <Link
+              href="/startups"
+              className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
+            >
+              <Compass size={16} className="text-slate-400" />
+              Browse Live Startups
+            </Link>
+            <Link
+              href="/my-projects"
+              className="hidden items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
+            >
+              <span className="flex items-center gap-2.5">
+                <Rocket size={16} className="text-slate-400" />
+                My Projects
+              </span>
+              {myProjects.length > 0 && (
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                  {myProjects.length}
+                </span>
+              )}
+            </Link>
+            <Link
+              href="/user-panel"
+              className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
+            >
+              <Users size={16} className="text-slate-400" />
+              Startup View
+            </Link>
+            {user.role === "admin" && (
+              <Link
+                href="/admin"
+                className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 lg:flex"
               >
-                <TiltIcon iconName={tab.icon} size={17} />
-                {tab.label}
-              </button>
-            ))}
+                <ShieldCheck size={16} />
+                Admin Console
+              </Link>
+            )}
           </nav>
         </div>
 
-        <div className="mt-4 hidden space-y-2 border-t border-white/10 pt-4 md:block">
-          <Link href="/startups" className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-white/10">
-            <TiltIcon iconName="Globe2" size={15} /> Explore Live Startups
-          </Link>
-          <Link href="/submit-startup" className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10">
-            <TiltIcon iconName="Plus" size={15} /> Register Startup
-          </Link>
-          {user.role === "admin" && (
-            <Link href="/admin" className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-white/10">
-              <TiltIcon iconName="ShieldCheck" size={15} /> Switch to Admin Console
-            </Link>
-          )}
+        {/* Bottom Actions */}
+        <div className="hidden border-t border-slate-100 p-4 lg:block">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-400 hover:bg-white/10 hover:text-white"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-600"
           >
-            <TiltIcon iconName="LogOut" size={15} /> Log out
+            <LogOut size={15} />
+            Log out
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <main className="min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              <TiltIcon iconName="Clock" size={13} /> Investor & Co-Founder Command Center
-            </p>
-            <h1 className="mt-1 text-xl font-semibold text-slate-950">
-              {tabs.find((t) => t.id === activeTab)?.label}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setCommitModalOpen(true)}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <TiltIcon iconName="CircleDollarSign" size={15} /> Commit Investment
-            </button>
-            <Link
-              href="/startups"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 hover:border-emerald-300"
-            >
-              Browse Deals <TiltIcon iconName="ArrowUpRight" size={14} />
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
-            >
-              <TiltIcon iconName="LogOut" size={14} /> Log out
-            </button>
+        {/* Sticky Top Header */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 px-5 py-4 backdrop-blur-xl md:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Investor Portfolio &amp; Bidding
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+                {tabs.find((t) => t.id === activeTab)?.label}
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden lg:block">
+                <NotificationBell />
+              </div>
+              <Link
+                href="/startups"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                Browse Deals
+                <ArrowUpRight size={14} />
+              </Link>
+              {user.role === "investor" && (
+                <button
+                  onClick={() => setCommitModalOpen(true)}
+                  className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5"
+                >
+                  <Plus size={15} />
+                  Place Bid
+                </button>
+              )}
+              <button
+                onClick={handleLogout}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 lg:hidden"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
           </div>
         </header>
 
-        <section className="space-y-6 p-5 md:p-8">
-          {saveMsg && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-              {saveMsg}
-            </div>
-          )}
-
-          {/* KPI Strip (always visible on overview & investments) */}
-          {(activeTab === "overview" || activeTab === "investments") && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                ["Total Invested", formatFullCurrency(totalInvested), "CircleDollarSign", "emerald", `${summary?.investedCount ?? investedList.length} confirmed deals`],
-                ["Startups Backed", summary?.startupsBacked ?? investedList.length, "Building2", "orb", "Recoz & External portfolio"],
-                ["Active Deal Pipeline", formatFullCurrency(activePipeline), "Clock", "glass", "Pending & connected reviews"],
-                ["My Listed Ventures", myProjects.length, "Rocket", "orb", "Submitted startups"],
-              ].map(([label, value, iconName, variant, sub]) => (
-                <TiltCard3D key={label} intensity={7} lift={-4} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="card-3d-depth flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
-                    <TiltIcon iconName={iconName} variant={variant} float size={18} className="h-10 w-10" />
+        <section className="mx-auto max-w-7xl space-y-6 p-5 md:p-8">
+          {/* Compact Profile Completion Banner */}
+          {typeof user.profileCompletion === "number" && user.profileCompletion < 100 && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <UserCircle size={20} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-950">
+                      Profile {user.profileCompletion}% complete
+                    </p>
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      {(user.missingProfileFields || []).length} left
+                    </span>
                   </div>
-                  <p className="card-3d-depth mt-3 text-2xl font-semibold text-slate-950 md:text-3xl">{value}</p>
-                  <p className="card-3d-depth-sm mt-1 text-xs text-slate-500">{sub}</p>
-                </TiltCard3D>
-              ))}
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    Add {(user.missingProfileFields || []).slice(0, 3).map((f) => f.label).join(", ")} to build founder trust.
+                  </p>
+                  <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all"
+                      style={{ width: `${user.profileCompletion}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab("thesis")}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                Complete Profile <ArrowRight size={13} />
+              </button>
             </div>
           )}
 
-          {/* OVERVIEW TAB */}
+          {/* KPI Strip (Investments & Analytics tabs) */}
+          {(activeTab === "investments" || activeTab === "overview") && (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-500">Total Invested</p>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <CircleDollarSign size={18} />
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                  {formatFullCurrency(totalInvested)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {summary?.investedCount ?? investedList.length} confirmed investment
+                  {(summary?.investedCount ?? investedList.length) === 1 ? "" : "s"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-amber-200">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-500">Active Bid Pipeline</p>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <Clock size={18} />
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                  {formatFullCurrency(activePipeline)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {statusCounts.pending + statusCounts.connected} pending / connected bid
+                  {statusCounts.pending + statusCounts.connected === 1 ? "" : "s"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-200">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-500">Startups Backed</p>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <Building2 size={18} />
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                  {summary?.startupsBacked ?? investedList.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {interests.length} total bid record{interests.length === 1 ? "" : "s"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-sky-200">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-500">Average Bid Size</p>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                    <TrendingUp size={18} />
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                  {formatFullCurrency(avgBid)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {unreadAlertCount > 0
+                    ? `${unreadAlertCount} unread bid alert${unreadAlertCount === 1 ? "" : "s"}`
+                    : "All bid alerts read"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* INVESTMENTS TAB: Main Portfolio Ledger + Alerts & Allocation */}
+          {activeTab === "investments" && (
+            <>
+              {/* Bids & Portfolio Table Card */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-col gap-4 border-b border-slate-100 p-5 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-950">
+                      {interestMode === "founder"
+                        ? "Incoming Investor Bids"
+                        : "My Bids & Portfolio Ledger"}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Track every bid amount in ₹ INR, funding stage, equity %, and live round status.
+                    </p>
+                  </div>
+
+                  {/* Search & Sort Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 sm:flex-none">
+                      <Search
+                        size={14}
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search project or stage..."
+                        className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs outline-none transition focus:border-indigo-400 focus:bg-white sm:w-52"
+                      />
+                    </div>
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      aria-label="Sort bids"
+                      className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 outline-none focus:border-indigo-400"
+                    >
+                      <option value="newest">Newest First</option>
+                      <option value="amount_desc">Highest Amount</option>
+                      <option value="amount_asc">Lowest Amount</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Status Filter Pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
+                  <Filter size={13} className="mr-1 shrink-0 text-slate-400" />
+                  {[
+                    ["all", "All"],
+                    ["invested", "Invested"],
+                    ["connected", "Connected"],
+                    ["pending", "Pending"],
+                    ["declined", "Declined"],
+                  ].map(([key, label]) => {
+                    const active = statusFilter === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStatusFilter(key)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          active
+                            ? "bg-slate-950 text-white shadow-sm"
+                            : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-950"
+                        }`}
+                      >
+                        {label}
+                        <span
+                          className={`rounded-full px-1.5 text-[10px] ${
+                            active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {statusCounts[key]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[780px] text-left text-sm">
+                    <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3">Project</th>
+                        <th className="px-5 py-3">Stage &amp; Type</th>
+                        <th className="px-5 py-3 text-right">Bid Amount</th>
+                        <th className="px-5 py-3 text-center">Equity</th>
+                        <th className="px-5 py-3">Status</th>
+                        <th className="px-5 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredInterests.length ? (
+                        filteredInterests.map((item) => {
+                          const meta = STATUS_META[item.status] || STATUS_META.pending;
+                          const projectName = item.project?.name || "Project";
+                          return (
+                            <tr
+                              key={item._id}
+                              className="group transition hover:bg-slate-50/80"
+                            >
+                              <td className="px-5 py-4">
+                                <div className="flex items-center gap-3">
+                                  {item.project?.coverImage ? (
+                                    <img
+                                      src={item.project.coverImage}
+                                      alt={projectName}
+                                      className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+                                    />
+                                  ) : (
+                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-emerald-50 text-xs font-bold text-indigo-700 ring-1 ring-slate-200">
+                                      {getInitials(projectName)}
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate font-semibold text-slate-950">
+                                      {interestMode === "founder"
+                                        ? `${item.investorName} → ${projectName}`
+                                        : projectName}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-slate-500">
+                                      {item.project?.industry || "Startup"} ·{" "}
+                                      {formatBidderCount(item.project?.bidCount || 0)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-5 py-4">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStageBadgeStyle(
+                                      item.project?.stage || "Pre-Seed",
+                                    )}`}
+                                  >
+                                    {item.project?.stage || item.stageInterest || "Pre-Seed"}
+                                  </span>
+                                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                    {item.bidType || item.project?.bidType || "Equity"}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-5 py-4 text-right font-bold text-slate-950 tabular-nums">
+                                {formatFullCurrency(item.ticketAmount)}
+                              </td>
+                              <td className="px-5 py-4 text-center text-xs font-medium text-slate-600 tabular-nums">
+                                {item.equityPercent ? `${item.equityPercent}%` : "—"}
+                              </td>
+                              <td className="px-5 py-4">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${meta.badge}`}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+                                  {meta.label}
+                                </span>
+                              </td>
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                {interestMode === "founder" && item.status === "pending" && (
+                                  <button
+                                    onClick={() => updateInterestStatus(item._id, "invested")}
+                                    className="mr-3 text-xs font-semibold text-emerald-700 hover:underline"
+                                  >
+                                    Confirm
+                                  </button>
+                                )}
+                                {item.project?.slug ? (
+                                  <Link
+                                    href={`/startups/${item.project.slug}`}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                                  >
+                                    View Deal
+                                    <ArrowUpRight size={12} />
+                                  </Link>
+                                ) : (
+                                  <span className="text-xs text-slate-400">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan="6" className="px-5 py-14 text-center">
+                            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                              <CircleDollarSign size={22} />
+                            </span>
+                            <p className="mt-3 text-sm font-semibold text-slate-900">
+                              {interests.length === 0
+                                ? "No bids placed yet"
+                                : "No bids match your filters"}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {interests.length === 0
+                                ? "Explore verified startups and place your first bid in ₹ INR."
+                                : "Try clearing the search query or choosing another status."}
+                            </p>
+                            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                              {interests.length > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery("");
+                                    setStatusFilter("all");
+                                  }}
+                                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                >
+                                  Reset Filters
+                                </button>
+                              ) : (
+                                <>
+                                  {user.role === "investor" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCommitModalOpen(true)}
+                                      className="vuronix-gradient-btn rounded-xl px-4 py-2 text-xs font-semibold text-white"
+                                    >
+                                      + Place First Bid
+                                    </button>
+                                  )}
+                                  <Link
+                                    href="/startups"
+                                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                  >
+                                    Browse Startups
+                                  </Link>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Alerts + Allocation Grid */}
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* Live Bid Alerts */}
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-7">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                        <BellRing size={16} />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-950">Live Bid Alerts</h3>
+                        <p className="text-[11px] text-slate-500">
+                          {unreadAlertCount > 0
+                            ? `${unreadAlertCount} unread update${unreadAlertCount === 1 ? "" : "s"}`
+                            : "Outbid & competing bid updates"}
+                        </p>
+                      </div>
+                    </div>
+                    {unreadAlertCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsRead}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50"
+                      >
+                        <CheckCheck size={13} /> Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-[320px] divide-y divide-slate-100 overflow-y-auto">
+                    {notifications.length > 0 ? (
+                      notifications.slice(0, 8).map((n) => {
+                        const isOutbid = n.type === "outbid";
+                        const isLower = n.meta?.comparison === "lower";
+                        return (
+                          <Link
+                            key={n._id}
+                            href={n.link || "/startups"}
+                            onClick={async () => {
+                              if (!n.isRead) {
+                                await fetch(`${API_URL}/notifications/${n._id}/read`, {
+                                  method: "PATCH",
+                                  credentials: "include",
+                                }).catch(() => {});
+                                setNotifications((prev) =>
+                                  prev.map((x) => (x._id === n._id ? { ...x, isRead: true } : x)),
+                                );
+                              }
+                            }}
+                            className={`flex items-start gap-3 px-5 py-3.5 transition hover:bg-slate-50 ${
+                              !n.isRead ? "bg-indigo-50/40" : ""
+                            }`}
+                          >
+                            <span
+                              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                                isOutbid
+                                  ? "bg-red-50 text-red-600"
+                                  : isLower
+                                    ? "bg-emerald-50 text-emerald-600"
+                                    : "bg-indigo-50 text-indigo-600"
+                              }`}
+                            >
+                              {isOutbid ? (
+                                <TrendingUp size={15} />
+                              ) : isLower ? (
+                                <TrendingDown size={15} />
+                              ) : (
+                                <Sparkles size={15} />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="truncate text-xs font-bold text-slate-950">
+                                  {n.title}
+                                </p>
+                                <span className="shrink-0 text-[10px] text-slate-400">
+                                  {timeAgo(n.createdAt)}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                                {n.message}
+                              </p>
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    isOutbid
+                                      ? "bg-red-50 text-red-700"
+                                      : isLower
+                                        ? "bg-emerald-50 text-emerald-700"
+                                        : "bg-indigo-50 text-indigo-700"
+                                  }`}
+                                >
+                                  {isOutbid
+                                    ? "Higher Bid"
+                                    : isLower
+                                      ? "You Lead"
+                                      : "Matched Bid"}
+                                </span>
+                                {!n.isRead && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
+                                )}
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })
+                    ) : (
+                      <div className="px-5 py-12 text-center">
+                        <BellRing size={20} className="mx-auto text-slate-300" />
+                        <p className="mt-2 text-xs font-semibold text-slate-700">
+                          No bid alerts yet
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          You will be notified immediately when someone bids higher, matches, or goes lower on a project you backed.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Compact Stage Allocation */}
+                <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-950">Capital by Stage</h3>
+                      <p className="text-[11px] text-slate-500">
+                        Confirmed allocation across rounds
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchTab("overview")}
+                      className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                    >
+                      Full Analytics →
+                    </button>
+                  </div>
+
+                  {hasStageChartData ? (
+                    <div className="mt-4 h-56 w-full flex-1">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={stageChartData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                          <Tooltip formatter={(val) => formatFullCurrency(val)} />
+                          <Bar dataKey="amount" fill="#059669" radius={[8, 8, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                        <LayoutDashboard size={19} />
+                      </span>
+                      <p className="mt-3 text-xs font-semibold text-slate-800">
+                        No confirmed allocations yet
+                      </p>
+                      <p className="mt-1 max-w-[240px] text-[11px] text-slate-500">
+                        Once a bid is confirmed as invested, your stage chart appears automatically.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ANALYTICS TAB */}
           {activeTab === "overview" && (
             <div className="grid gap-6 lg:grid-cols-2">
-              <TiltCard3D intensity={4} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-base font-semibold text-slate-950">Capital Deployed by Startup Stage</h2>
-                <p className="text-xs text-slate-500">MVP vs In-Market vs Multi-Round Funded</p>
-                <div className="mt-4 h-64 w-full">
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-base font-bold text-slate-950">
+                  Capital Deployed by Startup Stage
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Breakdown across Pre-Seed, Seed, Series A, and Growth rounds
+                </p>
+                <div className="mt-4 h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={stageChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} />
+                      <YAxis tick={{ fontSize: 12, fill: "#64748b" }} />
                       <Tooltip formatter={(val) => formatFullCurrency(val)} />
                       <Bar dataKey="amount" fill="#059669" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              </TiltCard3D>
+              </div>
 
-              <TiltCard3D intensity={4} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-base font-semibold text-slate-950">Recoz Innovations vs External Split</h2>
-                <p className="text-xs text-slate-500">Portfolio allocation across studio & open deals</p>
-                {originChartData.length > 0 ? (
-                  <div className="mt-4 h-64 w-full">
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-base font-bold text-slate-950">
+                  Portfolio Allocation Share
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Proportional distribution of confirmed capital
+                </p>
+                {hasStageChartData ? (
+                  <div className="mt-4 h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={originChartData} dataKey="amount" nameKey="name" cx="50%" cy="50%" outerRadius={85} label>
-                          {originChartData.map((_, i) => (
+                        <Pie
+                          data={stageChartData}
+                          dataKey="amount"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={52}
+                          outerRadius={92}
+                          paddingAngle={3}
+                          label
+                        >
+                          {stageChartData.map((_, i) => (
                             <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                           ))}
                         </Pie>
@@ -440,403 +1479,782 @@ export default function DashboardPage() {
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="flex h-64 flex-col items-center justify-center text-center text-sm text-slate-500">
-                    <TiltIcon iconName="Sparkles" variant="orb" size={22} className="mb-3 h-11 w-11" />
-                    Commit an investment from the Deal Room or button above to visualize your allocation.
-                  </div>
-                )}
-              </TiltCard3D>
-            </div>
-          )}
-
-          {/* MY INVESTMENTS TAB */}
-          {(activeTab === "investments" || activeTab === "overview") && (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
-                <div>
-                  <h2 className="font-semibold text-slate-950">
-                    {interestMode === "founder" ? "Incoming Investor Commitments & Inquiries" : "Investment Portfolio & Commitments Ledger"}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Track exact capital invested per startup, stage, equity, and live deal status
-                  </p>
-                </div>
-                <button
-                  onClick={() => setCommitModalOpen(true)}
-                  className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  + New Investment
-                </button>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Startup</th>
-                      <th className="px-5 py-3">Origin & Stage</th>
-                      <th className="px-5 py-3">Amount Invested / Ticket</th>
-                      <th className="px-5 py-3">Equity</th>
-                      <th className="px-5 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Deal Room</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {interests.length ? (
-                      interests.map((item) => (
-                        <tr key={item._id} className="border-t border-slate-100 hover:bg-slate-50/70">
-                          <td className="px-5 py-4">
-                            <p className="font-semibold text-slate-950">
-                              {interestMode === "founder" ? `${item.investorName} → ${item.project?.name || ""}` : item.project?.name || "Startup"}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {item.project?.industry || "Venture"} · {item.stageInterest || item.project?.stage}
-                            </p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex flex-wrap gap-1.5">
-                              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                item.project?.originType === "recoz" ? "bg-slate-950 text-emerald-300" : "bg-slate-100 text-slate-700"
-                              }`}>
-                                {item.project?.originType === "recoz" ? "Recoz" : "External"}
-                              </span>
-                              <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getLifecycleBadgeStyle(item.project?.lifecycleStage)}`}>
-                                {item.project?.lifecycleStage || "MVP"}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 font-semibold text-slate-950">
-                            {formatFullCurrency(item.ticketAmount)}
-                          </td>
-                          <td className="px-5 py-4 text-xs text-slate-600">
-                            {item.equityPercent ? `${item.equityPercent}%` : "—"}
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                              item.status === "invested"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : item.status === "connected"
-                                  ? "bg-sky-50 text-sky-700"
-                                  : item.status === "declined"
-                                    ? "bg-red-50 text-red-700"
-                                    : "bg-amber-50 text-amber-800"
-                            }`}>
-                              {item.status}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 text-right whitespace-nowrap">
-                            {interestMode === "founder" && item.status === "pending" && (
-                              <button
-                                onClick={() => updateInterestStatus(item._id, "invested")}
-                                className="mr-3 text-xs font-semibold text-emerald-700"
-                              >
-                                Confirm Invested
-                              </button>
-                            )}
-                            {item.project?.slug && (
-                              <Link href={`/startups/${item.project.slug}`} className="text-xs font-semibold text-slate-800 hover:text-emerald-700">
-                                Open →
-                              </Link>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="6" className="px-5 py-12 text-center text-slate-500">
-                          No investments recorded yet. Click <strong>+ New Investment</strong> or browse startups to invest!
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* CO-FOUNDER HUB TAB */}
-          {activeTab === "cofounder" && (
-            <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
-              <form onSubmit={saveCofounderProfile} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-lg font-semibold text-slate-950">My Co-Founder Profile</h2>
-                    <p className="text-xs text-slate-500">Visible to Recoz Innovations teams & global founders seeking partners</p>
-                  </div>
-                  <TiltIcon iconName="UserPlus" variant="orb" float size={18} className="h-10 w-10" />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Full Name
-                    <input name="name" required defaultValue={cofounderProfile?.name || user.name} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                  </label>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Availability
-                    <select name="availability" defaultValue={cofounderProfile?.availability || "Full-time"} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal">
-                      <option value="Full-time">Full-time</option>
-                      <option value="Part-time">Part-time</option>
-                      <option value="Advisory">Advisory</option>
-                    </select>
-                  </label>
-                  <label className="text-xs font-semibold text-slate-700">
-                    City & Country
-                    <input name="location" defaultValue={cofounderProfile?.location || ""} placeholder="Bangalore, India" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                  </label>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Target Industries (comma separated)
-                    <input name="industries" defaultValue={(cofounderProfile?.industries || ["AI & Data", "FinTech"]).join(", ")} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                  </label>
-                </div>
-
-                <label className="block text-xs font-semibold text-slate-700">
-                  Core Skills (comma separated)
-                  <input name="skills" required defaultValue={(cofounderProfile?.skills || []).join(", ")} placeholder="Rust, Distributed Systems, B2B GTM" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-
-                <label className="block text-xs font-semibold text-slate-700">
-                  Startup Interests (comma separated)
-                  <input name="startupInterests" defaultValue={(cofounderProfile?.startupInterests || []).join(", ")} placeholder="Recoz Ventures, AI Infrastructure, FinTech" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-
-                <label className="block text-xs font-semibold text-slate-700">
-                  Experience & Track Record
-                  <textarea name="experience" required rows="3" defaultValue={cofounderProfile?.experience || ""} placeholder="Describe your engineering, product, or GTM track record..." className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" />
-                </label>
-
-                <button className="h-11 rounded-xl bg-slate-950 px-6 text-sm font-semibold text-white hover:bg-emerald-700">
-                  Save & Publish Co-Founder Profile
-                </button>
-              </form>
-
-              <div className="space-y-4">
-                <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
-                  <TiltIcon iconName="Sparkles" variant="emerald" float size={18} className="h-10 w-10" />
-                  <h3 className="mt-4 text-lg font-semibold">Partner with Recoz & External Startups</h3>
-                  <p className="mt-2 text-xs leading-6 text-slate-300">
-                    Explore open MVP and In-Market ventures looking for technical or commercial co-founders, or launch your own startup directly on Investors Buddy.
-                  </p>
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <Link href="/co-founders" className="rounded-full bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950">
-                      Co-Founder Directory
-                    </Link>
-                    <Link href="/submit-startup" className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white">
-                      Launch Startup
-                    </Link>
-                  </div>
-                </TiltCard3D>
-              </div>
-            </div>
-          )}
-
-          {/* MY STARTUPS TAB */}
-          {activeTab === "startups" && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-950">My Registered Startups</h2>
-                <Link href="/submit-startup" className="rounded-xl bg-slate-950 px-4 py-2 text-xs font-semibold text-white">
-                  + Register Startup
-                </Link>
-              </div>
-              {myProjects.length ? (
-                <div className="mt-5 grid gap-4 md:grid-cols-2">
-                  {myProjects.map((project) => (
-                    <TiltCard3D key={project._id} intensity={6} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-semibold text-slate-950">{project.name}</h3>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {project.originType === "recoz" ? "Recoz Innovations" : "External"} · {project.lifecycleStage} · {formatCurrency(project.fundingRaised)} / {formatCurrency(project.fundingRequired)}
-                          </p>
-                        </div>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize">
-                          {project.status}
-                        </span>
-                      </div>
-                      <div className="mt-4 flex justify-between border-t border-slate-100 pt-3 text-xs">
-                        <span className="text-slate-500">{project.stage}</span>
-                        <Link href={`/startups/${project.slug}`} className="font-semibold text-emerald-700">
-                          Preview Deal Room →
-                        </Link>
-                      </div>
-                    </TiltCard3D>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-6 text-sm text-slate-500">You have not registered any startups yet.</p>
-              )}
-            </div>
-          )}
-
-          {/* RECOZ STUDIO PANEL TAB */}
-          {activeTab === "recoz" && (
-            <div className="space-y-6">
-              <TiltCard3D intensity={4} lift={-3} className="rounded-2xl border border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
-                <div className="card-3d-depth flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                      <TiltIcon iconName="Sparkles" size={12} /> Recoz Innovations Venture Studio
+                  <div className="flex h-72 flex-col items-center justify-center text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                      <Sparkles size={20} />
                     </span>
-                    <h2 className="mt-3 text-2xl font-semibold">Recoz Innovations Portfolio Panel</h2>
-                    <p className="mt-1 text-xs text-slate-300">
-                      All ventures incubated and engineered inside Recoz Innovations across MVP, In-Market, and Multi-Round stages.
+                    <p className="mt-3 text-sm font-semibold text-slate-800">
+                      No portfolio allocation data yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Commit an investment to visualize your diversification.
                     </p>
                   </div>
-                  <Link href="/submit-startup" className="vuronix-gradient-btn rounded-full px-5 py-2.5 text-xs font-semibold text-white">
-                    + Add Recoz Venture
-                  </Link>
-                </div>
-              </TiltCard3D>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                {availableStartups
-                  .filter((p) => p.originType === "recoz")
-                  .map((p) => (
-                    <TiltCard3D key={p._id} intensity={7} lift={-4} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                      <div className="card-3d-depth flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-semibold text-slate-950">{p.name}</h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {p.cohortName || "Recoz Portfolio"} · {p.industry} · {p.stage}
-                          </p>
-                        </div>
-                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getLifecycleBadgeStyle(p.lifecycleStage)}`}>
-                          {p.lifecycleStage}
-                        </span>
-                      </div>
-                      <p className="card-3d-depth-sm mt-2 line-clamp-2 text-xs text-slate-600">{p.shortDescription}</p>
-                      <div className="card-3d-depth-sm mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-                        <span className="font-semibold text-emerald-700">
-                          {formatCurrency(p.fundingRaised)} / {formatCurrency(p.fundingRequired)}
-                        </span>
-                        <Link href={`/startups/${p.slug}`} className="font-semibold text-indigo-600 hover:underline">
-                          Open Deal Room →
-                        </Link>
-                      </div>
-                    </TiltCard3D>
-                  ))}
+                )}
               </div>
             </div>
           )}
 
-          {/* INVESTOR THESIS TAB */}
-          {activeTab === "thesis" && (
-            <form onSubmit={saveInvestorProfile} className="max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">Global Investor Profile & Thesis</h2>
-                  <p className="text-xs text-slate-500">Appears in the Global Investors directory for founders worldwide</p>
-                </div>
-                <TiltIcon iconName="Globe2" variant="orb" float size={18} className="h-10 w-10" />
+          {/* CO-FOUNDER TAB (legacy role support) */}
+          {activeTab === "cofounder" && (
+            <form
+              onSubmit={saveCofounderProfile}
+              className="max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h2 className="text-lg font-bold text-slate-950">My Co-Founder Profile</h2>
+                <p className="text-xs text-slate-500">
+                  Visible to startup teams seeking partners
+                </p>
               </div>
-
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-xs font-semibold text-slate-700">
-                  Investor / Firm Name
-                  <input name="name" required defaultValue={investorProfile?.name || user.name} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
+                  Full Name
+                  <input
+                    name="name"
+                    required
+                    defaultValue={cofounderProfile?.name || user.name}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                  />
                 </label>
                 <label className="text-xs font-semibold text-slate-700">
-                  Investor Type
-                  <select name="type" defaultValue={investorProfile?.type || "Angel Investor"} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal">
-                    <option>Angel Investor</option>
-                    <option>VC Firm</option>
-                    <option>Family Office</option>
-                    <option>Corporate Investor</option>
-                    <option>Syndicate</option>
+                  Availability
+                  <select
+                    name="availability"
+                    defaultValue={cofounderProfile?.availability || "Full-time"}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                  >
+                    <option value="Full-time">Full-time</option>
+                    <option value="Part-time">Part-time</option>
+                    <option value="Advisory">Advisory</option>
                   </select>
                 </label>
                 <label className="text-xs font-semibold text-slate-700">
-                  Location
-                  <input name="location" defaultValue={investorProfile?.location || ""} placeholder="Mumbai / Singapore / London" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
+                  City &amp; Country
+                  <input
+                    name="location"
+                    defaultValue={cofounderProfile?.location || ""}
+                    placeholder="Bengaluru, India"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                  />
                 </label>
                 <label className="text-xs font-semibold text-slate-700">
-                  Geographic Preferences
-                  <input name="regions" defaultValue={(investorProfile?.geographicPreferences || ["Global"]).join(", ")} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Min Ticket (USD)
-                  <input name="minTicket" type="number" defaultValue={investorProfile?.ticketSize?.min || 25000} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Max Ticket (USD)
-                  <input name="maxTicket" type="number" defaultValue={investorProfile?.ticketSize?.max || 1000000} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
+                  Target Industries (comma separated)
+                  <input
+                    name="industries"
+                    defaultValue={(cofounderProfile?.industries || ["AI & Data", "FinTech"]).join(", ")}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                  />
                 </label>
               </div>
-
-              <div>
-                <p className="text-xs font-semibold text-slate-700">Target Lifecycle Stages</p>
-                <div className="mt-2 flex flex-wrap gap-4">
-                  {LIFECYCLE_STAGES.map((l) => (
-                    <label key={l.value} className="flex items-center gap-2 text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        name="focusLifecycleStages"
-                        value={l.value}
-                        defaultChecked={
-                          investorProfile?.focusLifecycleStages?.length
-                            ? investorProfile.focusLifecycleStages.includes(l.value)
-                            : true
-                        }
-                        className="h-4 w-4 accent-emerald-600"
-                      />
-                      {l.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-
               <label className="block text-xs font-semibold text-slate-700">
-                Industries (comma separated)
-                <input name="industries" defaultValue={(investorProfile?.industries || INDUSTRIES.slice(0, 3)).join(", ")} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
+                Core Skills (comma separated)
+                <input
+                  name="skills"
+                  required
+                  defaultValue={(cofounderProfile?.skills || []).join(", ")}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                />
               </label>
-
               <label className="block text-xs font-semibold text-slate-700">
-                Investment Thesis
-                <textarea name="thesis" rows="3" defaultValue={investorProfile?.thesis || ""} placeholder="Describe the stages, sectors, and founders you back..." className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" />
+                Startup Interests (comma separated)
+                <input
+                  name="startupInterests"
+                  defaultValue={(cofounderProfile?.startupInterests || []).join(", ")}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal"
+                />
               </label>
-
-              <button className="h-11 rounded-xl bg-slate-950 px-6 text-sm font-semibold text-white hover:bg-emerald-700">
-                Save Investor Thesis
+              <label className="block text-xs font-semibold text-slate-700">
+                Experience &amp; Track Record
+                <textarea
+                  name="experience"
+                  required
+                  rows="3"
+                  defaultValue={cofounderProfile?.experience || ""}
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal"
+                />
+              </label>
+              <button className="vuronix-gradient-btn h-11 rounded-xl px-6 text-sm font-semibold text-white">
+                Save &amp; Publish Profile
               </button>
             </form>
+          )}
+
+          {/* INVESTOR PROFILE / THESIS TAB */}
+          {activeTab === "thesis" && (
+            <div className="grid gap-6 xl:grid-cols-12">
+              {/* Left Sticky Completion & Checklist Summary */}
+              <aside className="xl:col-span-4">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24">
+                  <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500" />
+                  <div className="p-6">
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-base font-bold text-white shadow-sm">
+                        {getInitials(personalForm.name || user.name)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-950">
+                          {personalForm.name || user.name}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {personalForm.designation || "Investor"}
+                          {personalForm.company ? ` · ${personalForm.company}` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Completion Progress */}
+                    <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700">Profile strength</span>
+                        <span
+                          className={`font-bold ${
+                            user.profileCompletion === 100
+                              ? "text-emerald-600"
+                              : "text-slate-900"
+                          }`}
+                        >
+                          {user.profileCompletion ?? 0}%
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                          style={{ width: `${user.profileCompletion ?? 0}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        {user.profileCompletion === 100
+                          ? "All required investor details are complete."
+                          : "Click any incomplete item below to jump straight to it."}
+                      </p>
+                    </div>
+
+                    {/* Interactive Checklist */}
+                    <div className="mt-5 space-y-1.5">
+                      <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Completion Checklist
+                      </p>
+                      {[
+                        { key: "name", label: "Full Name" },
+                        { key: "email", label: "Email Address" },
+                        { key: "phone", label: "Mobile Number" },
+                        { key: "location", label: "City / Location" },
+                        { key: "company", label: "Company / Firm" },
+                        { key: "designation", label: "Role / Designation" },
+                        { key: "linkedin", label: "LinkedIn Profile" },
+                        { key: "bio", label: "Short Bio" },
+                      ].map((item) => {
+                        const done = Boolean(
+                          String(personalForm[item.key] || user[item.key] || "").trim(),
+                        );
+                        return (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => focusProfileField(item.key)}
+                            className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition hover:bg-slate-50"
+                          >
+                            <span
+                              className={`flex items-center gap-2.5 ${
+                                done ? "text-slate-700 font-medium" : "text-slate-500"
+                              }`}
+                            >
+                              <span
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                  done
+                                    ? "border-emerald-500 bg-emerald-500 text-white"
+                                    : "border-slate-300 bg-white"
+                                }`}
+                              >
+                                {done && <Check size={11} strokeWidth={3} />}
+                              </span>
+                              {item.label}
+                            </span>
+                            {!done && (
+                              <span className="text-[10px] font-semibold text-indigo-600">
+                                Add →
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Section Jump Links */}
+                    <div className="mt-5 flex flex-col gap-1 border-t border-slate-100 pt-4">
+                      <a
+                        href="#personal-details-section"
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      >
+                        1. Personal Profile Details
+                      </a>
+                      <a
+                        href="#investor-thesis-section"
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      >
+                        2. Investment Thesis &amp; Ticket
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+              {/* Right Spacious Input Forms */}
+              <div className="space-y-6 xl:col-span-8">
+                {/* 1. Personal Profile Form */}
+                <form
+                  id="personal-details-section"
+                  onSubmit={savePersonalProfile}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-950">
+                        Personal Profile Details
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Keep your contact and identity details up to date for founders &amp; teams.
+                      </p>
+                    </div>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <UserCircle size={20} />
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 px-6">
+                    {/* Group: Contact & Identity */}
+                    <div className="py-5">
+                      <p className="mb-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Identity &amp; Contact
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Full Name <span className="text-red-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <User size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="name"
+                              required
+                              value={personalForm.name}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, name: e.target.value }))}
+                              placeholder="Enter your full name"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Email Address
+                          </label>
+                          <div className="relative">
+                            <Mail size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="email"
+                              type="email"
+                              value={personalForm.email}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, email: e.target.value }))}
+                              placeholder="you@email.com"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Mobile Number
+                          </label>
+                          <div className="relative">
+                            <Phone size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="phone"
+                              type="tel"
+                              value={personalForm.phone}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, phone: e.target.value }))}
+                              placeholder="+91 98765 43210"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Group: Organization & Role */}
+                    <div className="py-5">
+                      <p className="mb-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Work &amp; Location
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Company / Firm
+                          </label>
+                          <div className="relative">
+                            <Building2 size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="company"
+                              value={personalForm.company}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, company: e.target.value }))}
+                              placeholder="Your fund or organization"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Role / Designation
+                          </label>
+                          <div className="relative">
+                            <Briefcase size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="designation"
+                              value={personalForm.designation}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, designation: e.target.value }))}
+                              placeholder="Angel Investor / Partner"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            City / Location
+                          </label>
+                          <div className="relative">
+                            <MapPin size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="location"
+                              value={personalForm.location}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, location: e.target.value }))}
+                              placeholder="Mumbai, India"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Group: Online Presence */}
+                    <div className="py-5">
+                      <p className="mb-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Links &amp; Bio
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            LinkedIn URL
+                          </label>
+                          <div className="relative">
+                            <Link2 size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="linkedin"
+                              value={personalForm.linkedin}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, linkedin: e.target.value }))}
+                              placeholder="https://linkedin.com/in/..."
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Website <span className="font-normal text-slate-400">(Optional)</span>
+                          </label>
+                          <div className="relative">
+                            <Globe size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              data-investor-profile-field="website"
+                              value={personalForm.website}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, website: e.target.value }))}
+                              placeholder="https://yourfirm.com"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Short Bio
+                            </label>
+                            <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                              {personalForm.bio.length} / 600
+                            </span>
+                          </div>
+                          <textarea
+                            data-investor-profile-field="bio"
+                            rows="3"
+                            maxLength={600}
+                            value={personalForm.bio}
+                            onChange={(e) => setPersonalForm((p) => ({ ...p, bio: e.target.value }))}
+                            placeholder="Share a brief overview of your investing experience, sectors of focus, and what excites you..."
+                            className="w-full resize-none rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Clean Action Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                    <p className="text-xs text-slate-500">
+                      Updates apply immediately across your Investor Panel.
+                    </p>
+                    <button
+                      disabled={savingPersonal}
+                      className="vuronix-gradient-btn inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65"
+                    >
+                      {savingPersonal ? (
+                        <ButtonLoader label="Saving..." />
+                      ) : (
+                        "Save Personal Profile"
+                      )}
+                    </button>
+                  </div>
+                </form>
+
+                {/* 2. Investment Thesis & Preferences Form */}
+                <form
+                  id="investor-thesis-section"
+                  onSubmit={saveInvestorProfile}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-950">
+                        Investment Thesis &amp; Ticket Size
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Shown in the Investors directory so verified startups know your focus.
+                      </p>
+                    </div>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                      <Globe2 size={19} />
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 px-6">
+                    <div className="grid gap-4 py-5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Investor / Firm Name <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <Building2 size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <input
+                            name="name"
+                            required
+                            defaultValue={investorProfile?.name || user.name}
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Investor Type
+                        </label>
+                        <select
+                          name="type"
+                          defaultValue={investorProfile?.type || "Angel Investor"}
+                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                        >
+                          <option>Angel Investor</option>
+                          <option>VC Firm</option>
+                          <option>Family Office</option>
+                          <option>Corporate Investor</option>
+                          <option>Syndicate</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Base Location
+                        </label>
+                        <div className="relative">
+                          <MapPin size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <input
+                            name="location"
+                            defaultValue={investorProfile?.location || ""}
+                            placeholder="Mumbai / Bengaluru / Delhi"
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Geographic Preferences
+                        </label>
+                        <div className="relative">
+                          <Globe size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <input
+                            name="regions"
+                            defaultValue={(investorProfile?.geographicPreferences || ["India", "Global"]).join(", ")}
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="py-5">
+                      <p className="mb-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Ticket Range &amp; Focus
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Min Ticket (₹ INR)
+                          </label>
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                              ₹
+                            </span>
+                            <input
+                              name="minTicket"
+                              type="number"
+                              defaultValue={investorProfile?.ticketSize?.min || 25000}
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3.5 text-sm font-medium text-slate-900 tabular-nums outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Max Ticket (₹ INR)
+                          </label>
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                              ₹
+                            </span>
+                            <input
+                              name="maxTicket"
+                              type="number"
+                              defaultValue={investorProfile?.ticketSize?.max || 1000000}
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3.5 text-sm font-medium text-slate-900 tabular-nums outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <p className="mb-2 text-xs font-semibold text-slate-700">
+                            Target Lifecycle Stages
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {LIFECYCLE_STAGES.map((l) => (
+                              <label
+                                key={l.value}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/50 has-[:checked]:border-emerald-300 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800"
+                              >
+                                <input
+                                  type="checkbox"
+                                  name="focusLifecycleStages"
+                                  value={l.value}
+                                  defaultChecked={
+                                    investorProfile?.focusLifecycleStages?.length
+                                      ? investorProfile.focusLifecycleStages.includes(l.value)
+                                      : true
+                                  }
+                                  className="h-3.5 w-3.5 accent-emerald-600"
+                                />
+                                {l.label}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Preferred Industries
+                            <span className="ml-1.5 font-normal text-slate-400">(Comma separated)</span>
+                          </label>
+                          <input
+                            name="industries"
+                            defaultValue={(investorProfile?.industries || INDUSTRIES.slice(0, 3)).join(", ")}
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Investment Thesis
+                          </label>
+                          <textarea
+                            name="thesis"
+                            rows="3"
+                            defaultValue={investorProfile?.thesis || ""}
+                            placeholder="Describe the stages, sectors, and startup teams you like to back..."
+                            className="w-full resize-none rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                    <p className="text-xs text-slate-500">
+                      Visible to verified startups browsing investors.
+                    </p>
+                    <button className="vuronix-gradient-btn inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5">
+                      Save Investor Thesis
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           )}
         </section>
       </main>
 
-      {/* Quick Commit Investment Modal */}
+      {/* Redesigned Place Bid Modal */}
       {commitModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <button onClick={() => setCommitModalOpen(false)} className="absolute right-5 top-5 rounded-full border border-slate-200 p-2 text-slate-500">
-              <TiltIcon iconName="X" size={16} />
-            </button>
-            <h3 className="text-xl font-semibold text-slate-950">Commit New Investment</h3>
-            <p className="mt-1 text-xs text-slate-500">Select any published Recoz Innovations or external startup to invest.</p>
-            <form onSubmit={handleQuickCommit} className="mt-4 space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
-                Select Startup
-                <select name="projectId" required className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal">
-                  {availableStartups.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name} ({p.originType === "recoz" ? "Recoz" : "External"} · {p.stage})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Amount (USD)
-                  <input name="ticketAmount" type="number" min="1000" defaultValue={50000} required className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Equity % (optional)
-                  <input name="equityPercent" type="number" step="0.1" min="0" max="100" defaultValue={1.5} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" />
-                </label>
-              </div>
-              <textarea name="message" rows="2" placeholder="Investment note..." className="w-full rounded-xl border border-slate-200 p-3 text-sm" />
-              <button disabled={committing} className="h-11 w-full rounded-xl bg-slate-950 text-sm font-semibold text-white hover:bg-emerald-700">
-                {committing ? "Recording Investment..." : "Confirm & Add to Portfolio"}
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-2xl">
+            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+            <div className="p-6">
+              <button
+                type="button"
+                onClick={() => setCommitModalOpen(false)}
+                aria-label="Close modal"
+                className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X size={15} />
               </button>
-            </form>
+
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <CircleDollarSign size={20} />
+                </span>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-950">Place a Bid</h3>
+                  <p className="text-xs text-slate-500">
+                    Submit your bid amount in ₹ INR on any open project.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleQuickCommit} className="mt-5 space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Select Project
+                  </label>
+                  <select
+                    name="projectId"
+                    required
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"
+                  >
+                    {openStartups.map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.name} ({p.stage || "Pre-Seed"} · {formatBidderCount(p.bidCount || 0)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedProject && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-slate-900">{selectedProject.name}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {selectedProject.stage || "Pre-Seed"} ·{" "}
+                        {formatBidderCount(selectedProject.bidCount || 0)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-semibold uppercase text-slate-400">
+                        Funding Goal
+                      </p>
+                      <p className="font-bold text-emerald-700">
+                        {formatCurrency(selectedProject.fundingRequired)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Bid Amount (₹ INR) *
+                    <div className="relative mt-1.5">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                        ₹
+                      </span>
+                      <input
+                        name="ticketAmount"
+                        type="number"
+                        min="1"
+                        step="any"
+                        defaultValue={25000}
+                        required
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-7 pr-3 text-sm font-medium outline-none focus:border-emerald-500 focus:bg-white"
+                      />
+                    </div>
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Bid Type
+                    <select
+                      name="bidType"
+                      defaultValue="Equity"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-normal outline-none focus:border-emerald-500 focus:bg-white"
+                    >
+                      {BID_TYPES.map((bt) => (
+                        <option key={bt} value={bt}>
+                          {bt}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Equity % <span className="font-normal text-slate-400">(Optional)</span>
+                  <input
+                    name="equityPercent"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    placeholder="e.g. 1.5"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-normal outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Note <span className="font-normal text-slate-400">(Optional)</span>
+                  <textarea
+                    name="message"
+                    rows="2"
+                    placeholder="Share your investment terms or note..."
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-normal outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs font-medium text-emerald-900">
+                  <input
+                    name="commitDirect"
+                    type="checkbox"
+                    className="h-4 w-4 accent-emerald-600"
+                  />
+                  Mark immediately as confirmed investment
+                </label>
+
+                <button
+                  disabled={committing}
+                  className="vuronix-gradient-btn h-12 w-full rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65"
+                >
+                  {committing ? (
+                    <ButtonLoader label="Submitting bid..." />
+                  ) : (
+                    "Submit Bid →"
+                  )}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}

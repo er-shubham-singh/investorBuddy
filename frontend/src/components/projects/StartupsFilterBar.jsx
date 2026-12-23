@@ -8,6 +8,7 @@ import { INDUSTRIES, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
 
 const SORT_OPTIONS = [
   { value: "featured", label: "Featured first" },
+  { value: "mostBidded", label: "Most bidded" },
   { value: "newest", label: "Newest listed" },
   { value: "mostFunded", label: "Most capital raised" },
   { value: "mostRounds", label: "Most rounds raised" },
@@ -18,7 +19,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
   const [open, setOpen] = useState(false);
 
   const [search, setSearch] = useState(query.search || "");
-  const [originType, setOriginType] = useState(query.originType || "");
   const [lifecycleStage, setLifecycleStage] = useState(query.lifecycleStage || "");
   const [industry, setIndustry] = useState(query.industry || "");
   const [stage, setStage] = useState(query.stage || "");
@@ -26,12 +26,11 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
 
   useEffect(() => {
     setSearch(query.search || "");
-    setOriginType(query.originType || "");
     setLifecycleStage(query.lifecycleStage || "");
     setIndustry(query.industry || "");
     setStage(query.stage || "");
     setSort(query.sort || "featured");
-  }, [query.search, query.originType, query.lifecycleStage, query.industry, query.stage, query.sort]);
+  }, [query.search, query.lifecycleStage, query.industry, query.stage, query.sort]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -41,10 +40,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
   }, [open]);
 
   const activeFilters = [
-    query.originType && {
-      key: "originType",
-      label: query.originType === "recoz" ? "Recoz Innovations" : "External Startups",
-    },
     query.lifecycleStage && { key: "lifecycleStage", label: query.lifecycleStage },
     query.industry && { key: "industry", label: query.industry },
     query.stage && { key: "stage", label: query.stage },
@@ -67,7 +62,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
     event.preventDefault();
     pushQuery({
       search: search.trim(),
-      originType: query.originType || "",
       lifecycleStage: query.lifecycleStage || "",
       industry: query.industry || "",
       stage: query.stage || "",
@@ -76,7 +70,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
   }
 
   function handleCancel() {
-    setOriginType(query.originType || "");
     setLifecycleStage(query.lifecycleStage || "");
     setIndustry(query.industry || "");
     setStage(query.stage || "");
@@ -88,7 +81,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
     setOpen(false);
     pushQuery({
       search: search.trim(),
-      originType,
       lifecycleStage,
       industry,
       stage,
@@ -97,7 +89,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
   }
 
   function handleResetDraft() {
-    setOriginType("");
     setLifecycleStage("");
     setIndustry("");
     setStage("");
@@ -107,7 +98,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
   function removeAppliedFilter(key) {
     const current = {
       search: query.search || "",
-      originType: query.originType || "",
       lifecycleStage: query.lifecycleStage || "",
       industry: query.industry || "",
       stage: query.stage || "",
@@ -116,12 +106,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
     current[key] = key === "sort" ? "featured" : "";
     pushQuery(current);
   }
-
-  const originOptions = [
-    { value: "", label: "All Startups", count: facets ? facets.recozCount + facets.externalCount : null },
-    { value: "recoz", label: "Recoz Innovations", count: facets?.recozCount },
-    { value: "external", label: "External Startups", count: facets?.externalCount },
-  ];
 
   const lifecycleOptions = [
     { value: "", label: "All Stages" },
@@ -251,38 +235,7 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
 
               {/* Scrollable Filter Sections */}
               <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-                {/* 1. Startup Origin */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Startup Origin
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {originOptions.map((opt) => {
-                      const active = originType === opt.value;
-                      return (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          onClick={() => setOriginType(opt.value)}
-                          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                            active
-                              ? "vuronix-gradient-btn border-transparent text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {typeof opt.count === "number" && (
-                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${active ? "bg-white/20 text-white" : "bg-slate-200/70 text-slate-600"}`}>
-                              {opt.count}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 2. Lifecycle Stage */}
+                {/* 1. Lifecycle Stage */}
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Lifecycle Stage

@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TiltIcon from "@/components/ui/TiltIcon";
+import { PageLoader } from "@/components/ui/Loader";
 import { API_URL, getPanelRouteForRole } from "@/lib/config";
+import { signOutFirebase } from "@/lib/firebase";
 
 export default function AdminLayout({ children }) {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [newInquiriesCount, setNewInquiriesCount] = useState(0);
 
   useEffect(() => {
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
@@ -24,6 +28,18 @@ export default function AdminLayout({ children }) {
         }
         setUser(activeUser);
         setChecking(false);
+        fetch(`${API_URL}/admin/projects?status=pending&limit=100`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((p) => {
+            setPendingCount((p?.data?.projects || []).length);
+          })
+          .catch(() => {});
+        fetch(`${API_URL}/admin/inquiries?status=new`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((p) => {
+            setNewInquiriesCount(p?.data?.counts?.new ?? (p?.data?.inquiries || []).length);
+          })
+          .catch(() => {});
       })
       .catch(() => {
         window.location.href = "/login";
@@ -31,6 +47,7 @@ export default function AdminLayout({ children }) {
   }, []);
 
   async function handleLogout() {
+    await signOutFirebase();
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     window.location.href = "/login";
   }
@@ -41,16 +58,14 @@ export default function AdminLayout({ children }) {
     { href: "/admin/projects", label: "Startups", icon: "FolderKanban" },
     { href: "/admin/investors", label: "Investors", icon: "Briefcase" },
     { href: "/admin/users", label: "Users", icon: "Users" },
+    { href: "/admin/coupons", label: "Coupons", icon: "Ticket" },
+    { href: "/admin/inquiries", label: "Inquiries", icon: "MessageSquare" },
     { href: "/admin/analytics", label: "Analytics", icon: "BarChart3" },
     { href: "/admin/settings", label: "Settings", icon: "Settings" },
   ];
 
   if (checking) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-slate-100 text-sm text-slate-600">
-        Verifying Admin Console access...
-      </div>
-    );
+    return <PageLoader title="Verifying Admin Console" subtitle="Checking administrator permissions..." fullScreen />;
   }
 
   return (
@@ -64,7 +79,7 @@ export default function AdminLayout({ children }) {
               </span>
               <div>
                 <span className="block font-semibold">Admin Console</span>
-                <span className="block text-[10px] text-emerald-300">Recoz × IB</span>
+                <span className="block text-[10px] text-emerald-300">Investors Buddy</span>
               </div>
             </Link>
             <button
@@ -86,11 +101,23 @@ export default function AdminLayout({ children }) {
             {nav.map((item) => (
               <Link
                 key={item.href}
-                className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white"
+                className="flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white"
                 href={item.href}
               >
-                <TiltIcon iconName={item.icon} size={17} />
-                {item.label}
+                <span className="flex items-center gap-3">
+                  <TiltIcon iconName={item.icon} size={17} />
+                  {item.label}
+                </span>
+                {item.href === "/admin/approvals" && pendingCount > 0 && (
+                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                    {pendingCount}
+                  </span>
+                )}
+                {item.href === "/admin/inquiries" && newInquiriesCount > 0 && (
+                  <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                    {newInquiriesCount}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

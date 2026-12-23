@@ -3,6 +3,7 @@ import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import ProjectCard from "@/components/projects/ProjectCard";
 import StartupsFilterBar from "@/components/projects/StartupsFilterBar";
+import MyProjectsLink from "@/components/projects/MyProjectsLink";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { API_URL } from "@/lib/config";
 
@@ -40,15 +41,18 @@ export default async function StartupsPage({ searchParams }) {
               Explore investment opportunities
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Browse verified Recoz Innovations portfolio ventures and independent external startups across MVP, In-Market, and Multi-Round growth stages.
+              Browse admin-verified projects across Pre-Seed, Seed, and growth stages — compare bid activity and place bids directly in ₹ INR.
             </p>
           </div>
-          <Link
-            href="/submit-startup"
-            className="vuronix-gradient-btn inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5"
-          >
-            <TiltIcon iconName="Rocket" size={16} /> Register Your Startup
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <MyProjectsLink />
+            <Link
+              href="/submit-startup"
+              className="vuronix-gradient-btn inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+            >
+              <TiltIcon iconName="Plus" size={16} /> Add Your Project
+            </Link>
+          </div>
         </div>
       </section>
 

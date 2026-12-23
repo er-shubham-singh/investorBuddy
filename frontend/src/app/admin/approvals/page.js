@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import TiltIcon from "@/components/ui/TiltIcon";
+import ProjectChangesDiff from "@/components/admin/ProjectChangesDiff";
+import { ButtonLoader, TableSkeleton } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 import { formatCurrency, formatFullCurrency } from "@/lib/format";
 
@@ -10,6 +13,7 @@ export default function AdminApprovals() {
   const [interests, setInterests] = useState([]);
   const [cofounders, setCofounders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [decidingId, setDecidingId] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -32,21 +36,26 @@ export default function AdminApprovals() {
   }, []);
 
   async function decideProject(id, status) {
-    await fetch(`${API_URL}/projects/${id}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ status }),
-    });
-    if (status === "published") {
-      await fetch(`${API_URL}/projects/${id}/verified`, {
+    setDecidingId(id);
+    try {
+      await fetch(`${API_URL}/projects/${id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ isVerified: true }),
+        body: JSON.stringify({ status }),
       });
+      if (status === "published") {
+        await fetch(`${API_URL}/projects/${id}/verified`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ isVerified: true }),
+        });
+      }
+      setPendingProjects((prev) => prev.filter((p) => p._id !== id));
+    } finally {
+      setDecidingId(null);
     }
-    setPendingProjects((prev) => prev.filter((p) => p._id !== id));
   }
 
   async function decideInterest(id, status) {
@@ -77,7 +86,7 @@ export default function AdminApprovals() {
     <div>
       <header className="border-b border-slate-200 bg-white px-5 py-5 md:px-8">
         <h1 className="text-xl font-semibold text-slate-950">Approvals & Verification Queue</h1>
-        <p className="text-xs text-slate-500">Approve external/Recoz startups, confirm investor capital commitments, and moderate co-founder profiles</p>
+        <p className="text-xs text-slate-500">Approve submitted &amp; edited projects, confirm investor bids, and moderate profiles</p>
       </header>
 
       <section className="space-y-8 p-5 md:p-8">
@@ -90,45 +99,97 @@ export default function AdminApprovals() {
             </div>
           </div>
           {loading ? (
-            <p className="px-5 py-8 text-center text-sm text-slate-500">Loading...</p>
+            <TableSkeleton rows={4} cols={4} />
           ) : pendingProjects.length ? (
             <div className="divide-y divide-slate-100">
-              {pendingProjects.map((p) => (
-                <div key={p._id} className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-center">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-slate-950">{p.name}</p>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                        {p.originType === "recoz" ? "Recoz Innovations" : "External Startup"}
-                      </span>
-                      <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
-                        {p.lifecycleStage || p.stage}
-                      </span>
+              {pendingProjects.map((p) => {
+                const isEdited = p.reviewStatus === "updated_pending";
+                const changeCount = Array.isArray(p.changedFields) ? p.changedFields.length : 0;
+                const isBusy = decidingId === p._id;
+                return (
+                  <div
+                    key={p._id}
+                    className={`space-y-4 px-5 py-5 ${isEdited ? "border-l-4 border-l-indigo-500 bg-indigo-50/15" : ""}`}
+                  >
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-400">
+                          {p.coverImage ? (
+                            <img src={p.coverImage} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            p.name?.charAt(0)
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-base font-semibold text-slate-950">{p.name}</p>
+                            {isEdited ? (
+                              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                Updated{changeCount > 0 ? ` · ${changeCount} ${changeCount === 1 ? "change" : "changes"}` : " · Needs Re-Approval"}
+                              </span>
+                            ) : (
+                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                                New Submission
+                              </span>
+                            )}
+                            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                              {p.stage || p.lifecycleStage}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {p.industry} · Target {formatCurrency(p.fundingRequired)} · {p.location || "Global"}
+                          </p>
+                          {(p.shortDescription || p.tagline) && (
+                            <p className="mt-1 text-sm text-slate-600">{p.shortDescription || p.tagline}</p>
+                          )}
+                          {p.website && (
+                            <a
+                              href={/^https?:\/\//i.test(p.website) ? p.website : `https://${p.website}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
+                            >
+                              {p.website} <TiltIcon iconName="ExternalLink" size={11} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <Link
+                          href={`/submit-startup?edit=${p._id}`}
+                          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          disabled={isBusy}
+                          onClick={() => decideProject(p._id, "published")}
+                          className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          {isBusy ? <ButtonLoader label="Approving..." size="xs" /> : "Approve & Publish"}
+                        </button>
+                        <button
+                          disabled={isBusy}
+                          onClick={() => decideProject(p._id, "rejected")}
+                          className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+                        >
+                          Reject
+                        </button>
+                      </div>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {p.industry} · Target {formatCurrency(p.fundingRequired)} · {p.location || "Global"}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">{p.shortDescription}</p>
+
+                    {isEdited && (
+                      <ProjectChangesDiff
+                        changes={p.changedFields || []}
+                        submittedAt={p.submittedForReviewAt || p.updatedAt}
+                      />
+                    )}
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      onClick={() => decideProject(p._id, "published")}
-                      className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      Approve & Publish
-                    </button>
-                    <button
-                      onClick={() => decideProject(p._id, "rejected")}
-                      className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
-            <p className="px-5 py-8 text-center text-sm text-slate-500">All startup submissions are reviewed.</p>
+            <p className="px-5 py-8 text-center text-sm text-slate-500">All project submissions are reviewed.</p>
           )}
         </div>
 

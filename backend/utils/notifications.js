@@ -1,0 +1,154 @@
+const Notification = require("../models/Notification");
+const InvestmentInterest = require("../models/InvestmentInterest");
+
+const PROFILE_FIELDS = [
+  { key: "name", label: "Full Name" },
+  { key: "email", label: "Email Address" },
+  { key: "phone", label: "Phone Number" },
+  { key: "location", label: "City / Location" },
+  { key: "company", label: "Company / Organization" },
+  { key: "designation", label: "Role / Designation" },
+  { key: "bio", label: "Short Bio" },
+  { key: "linkedin", label: "LinkedIn URL" },
+];
+
+function computeProfileCompletion(user) {
+  if (!user) return { percentage: 0, completedCount: 0, totalCount: PROFILE_FIELDS.length, missingFields: PROFILE_FIELDS };
+  const missingFields = [];
+  let completedCount = 0;
+
+  for (const field of PROFILE_FIELDS) {
+    const val = user[field.key];
+    if (val && String(val).trim().length > 0) {
+      completedCount += 1;
+    } else {
+      missingFields.push(field);
+    }
+  }
+
+  const percentage = Math.round((completedCount / PROFILE_FIELDS.length) * 100);
+  return { percentage, completedCount, totalCount: PROFILE_FIELDS.length, missingFields };
+}
+
+function formatINR(amount) {
+  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+}
+
+async function createNotification(payload) {
+  try {
+    if (!payload?.user) return null;
+    return await Notification.create(payload);
+  } catch (err) {
+    console.error("Notification creation failed:", err.message);
+    return null;
+  }
+}
+
+/**
+ * When a new bid is placed on a project:
+ * 1) Notify every other active bidder whether the new bid is HIGHER (outbid),
+ *    LOWER (still leading), or EQUAL (matched).
+ * 2) Notify the project owner about the new bid.
+ */
+async function notifyProjectBiddersOnNewBid({ project, newBid, actorUserId }) {
+  if (!project?._id || !newBid) return;
+  const newAmount = Number(newBid.ticketAmount || 0);
+  if (newAmount <= 0) return;
+
+  const projectLink = project.slug ? `/startups/${project.slug}` : "/startups";
+
+  // Find all other active bids on the same project linked to user accounts
+  const otherBids = await InvestmentInterest.find({
+    project: project._id,
+    _id: { $ne: newBid._id },
+    investorUser: { $exists: true, $ne: null },
+    status: { $ne: "declined" },
+  })
+    .select("investorUser ticketAmount investorName")
+    .lean();
+
+  // Keep highest active bid per investorUser so each user gets ONE crisp alert
+  const highestByUser = new Map();
+  for (const bid of otherBids) {
+    const uid = String(bid.investorUser);
+    if (actorUserId && uid === String(actorUserId)) continue;
+    const amt = Number(bid.ticketAmount || 0);
+    if (!highestByUser.has(uid) || amt > highestByUser.get(uid).amount) {
+      highestByUser.set(uid, { userId: bid.investorUser, amount: amt });
+    }
+  }
+
+  const notifications = [];
+
+  for (const { userId, amount: prevAmount } of highestByUser.values()) {
+    const diff = Math.abs(newAmount - prevAmount);
+    if (newAmount > prevAmount) {
+      notifications.push({
+        user: userId,
+        type: "outbid",
+        audience: "investor",
+        title: `Higher bid on ${project.name}`,
+        message: `Another investor just placed a ${formatINR(newAmount)} bid — ${formatINR(diff)} higher than your ${formatINR(prevAmount)} bid.`,
+        link: projectLink,
+        project: project._id,
+        relatedBid: newBid._id,
+        meta: { comparison: "higher", newAmount, yourAmount: prevAmount, difference: diff },
+      });
+    } else if (newAmount < prevAmount) {
+      notifications.push({
+        user: userId,
+        type: "bid_competing",
+        audience: "investor",
+        title: `New lower bid on ${project.name}`,
+        message: `Another investor placed a ${formatINR(newAmount)} bid (${formatINR(diff)} below your ${formatINR(prevAmount)} bid). Your bid is still higher!`,
+        link: projectLink,
+        project: project._id,
+        relatedBid: newBid._id,
+        meta: { comparison: "lower", newAmount, yourAmount: prevAmount, difference: diff },
+      });
+    } else {
+      notifications.push({
+        user: userId,
+        type: "bid_competing",
+        audience: "investor",
+        title: `Matched bid on ${project.name}`,
+        message: `Another investor matched your ${formatINR(prevAmount)} bid on ${project.name}.`,
+        link: projectLink,
+        project: project._id,
+        relatedBid: newBid._id,
+        meta: { comparison: "equal", newAmount, yourAmount: prevAmount, difference: 0 },
+      });
+    }
+  }
+
+  // Notify project owner (if different from bidder)
+  if (project.createdBy && (!actorUserId || String(project.createdBy) !== String(actorUserId))) {
+    notifications.push({
+      user: project.createdBy,
+      type: "project_bid",
+      audience: "user",
+      title: `New bid received on ${project.name}`,
+      message: `${newBid.investorName || "An investor"} placed a ${newBid.bidType || "Equity"} bid of ${formatINR(newAmount)} on your project.`,
+      link: `/my-projects`,
+      project: project._id,
+      relatedBid: newBid._id,
+      meta: { newAmount, bidType: newBid.bidType || "Equity" },
+    });
+  }
+
+  if (notifications.length > 0) {
+    try {
+      await Notification.insertMany(notifications);
+    } catch (err) {
+      console.error("Batch notification insert failed:", err.message);
+    }
+  }
+}
+
+module.exports = {
+  PROFILE_FIELDS,
+  computeProfileCompletion,
+  createNotification,
+  notifyProjectBiddersOnNewBid,
+  formatINR,
+};

@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Briefcase, Building2,
   Check, CheckCircle2, CircleDollarSign, Clock, ExternalLink, FileText, Filter,
   FolderKanban, Globe2, Handshake, Layers, LayoutDashboard, Lock, LogOut, MapPin,
-  Menu, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Trash2,
+  Menu, MessageSquare, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Ticket, Trash2,
   TrendingUp, UserPlus, Users, X, Zap,
 } from "lucide-react";
 
@@ -13,7 +13,7 @@ const icons = {
   ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Briefcase, Building2,
   Check, CheckCircle2, CircleDollarSign, Clock, ExternalLink, FileText, Filter,
   FolderKanban, Globe2, Handshake, Layers, LayoutDashboard, Lock, LogOut, MapPin,
-  Menu, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Trash2,
+  Menu, MessageSquare, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Ticket, Trash2,
   TrendingUp, UserPlus, Users, X, Zap,
 };
 

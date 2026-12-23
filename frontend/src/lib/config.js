@@ -25,18 +25,36 @@ export const LIFECYCLE_STAGES = [
 ];
 
 export const ORIGIN_TYPES = [
-  { value: "recoz", label: "Recoz Innovations", shortLabel: "Recoz Portfolio" },
-  { value: "external", label: "External Startup", shortLabel: "Open Global Startup" },
+  { value: "external", label: "Project Listing", shortLabel: "Project" },
 ];
 
 export const INDUSTRIES = ["FinTech", "AI & Data", "HealthTech", "CleanTech", "SaaS", "Logistics"];
 
 export const STAGES = ["Idea", "MVP", "Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
 
+export const BID_TYPES = ["Equity", "SAFE", "Convertible Note", "Debt", "Revenue Share"];
+
+export const BID_STATUSES = [
+  { value: "open", label: "Bidding Open", badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  { value: "closing_soon", label: "Closing Soon", badgeClass: "border-amber-200 bg-amber-50 text-amber-800" },
+  { value: "closed", label: "Bidding Closed", badgeClass: "border-slate-200 bg-slate-100 text-slate-600" },
+];
+
+export const LEADERSHIP_ROLES = [
+  { value: "Head of Marketing", label: "Head of Marketing", shortLabel: "Head of Marketing" },
+  { value: "HOP", label: "HOP (Head of Product)", shortLabel: "HOP" },
+  { value: "HOT", label: "HOT (Head of Technology)", shortLabel: "HOT" },
+  { value: "HOD", label: "HOD (Head of Design / Dept.)", shortLabel: "HOD" },
+];
+
 export function getPanelRouteForRole(role) {
   if (role === "admin") return "/admin";
   if (role === "investor") return "/investor-panel";
-  if (role === "cofounder") return "/cofounder-panel";
-  if (role === "founder") return "/founder-panel";
-  return "/dashboard";
+  return "/user-panel";
+}
+
+export function getSafeNextPath(nextParam) {
+  if (!nextParam || typeof nextParam !== "string") return null;
+  if (!nextParam.startsWith("/") || nextParam.startsWith("//")) return null;
+  return nextParam;
 }

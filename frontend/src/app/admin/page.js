@@ -19,10 +19,10 @@ export default function AdminDashboard() {
 
   const s = data?.statistics || {};
   const cards = [
-    ["Total Startups", s.totalProjects ?? 0, "FolderKanban", `${s.publishedProjects ?? 0} published · ${s.pendingApproval ?? 0} pending`],
-    ["Recoz Innovations", s.recozProjects ?? 0, "Sparkles", `${s.externalProjects ?? 0} external startups`],
+    ["Total Projects", s.totalProjects ?? 0, "FolderKanban", `${s.publishedProjects ?? 0} published · ${s.pendingApproval ?? 0} pending`],
+    ["Total Bids", s.totalBids ?? s.totalInterests ?? 0, "Users", `${formatCurrency(s.totalBidAmount ?? 0)} total bid volume`],
     ["Global Investors", s.investors ?? 0, "ShieldCheck", `${s.verifiedInvestors ?? 0} verified partners`],
-    ["Capital Tracked", formatCurrency(s.totalFundingRaised ?? 0), "TrendingUp", `${s.totalInterests ?? 0} investor interests`],
+    ["Capital Tracked", formatCurrency(s.totalFundingRaised ?? 0), "TrendingUp", `${s.publishedProjects ?? 0} live projects`],
   ];
 
   const stages = [
@@ -37,7 +37,7 @@ export default function AdminDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
         <div>
           <h1 className="text-xl font-semibold text-slate-950">Ecosystem Command Center</h1>
-          <p className="text-xs text-slate-500">Recoz Innovations portfolio, external startups, and global investor activity</p>
+          <p className="text-xs text-slate-500">Projects, approvals, bids, and investor activity across Investors Buddy</p>
         </div>
         <Link
           href="/admin/projects/create"
@@ -84,16 +84,34 @@ export default function AdminDashboard() {
             {data?.recentProjects?.length ? (
               <div className="divide-y divide-slate-100">
                 {data.recentProjects.map((p) => (
-                  <div key={p._id} className="flex items-center justify-between px-5 py-3.5 text-sm">
-                    <div>
-                      <span className="font-medium text-slate-950">{p.name}</span>
+                  <div key={p._id} className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-slate-950">{p.name}</span>
+                        {p.reviewStatus === "updated_pending" && p.status === "pending" && (
+                          <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                            Updated{p.changedFields?.length ? ` (${p.changedFields.length})` : ""}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500">
-                        {p.originType === "recoz" ? "Recoz Innovations" : "External"} · {p.lifecycleStage || p.stage}
+                        {p.stage || p.lifecycleStage} · {formatCurrency(p.totalBidAmount || 0)} bids
                       </p>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
-                      {p.status}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {p.status === "pending" ? (
+                        <Link
+                          href="/admin/approvals"
+                          className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-200"
+                        >
+                          Review →
+                        </Link>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">
+                          {p.status}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

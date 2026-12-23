@@ -5,7 +5,7 @@ const contactInquirySchema = new mongoose.Schema({
   email: { type: String, required: true, lowercase: true, trim: true },
   inquiryType: {
     type: String,
-    enum: ["General", "Recoz Innovations Startup", "External Startup Onboarding", "Global Investor Partnership"],
+    enum: ["General", "Project Listing", "External Startup Onboarding", "Global Investor Partnership", "Ricoz Innovations Startup", "Recoz Innovations Startup"],
     default: "General",
   },
   organization: { type: String, trim: true },

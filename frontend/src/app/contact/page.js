@@ -4,6 +4,7 @@ import { useState } from "react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
+import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 
 export default function ContactPage() {
@@ -32,9 +33,15 @@ export default function ContactPage() {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.message || "Unable to send message");
       setSent(true);
+      toast.success("Your message has been sent to our admin team!", {
+        title: "Inquiry received",
+      });
       event.currentTarget.reset();
     } catch (err) {
       setError(err.message);
+      toast.error(err.message || "Unable to send message.", {
+        title: "Submission failed",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -44,10 +51,10 @@ export default function ContactPage() {
     <main className="min-h-screen bg-slate-50">
       <PublicNav />
       <section className="mx-auto max-w-3xl px-5 py-16 md:px-8">
-        <p className="text-sm font-semibold text-emerald-700">Investors Buddy × Recoz Innovations</p>
-        <h1 className="mt-2 text-4xl font-semibold text-slate-950">Contact our deal & ecosystem team</h1>
+        <p className="text-sm font-semibold text-emerald-700">Investors Buddy</p>
+        <h1 className="mt-2 text-4xl font-semibold text-slate-950">Contact our team</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Reach out regarding Recoz Innovations venture onboarding, external startup listing, or global investor partnerships.
+          Reach out regarding project listings, investor onboarding, bidding support, or partnerships.
         </p>
 
         {sent ? (
@@ -68,9 +75,8 @@ export default function ContactPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <select name="inquiryType" className="h-12 rounded-xl border border-slate-200 px-3 text-sm">
                 <option value="General">General Inquiry</option>
-                <option value="Recoz Innovations Startup">Recoz Innovations Startup</option>
-                <option value="External Startup Onboarding">External Startup Onboarding</option>
-                <option value="Global Investor Partnership">Global Investor Partnership</option>
+                <option value="Project Listing">Project Listing</option>
+                <option value="Global Investor Partnership">Investor Partnership</option>
               </select>
               <input name="organization" placeholder="Startup / Fund Name" className="h-12 rounded-xl border border-slate-200 px-4 text-sm" />
             </div>

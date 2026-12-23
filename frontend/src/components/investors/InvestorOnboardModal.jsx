@@ -115,7 +115,7 @@ export default function InvestorOnboardModal() {
                 <TiltIcon iconName="CheckCircle2" variant="emerald" float size={28} className="mx-auto h-14 w-14" />
                 <h3 className="mt-4 text-2xl font-semibold text-slate-950">Global Investor Profile Active</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Your investor thesis is live on Investors Buddy. You can now explore Recoz Innovations and external startups worldwide.
+                  Your investor thesis is live on Investors Buddy. You can now explore and bid on verified projects across every stage.
                 </p>
                 <div className="mt-6 flex justify-center gap-3">
                   <button
@@ -133,7 +133,7 @@ export default function InvestorOnboardModal() {
                 </span>
                 <h3 className="mt-3 text-2xl font-semibold text-slate-950">Register Your Investor Thesis</h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  Connect with Recoz Innovations and independent startups across MVP, In-Market, and Multi-Round stages.
+                  Connect with verified projects across Pre-Seed, Seed, and Multi-Round growth stages.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">

@@ -103,7 +103,7 @@ export default function CofoundersPage() {
               Find your complementary founding partner
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Connect builders, engineers, and commercial operators with Recoz Innovations teams and independent global startups.
+              Connect builders, engineers, and commercial operators with growing projects and startups.
             </p>
           </div>
           <button

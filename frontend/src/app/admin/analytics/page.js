@@ -24,8 +24,8 @@ export default function Analytics() {
     raisedM: Number(((item.raised || 0) / 1000000).toFixed(2)),
   }));
 
-  const originData = (data?.byOrigin || []).map((item) => ({
-    name: item._id === "recoz" ? "Recoz Innovations" : "External Startups",
+  const originData = (data?.byIndustry || []).slice(0, 5).map((item) => ({
+    name: item._id || "Other",
     value: item.count,
   }));
 
@@ -38,7 +38,7 @@ export default function Analytics() {
     <div>
       <header className="border-b border-slate-200 bg-white px-5 py-5 md:px-8">
         <h1 className="text-xl font-semibold text-slate-950">Ecosystem Analytics</h1>
-        <p className="text-xs text-slate-500">Live distribution across lifecycle stages, Recoz vs External ventures, and sectors</p>
+        <p className="text-xs text-slate-500">Live distribution across lifecycle stages, industries, and projects</p>
       </header>
       <section className="space-y-6 p-5 md:p-8">
         {loading ? (
@@ -68,8 +68,8 @@ export default function Analytics() {
             </TiltCard3D>
 
             <TiltCard3D intensity={4} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-950">Recoz Innovations vs External Startups</h2>
-              <p className="text-xs text-slate-500">Portfolio mix across the platform</p>
+              <h2 className="text-base font-semibold text-slate-950">Top Industries Share</h2>
+              <p className="text-xs text-slate-500">Project mix across sectors</p>
               <div className="mt-4 h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>

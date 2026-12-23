@@ -1,4 +1,5 @@
 import "./globals.css";
+import ToastProvider from "@/components/ui/ToastProvider";
 
 export const metadata = {
   title: "Investors Buddy",
@@ -11,7 +12,10 @@ export default function RootLayout({ children }) {
       lang="en"
       className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ToastProvider />
+      </body>
     </html>
   );
 }

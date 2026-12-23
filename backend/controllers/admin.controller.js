@@ -21,6 +21,7 @@ exports.dashboard = async (req, res) => {
     cofounders,
     totalInterests,
     fundingSummary,
+    bidSummary,
     recentProjects,
     recentInterests,
   ] = await Promise.all([
@@ -41,8 +42,11 @@ exports.dashboard = async (req, res) => {
     Project.aggregate([
       { $group: { _id: null, raised: { $sum: "$fundingRaised" }, target: { $sum: "$fundingRequired" } } },
     ]),
-    Project.find().sort({ createdAt: -1 }).limit(6).select("name slug stage lifecycleStage originType status isFeatured isVerified createdAt"),
-    InvestmentInterest.find().populate("project", "name slug").sort({ createdAt: -1 }).limit(6),
+    Project.aggregate([
+      { $group: { _id: null, totalBids: { $sum: "$bidCount" }, totalBidAmount: { $sum: "$totalBidAmount" } } },
+    ]),
+    Project.find().sort({ updatedAt: -1 }).limit(8).select("name slug stage lifecycleStage originType status reviewStatus hasPendingChanges changedFields submittedForReviewAt bidStatus bidType bidCount totalBidAmount isFeatured isVerified createdAt updatedAt"),
+    InvestmentInterest.find().populate("project", "name slug stage").sort({ createdAt: -1 }).limit(6),
   ]);
 
   res.json({
@@ -63,6 +67,8 @@ exports.dashboard = async (req, res) => {
         users,
         cofounders,
         totalInterests,
+        totalBids: bidSummary[0]?.totalBids || totalInterests,
+        totalBidAmount: bidSummary[0]?.totalBidAmount || 0,
         totalFundingRaised: fundingSummary[0]?.raised || 0,
         totalFundingTarget: fundingSummary[0]?.target || 0,
       },

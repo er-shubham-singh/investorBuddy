@@ -10,48 +10,48 @@ const panels = [
     href: "/investor-panel",
     icon: "CircleDollarSign",
     variant: "emerald",
-    badge: "Capital & Portfolio",
-    description: "Track total capital invested, active deal pipeline, stage allocation charts, and commit directly into Recoz or external startups.",
+    badge: "Bids & Portfolio",
+    description: "Track your active bids, confirmed investments, portfolio stage allocation in ₹ INR, and place bids on verified projects.",
   },
   {
-    title: "Co-Founder Panel",
-    href: "/cofounder-panel",
-    icon: "UserPlus",
-    variant: "orb",
-    badge: "Builders & Talent",
-    description: "Publish your technical or commercial co-founder profile, manage availability, and connect with high-growth founding teams.",
-  },
-  {
-    title: "Founder Panel",
-    href: "/founder-panel",
+    title: "Add a Project",
+    href: "/submit-startup",
     icon: "Rocket",
     variant: "orb",
-    badge: "Startup Management",
-    description: "Register Recoz or external startups, track MVP-to-Series funding progress, and approve incoming investor data-room requests.",
+    badge: "Project Studio",
+    description: "Submit your project with a thumbnail image, live website URL, leadership team, tags, and funding target for admin verification.",
   },
   {
-    title: "Recoz Studio Panel",
-    href: "/recoz-panel",
-    icon: "Sparkles",
+    title: "My Projects",
+    href: "/my-projects",
+    icon: "FolderKanban",
     variant: "emerald",
-    badge: "Venture Studio",
-    description: "Dedicated command view for all Recoz Innovations portfolio startups, cohort milestones, and studio funding rounds.",
+    badge: "Owner & Team",
+    description: "View all projects you added or joined as a team member, check admin approval status, and edit details anytime.",
   },
   {
-    title: "Admin Panel",
+    title: "Admin Console",
     href: "/admin",
     icon: "ShieldCheck",
     variant: "orb",
     badge: "Approvals & Control",
-    description: "Approve pending startups, verify global investors, confirm capital commitments, manage users, and inspect live analytics.",
+    description: "Verify new submissions, inspect before/after user edits, manage project stages, bid states, users, and analytics.",
   },
   {
-    title: "Startup Deal Marketplace",
+    title: "Project Marketplace",
     href: "/startups",
     icon: "Globe2",
     variant: "glass",
     badge: "Public Discovery",
-    description: "Explore live investment deals across MVP, In-Market, and 2–3+ Multi-Round startups from Recoz Innovations and worldwide.",
+    description: "Explore live investment deals across Pre-Seed, Seed, and Multi-Round stages open for investor bidding.",
+  },
+  {
+    title: "Investors Directory",
+    href: "/investors",
+    icon: "Users",
+    variant: "glass",
+    badge: "Network",
+    description: "Discover active angels, VC firms, family offices, and syndicates backing projects on Investors Buddy.",
   },
 ];
 
@@ -63,13 +63,13 @@ export default function PanelsHubPage() {
         <div className="hero-grid absolute inset-0 opacity-60" />
         <div className="relative mx-auto max-w-7xl px-5 text-center md:px-8">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/80 px-4 py-1.5 text-xs font-semibold text-indigo-700">
-            <TiltIcon iconName="LayoutDashboard" size={14} /> Multi-Panel Architecture
+            <TiltIcon iconName="LayoutDashboard" size={14} /> Workspaces
           </span>
           <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-950 md:text-5xl">
-            Every stakeholder has a <span className="vuronix-gradient-text">dedicated panel.</span>
+            Every workflow has a <span className="vuronix-gradient-text">dedicated workspace.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
-            Jump directly into the Investor Panel, Co-Founder Panel, Founder Panel, Recoz Studio Panel, or Admin Command Console.
+            Jump directly into the Investor Panel, Add Project Studio, My Projects, Marketplace, or Admin Console.
           </p>
         </div>
       </section>
