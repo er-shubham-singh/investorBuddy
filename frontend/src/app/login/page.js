@@ -112,7 +112,7 @@ function LoginFormInner() {
   }`;
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-5 py-10">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-8 sm:px-5 sm:py-10">
       {/* Subtle Ambient Background */}
       <div
         aria-hidden="true"
@@ -167,7 +167,7 @@ function LoginFormInner() {
             }`}
           />
 
-          <div className="p-7 sm:p-9">
+          <div className="p-5 sm:p-9">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-[28px]">
@@ -201,7 +201,7 @@ function LoginFormInner() {
                 role="tab"
                 aria-selected={!isInvestorMode}
                 onClick={() => handleSwitchMode("user")}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all ${
+                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
                   !isInvestorMode
                     ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
                     : "text-slate-600 hover:text-slate-950"
@@ -217,10 +217,10 @@ function LoginFormInner() {
                   <Rocket size={15} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-bold leading-tight">
+                  <span className="block text-xs font-bold leading-tight">
                     Startup Login
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] text-slate-500">
+                  <span className="mt-0.5 block text-[10px] text-slate-500">
                     Project &amp; team
                   </span>
                 </span>
@@ -231,7 +231,7 @@ function LoginFormInner() {
                 role="tab"
                 aria-selected={isInvestorMode}
                 onClick={() => handleSwitchMode("investor")}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all ${
+                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
                   isInvestorMode
                     ? "vuronix-gradient-btn text-white shadow-md"
                     : "text-slate-600 hover:text-slate-950"
@@ -247,11 +247,11 @@ function LoginFormInner() {
                   <CircleDollarSign size={15} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-bold leading-tight">
+                  <span className="block text-xs font-bold leading-tight">
                     Investor Login
                   </span>
                   <span
-                    className={`mt-0.5 block truncate text-[10px] ${
+                    className={`mt-0.5 block text-[10px] ${
                       isInvestorMode ? "text-white/85" : "text-slate-500"
                     }`}
                   >

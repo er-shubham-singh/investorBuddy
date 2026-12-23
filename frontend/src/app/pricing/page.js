@@ -151,15 +151,15 @@ export default function PricingPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -top-32 left-1/2 h-[380px] w-[760px] -translate-x-1/2 rounded-full bg-indigo-500/12 blur-3xl"
         />
-        <div className="relative mx-auto max-w-6xl px-5 py-16 text-center md:px-8 md:py-20">
+        <div className="relative mx-auto max-w-6xl px-4 py-12 text-center sm:px-5 md:px-8 md:py-20">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1 text-xs font-semibold text-indigo-700">
             <IndianRupee size={13} /> Startup Listing Plans · Min {formatInrPrice(MIN_LISTING_PRICE_INR)}
           </span>
-          <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+          <h1 className="mx-auto mt-4 max-w-3xl text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">
             Simple, transparent pricing for{" "}
             <span className="vuronix-gradient-text">startups ready to raise</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
             List your startup project with a one-time fee starting at{" "}
             <strong className="text-slate-900">{formatInrPrice(MIN_LISTING_PRICE_INR)}</strong>.
             Reach verified investors, showcase your team &amp; website, and receive structured bids in ₹ INR.
@@ -181,14 +181,14 @@ export default function PricingPage() {
       </section>
 
       {/* Pricing Cards */}
-      <section className="mx-auto max-w-6xl px-5 py-14 md:px-8">
-        <div className="grid gap-6 lg:grid-cols-3">
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-5 md:px-8 md:py-14">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {plans.map((plan) => {
             const isPopular = Boolean(plan.popular);
             return (
               <article
                 key={plan.id}
-                className={`relative flex flex-col overflow-hidden rounded-[28px] border bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${
+                className={`relative flex flex-col overflow-hidden rounded-[24px] border bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-xl sm:rounded-[28px] sm:p-7 ${
                   isPopular
                     ? "border-indigo-500 shadow-indigo-950/10 ring-2 ring-indigo-500/15"
                     : "border-slate-200"
@@ -259,7 +259,7 @@ export default function PricingPage() {
 
         {/* Custom Amount Card (Min ₹10,000) */}
         <div className="mt-8 overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
-          <div className="grid items-center gap-6 p-7 md:grid-cols-[1.2fr_0.8fr] md:p-8">
+          <div className="grid items-center gap-6 p-5 sm:p-7 md:grid-cols-[1.2fr_0.8fr] md:p-8">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
                 Flexible Contribution
@@ -379,7 +379,7 @@ export default function PricingPage() {
         </div>
 
         {/* Bottom Enterprise CTA */}
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-7 md:mt-14">
           <div>
             <h3 className="text-lg font-bold text-slate-950">
               Launching multiple startups or need a custom package?
@@ -390,7 +390,7 @@ export default function PricingPage() {
           </div>
           <Link
             href="/contact"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-950 px-6 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-slate-950 px-6 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto"
           >
             Contact Sales <ArrowRight size={15} />
           </Link>

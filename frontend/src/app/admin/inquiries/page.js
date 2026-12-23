@@ -180,7 +180,7 @@ export default function AdminInquiriesPage() {
       </header>
 
       {/* KPI Summary Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
           { label: "Total Queries", value: counts.all, icon: MessageSquare, iconClass: "bg-indigo-50 text-indigo-600" },
           { label: "New / Unread", value: counts.new, icon: Mail, iconClass: "bg-emerald-50 text-emerald-600" },
@@ -191,14 +191,14 @@ export default function AdminInquiriesPage() {
           return (
             <div
               key={kpi.label}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
             >
-              <div>
-                <p className="text-xs font-semibold text-slate-500">{kpi.label}</p>
-                <p className="mt-1.5 text-2xl font-bold text-slate-950 tabular-nums">{kpi.value}</p>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold text-slate-500 sm:text-xs">{kpi.label}</p>
+                <p className="mt-1 text-xl font-bold text-slate-950 tabular-nums sm:mt-1.5 sm:text-2xl">{kpi.value}</p>
               </div>
-              <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${kpi.iconClass}`}>
-                <Icon size={20} />
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${kpi.iconClass}`}>
+                <Icon size={18} />
               </span>
             </div>
           );
@@ -329,13 +329,13 @@ export default function AdminInquiriesPage() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
+                    <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap lg:flex-col lg:items-stretch">
                       <select
                         value={item.status}
                         disabled={isBusy}
                         onChange={(e) => handleStatusChange(item._id, e.target.value)}
                         aria-label="Update inquiry status"
-                        className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 disabled:opacity-60"
+                        className="col-span-2 h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 disabled:opacity-60 sm:col-span-1"
                       >
                         <option value="new">New</option>
                         <option value="in_review">In Review</option>

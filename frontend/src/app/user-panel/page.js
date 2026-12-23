@@ -137,18 +137,18 @@ export default function UserPanelPage() {
             </p>
           </div>
           {user && (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <Link
                 href="/submit-startup"
-                className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5"
+                className="vuronix-gradient-btn inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:flex-none sm:px-5"
               >
                 <TiltIcon iconName="Plus" size={14} /> Add New Project
               </Link>
               <Link
                 href="/investor-panel"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:flex-none"
               >
-                Switch to Investor View →
+                Investor View →
               </Link>
             </div>
           )}
@@ -210,7 +210,7 @@ export default function UserPanelPage() {
             {/* Profile Completion Hero Card */}
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
               <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500" />
-              <div className="grid items-center gap-6 p-6 lg:grid-cols-[1.25fr_0.75fr] lg:gap-8 lg:p-7">
+              <div className="grid items-center gap-5 p-4 sm:gap-6 sm:p-6 lg:grid-cols-[1.25fr_0.75fr] lg:gap-8 lg:p-7">
                 <div>
                   <div className="flex items-center gap-4">
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-lg font-bold text-white shadow-sm">
@@ -354,7 +354,7 @@ export default function UserPanelPage() {
               {/* Profile Details Form */}
               <form
                 onSubmit={handleSaveProfile}
-                className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-7"
+                className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 md:p-7"
               >
                 <div>
                   <h2 className="text-lg font-bold text-slate-950">Profile Details</h2>
@@ -463,7 +463,7 @@ export default function UserPanelPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="vuronix-gradient-btn h-11 rounded-xl px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65"
+                  className="vuronix-gradient-btn h-11 w-full rounded-xl px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65 sm:w-auto"
                 >
                   {saving ? <ButtonLoader label="Saving Profile..." /> : "Save Profile Details"}
                 </button>

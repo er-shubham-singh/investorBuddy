@@ -104,7 +104,7 @@ function ToastItem({ item, onDismiss }) {
         item.leaving ? "ib-toast-exit" : "ib-toast-enter"
       }`}
     >
-      <div className="flex items-start gap-3 px-4 py-3.5 pr-3">
+      <div className="flex items-start gap-2.5 px-3.5 py-3 pr-2.5 sm:gap-3 sm:px-4 sm:py-3.5 sm:pr-3">
         <span
           className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${style.iconWrap}`}
         >
@@ -198,7 +198,7 @@ export default function ToastProvider() {
   return (
     <div
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-6 left-1/2 z-[200] flex w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 flex-col-reverse gap-2.5 sm:bottom-auto sm:top-6 sm:flex-col"
+      className="pointer-events-none fixed bottom-4 left-1/2 z-[200] flex w-[calc(100%-1.5rem)] max-w-[420px] -translate-x-1/2 flex-col-reverse gap-2 sm:bottom-auto sm:top-6 sm:w-[calc(100%-2rem)] sm:flex-col sm:gap-2.5"
     >
       {items.map((item) => (
         <ToastItem key={item.id} item={item} onDismiss={dismissToast} />

@@ -246,11 +246,11 @@ export default function ProjectPaymentModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-slate-200 bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[130] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-slate-200 bg-white shadow-2xl sm:rounded-[28px]">
         <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400" />
 
-        <div className="p-6 sm:p-7">
+        <div className="p-5 sm:p-7">
           <button
             type="button"
             onClick={onClose}
@@ -404,7 +404,7 @@ export default function ProjectPaymentModal({
                 Custom Amount (Minimum {formatInrPrice(MIN_LISTING_PRICE_INR)})
               </button>
               {selectedPlanId === "custom" && (
-                <div className="relative w-40">
+                <div className="relative w-full sm:w-40">
                   <IndianRupee
                     size={13}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -458,7 +458,7 @@ export default function ProjectPaymentModal({
                 </span>
               </div>
             ) : (
-              <div className="mt-2.5 flex gap-2">
+              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={couponInput}
@@ -470,13 +470,13 @@ export default function ProjectPaymentModal({
                     }
                   }}
                   placeholder="Enter coupon code"
-                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-indigo-500"
+                  className="h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-indigo-500"
                 />
                 <button
                   type="button"
                   disabled={checkingCoupon || !couponInput.trim()}
                   onClick={handleApplyCoupon}
-                  className="h-10 shrink-0 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  className="h-10 w-full shrink-0 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50 sm:w-auto"
                 >
                   {checkingCoupon ? <ButtonLoader label="..." size="xs" /> : "Apply"}
                 </button>
@@ -501,7 +501,7 @@ export default function ProjectPaymentModal({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[11px] text-slate-500">Total payable amount</p>
                 <p
@@ -527,7 +527,7 @@ export default function ProjectPaymentModal({
                 type="button"
                 disabled={processing || !activeProject || !isBaseValid}
                 onClick={handlePay}
-                className="vuronix-gradient-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60"
+                className="vuronix-gradient-btn inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-7 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60 sm:w-auto"
               >
                 {processing ? (
                   <ButtonLoader

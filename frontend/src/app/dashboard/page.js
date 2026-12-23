@@ -779,7 +779,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Nav Links */}
-          <nav className="flex gap-1.5 overflow-x-auto px-4 pb-3 pt-2 lg:mt-5 lg:flex-col lg:overflow-visible lg:pb-0">
+          <nav className="flex gap-1.5 overflow-x-auto px-4 pb-2 pt-2 lg:mt-5 lg:flex-col lg:overflow-visible lg:pb-0">
             <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
               Workspace
             </p>
@@ -790,14 +790,14 @@ export default function DashboardPage() {
                 <button
                   key={tab.id}
                   onClick={() => switchTab(tab.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-xs font-semibold transition lg:py-2.5 ${
                     active
                       ? "bg-slate-950 text-white shadow-sm"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon size={16} className={active ? "text-emerald-300" : "text-slate-400"} />
+                  <span className="flex items-center gap-2">
+                    <Icon size={15} className={active ? "text-emerald-300" : "text-slate-400"} />
                     {tab.label}
                   </span>
                   {tab.id === "investments" && unreadAlertCount > 0 && (
@@ -812,6 +812,29 @@ export default function DashboardPage() {
                 </button>
               );
             })}
+
+            {/* Mobile Quick Links */}
+            <Link
+              href="/startups"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
+            >
+              <Compass size={14} className="text-slate-400" />
+              Startups
+            </Link>
+            <Link
+              href="/my-projects"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
+            >
+              <Rocket size={14} className="text-slate-400" />
+              My Projects
+            </Link>
+            <Link
+              href="/user-panel"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
+            >
+              <Users size={14} className="text-slate-400" />
+              Startup View
+            </Link>
 
             <p className="mb-1 mt-5 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
               Explore
@@ -871,25 +894,25 @@ export default function DashboardPage() {
       {/* Main Content Area */}
       <main className="min-w-0">
         {/* Sticky Top Header */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 px-5 py-4 backdrop-blur-xl md:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 px-4 py-3.5 backdrop-blur-xl sm:px-5 sm:py-4 md:px-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 sm:text-[11px]">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Investor Portfolio &amp; Bidding
               </div>
-              <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+              <h1 className="mt-0.5 text-lg font-bold tracking-tight text-slate-950 sm:text-2xl">
                 {tabs.find((t) => t.id === activeTab)?.label}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <div className="hidden lg:block">
                 <NotificationBell />
               </div>
               <Link
                 href="/startups"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:h-10 sm:flex-none sm:px-3.5"
               >
                 Browse Deals
                 <ArrowUpRight size={14} />
@@ -897,7 +920,7 @@ export default function DashboardPage() {
               {user.role === "investor" && (
                 <button
                   onClick={() => setCommitModalOpen(true)}
-                  className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5"
+                  className="vuronix-gradient-btn inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:h-10 sm:flex-none sm:px-4"
                 >
                   <Plus size={15} />
                   Place Bid
@@ -905,7 +928,8 @@ export default function DashboardPage() {
               )}
               <button
                 onClick={handleLogout}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 lg:hidden"
+                aria-label="Log out"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:h-10 sm:w-10 lg:hidden"
               >
                 <LogOut size={14} />
               </button>
@@ -913,7 +937,7 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <section className="mx-auto max-w-7xl space-y-6 p-5 md:p-8">
+        <section className="mx-auto max-w-7xl space-y-5 p-4 sm:space-y-6 sm:p-5 md:p-8">
           {/* Compact Profile Completion Banner */}
           {typeof user.profileCompletion === "number" && user.profileCompletion < 100 && (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
@@ -944,7 +968,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => switchTab("thesis")}
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-1 rounded-full bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700 sm:w-auto"
               >
                 Complete Profile <ArrowRight size={13} />
               </button>
@@ -953,8 +977,8 @@ export default function DashboardPage() {
 
           {/* KPI Strip (Investments & Analytics tabs) */}
           {(activeTab === "investments" || activeTab === "overview") && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-200 sm:p-5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-slate-500">Total Invested</p>
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
@@ -1631,10 +1655,11 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Interactive Checklist */}
-                    <div className="mt-5 space-y-1.5">
-                      <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="mt-5">
+                      <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Completion Checklist
                       </p>
+                      <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-1">
                       {[
                         { key: "name", label: "Full Name" },
                         { key: "email", label: "Email Address" },
@@ -1679,6 +1704,7 @@ export default function DashboardPage() {
                           </button>
                         );
                       })}
+                      </div>
                     </div>
 
                     {/* Section Jump Links */}
@@ -1708,7 +1734,7 @@ export default function DashboardPage() {
                   onSubmit={savePersonalProfile}
                   className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
                     <div>
                       <h2 className="text-base font-bold text-slate-950">
                         Personal Profile Details
@@ -1722,7 +1748,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
 
-                  <div className="divide-y divide-slate-100 px-6">
+                  <div className="divide-y divide-slate-100 px-4 sm:px-6">
                     {/* Group: Contact & Identity */}
                     <div className="py-5">
                       <p className="mb-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -1900,13 +1926,13 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Clean Action Footer */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                  <div className="flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
                     <p className="text-xs text-slate-500">
                       Updates apply immediately across your Investor Panel.
                     </p>
                     <button
                       disabled={savingPersonal}
-                      className="vuronix-gradient-btn inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65"
+                      className="vuronix-gradient-btn inline-flex h-10 w-full items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65 sm:w-auto"
                     >
                       {savingPersonal ? (
                         <ButtonLoader label="Saving..." />
@@ -1923,7 +1949,7 @@ export default function DashboardPage() {
                   onSubmit={saveInvestorProfile}
                   className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
                     <div>
                       <h2 className="text-base font-bold text-slate-950">
                         Investment Thesis &amp; Ticket Size
@@ -1937,7 +1963,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
 
-                  <div className="divide-y divide-slate-100 px-6">
+                  <div className="divide-y divide-slate-100 px-4 sm:px-6">
                     <div className="grid gap-4 py-5 sm:grid-cols-2">
                       <div>
                         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -2095,11 +2121,11 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                  <div className="flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
                     <p className="text-xs text-slate-500">
                       Visible to verified startups browsing investors.
                     </p>
-                    <button className="vuronix-gradient-btn inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5">
+                    <button className="vuronix-gradient-btn inline-flex h-10 w-full items-center justify-center rounded-xl px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:w-auto">
                       Save Investor Thesis
                     </button>
                   </div>
@@ -2112,10 +2138,10 @@ export default function DashboardPage() {
 
       {/* Redesigned Place Bid Modal */}
       {commitModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-2xl">
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-slate-200 bg-white shadow-2xl sm:rounded-[28px]">
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <button
                 type="button"
                 onClick={() => setCommitModalOpen(false)}

@@ -374,8 +374,8 @@ export default function MyProjectsPage() {
                         )}
                       </div>
 
-                      {/* Footer Links & Actions */}
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        {/* Footer Links & Actions */}
+                      <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                         <div className="flex flex-wrap items-center gap-2">
                           {websiteHref && (
                             <a
@@ -406,7 +406,7 @@ export default function MyProjectsPage() {
                                 <button
                                   type="button"
                                   onClick={() => setPayProject(project)}
-                                  className="vuronix-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5"
+                                  className="vuronix-gradient-btn inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:w-auto"
                                 >
                                   <CreditCard size={13} />
                                   Pay Now (Min {formatInrPrice(MIN_LISTING_PRICE_INR)})
@@ -414,7 +414,7 @@ export default function MyProjectsPage() {
                               )}
                               <Link
                                 href={`/submit-startup?edit=${project._id}`}
-                                className="inline-flex h-9 items-center rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                                className="inline-flex h-9 flex-1 items-center justify-center rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700 sm:flex-none"
                               >
                                 Edit Project Details
                               </Link>

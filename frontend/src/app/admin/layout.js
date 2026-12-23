@@ -97,15 +97,15 @@ export default function AdminLayout({ children }) {
             </div>
           )}
 
-          <nav className="mt-5 flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
+          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-5 md:flex-col md:overflow-visible md:px-0 md:pb-0">
             {nav.map((item) => (
               <Link
                 key={item.href}
-                className="flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white"
+                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-3 md:py-2.5 md:text-sm"
                 href={item.href}
               >
-                <span className="flex items-center gap-3">
-                  <TiltIcon iconName={item.icon} size={17} />
+                <span className="flex items-center gap-2 md:gap-3">
+                  <TiltIcon iconName={item.icon} size={16} />
                   {item.label}
                 </span>
                 {item.href === "/admin/approvals" && pendingCount > 0 && (

@@ -209,7 +209,7 @@ export default function AdminCouponsPage() {
           onSubmit={handleCreate}
           className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4 sm:px-6">
             <div>
               <h2 className="text-base font-bold text-slate-950">Create New Coupon</h2>
               <p className="text-xs text-slate-500">Applies on project listing checkout</p>
@@ -227,13 +227,13 @@ export default function AdminCouponsPage() {
                   expiresAt: "",
                 })
               }
-              className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+              className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
             >
               Quick Fill 100% Off
             </button>
           </div>
 
-          <div className="space-y-4 p-6">
+          <div className="space-y-4 p-4 sm:p-6">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Coupon Code <span className="text-red-500">*</span>
@@ -431,12 +431,12 @@ export default function AdminCouponsPage() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2 sm:justify-end">
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleToggleActive(c)}
-                        className={`h-9 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-60 ${
+                        className={`h-9 flex-1 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-60 sm:flex-none ${
                           c.isActive
                             ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
                             : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"

@@ -179,7 +179,7 @@ export default function NotificationBell({ className = "" }) {
       </button>
 
       {open && (
-        <div className="vuronix-surface absolute right-0 top-11 z-[70] w-[360px] max-w-[92vw] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_24px_60px_-18px_rgba(15,23,42,0.28)]">
+        <div className="vuronix-surface fixed inset-x-3 top-[74px] z-[70] w-auto overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_24px_60px_-18px_rgba(15,23,42,0.28)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[360px]">
           {/* Executive Header */}
           <div className="relative overflow-hidden border-b border-slate-100 px-4 pb-3 pt-3.5">
             <div className="h-[3px] w-full absolute inset-x-0 top-0 bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400" />
