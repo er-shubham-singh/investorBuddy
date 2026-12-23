@@ -29,7 +29,7 @@ export default function MyProjectsLink({ className = "", variant = "pill" }) {
     return (
       <Link
         href="/my-projects"
-        className={`vuronix-surface inline-flex h-11 items-center justify-center gap-2 rounded-full border border-emerald-300 bg-emerald-50/90 px-5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-100 sm:h-12 sm:text-sm ${className}`}
+        className={`vuronix-surface inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50/90 px-5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-100 sm:h-12 sm:w-auto sm:text-sm ${className}`}
       >
         <TiltIcon iconName="FolderKanban" size={15} className="text-emerald-700" />
         <span>My Projects</span>
@@ -43,7 +43,7 @@ export default function MyProjectsLink({ className = "", variant = "pill" }) {
   return (
     <Link
       href="/my-projects"
-      className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 ${className}`}
+      className={`inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 sm:w-auto ${className}`}
     >
       <TiltIcon iconName="FolderKanban" size={16} />
       <span>My Projects ({count})</span>

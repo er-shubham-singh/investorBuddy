@@ -397,14 +397,17 @@ function SubmitStartupInner() {
               </div>
             )}
 
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
               <Link
                 href={savedResult.isAdmin ? "/admin/projects" : "/my-projects"}
-                className="rounded-full bg-slate-950 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-slate-950 px-6 text-sm font-semibold text-white hover:bg-indigo-700 sm:w-auto"
               >
                 {savedResult.isAdmin ? "Open Admin Projects" : "View My Projects"}
               </Link>
-              <Link href="/startups" className="rounded-full border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-800">
+              <Link
+                href="/startups"
+                className="inline-flex h-11 w-full items-center justify-center rounded-full border border-slate-300 px-6 text-sm font-semibold text-slate-800 sm:w-auto"
+              >
                 Browse Marketplace
               </Link>
             </div>

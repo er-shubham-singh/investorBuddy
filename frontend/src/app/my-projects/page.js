@@ -140,16 +140,16 @@ export default function MyProjectsPage() {
               View and manage the projects you added or joined as a team member. Any update goes to Admin approval before appearing live on the main website.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <Link
               href="/startups"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:w-auto"
             >
               Browse Marketplace
             </Link>
             <Link
               href="/submit-startup"
-              className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5"
+              className="vuronix-gradient-btn inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:w-auto"
             >
               <TiltIcon iconName="Plus" size={14} /> Add New Project
             </Link>

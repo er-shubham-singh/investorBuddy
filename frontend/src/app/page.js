@@ -222,16 +222,16 @@ export default async function Home() {
               <p className="card-3d-depth-sm mt-3 text-sm leading-6 text-slate-600">
                 Add your project with a thumbnail image, live website URL, leadership team, tags, and funding target. After admin verification, it goes live for investors to bid on.
               </p>
-              <div className="card-3d-depth mt-7 flex flex-wrap gap-3">
+              <div className="card-3d-depth mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link
                   href="/submit-startup"
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto"
                 >
                   Add Your Project <TiltIcon iconName="ArrowRight" size={16} />
                 </Link>
                 <Link
                   href="/my-projects"
-                  className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:border-slate-900"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:border-slate-900 sm:w-auto"
                 >
                   My Projects
                 </Link>

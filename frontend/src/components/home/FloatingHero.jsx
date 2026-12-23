@@ -195,7 +195,7 @@ export default function FloatingHero({ stats }) {
               >
                 <TiltIcon iconName="Plus" size={15} className="text-indigo-600" /> Add Your Project
               </Link>
-              <MyProjectsLink variant="hero" />
+              <MyProjectsLink variant="hero" className="col-span-2 sm:col-span-1" />
               <Link
                 href="/investor-panel"
                 className="vuronix-surface col-span-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/90 px-5 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:text-indigo-700 sm:h-12 sm:w-auto"
