@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BellRing,
@@ -25,6 +26,8 @@ import {
   CircleDollarSign,
   Clock,
   Compass,
+  Eye,
+  EyeOff,
   Filter,
   Globe,
   Globe2,
@@ -142,6 +145,7 @@ export default function DashboardPage() {
   // Guest quick login
   const [quickIdentifier, setQuickIdentifier] = useState("");
   const [quickPassword, setQuickPassword] = useState("");
+  const [quickShowPassword, setQuickShowPassword] = useState(false);
   const [quickLoggingIn, setQuickLoggingIn] = useState(false);
 
   async function loadAll() {
@@ -572,72 +576,127 @@ export default function DashboardPage() {
   // Logged-out Investor Gate
   if (!user) {
     return (
-      <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-5 py-10">
+      <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-6 sm:px-5 sm:py-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[680px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl"
+          className="pointer-events-none absolute -top-28 left-1/2 h-[360px] w-[640px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl"
         />
-        <div className="relative z-10 w-full max-w-[460px]">
-          <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.16)]">
-            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
-            <div className="p-8 text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700">
-                <CircleDollarSign size={26} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.3]"
+          style={{
+            backgroundImage: "radial-gradient(rgba(100,116,139,0.22) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+          }}
+        />
+
+        <div className="relative z-10 w-full max-w-[440px]">
+          {/* Top Minimal Brand Bar */}
+          <div className="mb-4 flex items-center justify-between px-1 sm:mb-5">
+            <Link href="/" className="inline-flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 p-[1.5px] shadow-sm sm:h-9 sm:w-9">
+                <span className="flex h-full w-full items-center justify-center rounded-[10px] bg-white">
+                  <Building2 size={15} className="text-indigo-600" />
+                </span>
               </span>
-              <span className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-                Investor View · Login Required
+              <span className="vuronix-gradient-text text-xs font-extrabold tracking-tight sm:text-sm">
+                INVESTOR ALLY
               </span>
-              <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
-                Investor Panel
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Sign in with your <strong>Investor</strong> account to bid in ₹ INR, track your portfolio, and receive live outbid alerts.
-              </p>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700"
+            >
+              <ArrowLeft size={12} />
+              Home
+            </Link>
+          </div>
+
+          <div className="overflow-hidden rounded-[24px] border border-slate-200/90 bg-white/95 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:rounded-[28px]">
+            <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+            <div className="p-5 sm:p-8">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Investor View
+                  </span>
+                  <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-950">
+                    Investor Panel
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
+                    Sign in to bid in ₹ INR, track your portfolio, and receive live alerts.
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700 sm:h-11 sm:w-11">
+                  <CircleDollarSign size={20} />
+                </span>
+              </div>
 
               <FirebaseAuthButton
-                label="Continue with Google (Investor)"
+                label="Continue with Google"
                 accountType="investor"
                 onSuccess={() => loadAll()}
-                className="mt-6 text-left"
+                className="mt-5"
               />
 
-              <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="my-4 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:my-5 sm:text-[11px]">
                 <span className="h-px flex-1 bg-slate-200" />
                 <span>Or email / mobile number</span>
                 <span className="h-px flex-1 bg-slate-200" />
               </div>
 
-              <form onSubmit={handleQuickPanelLogin} autoComplete="off" className="space-y-3 text-left">
-                <div className="relative">
-                  {isQuickPhoneLike ? (
-                    <Phone size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600" />
-                  ) : (
-                    <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  )}
-                  <input
-                    type="text"
-                    required
-                    inputMode={isQuickPhoneLike ? "tel" : "email"}
-                    placeholder="you@email.com or +91 98765 43210"
-                    value={quickIdentifier}
-                    onChange={(e) => setQuickIdentifier(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                  />
+              <form onSubmit={handleQuickPanelLogin} autoComplete="off" className="space-y-3.5 text-left">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Email or Mobile Number
+                  </label>
+                  <div className="relative">
+                    {isQuickPhoneLike ? (
+                      <Phone size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600" />
+                    ) : (
+                      <Mail size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    )}
+                    <input
+                      type="text"
+                      required
+                      inputMode={isQuickPhoneLike ? "tel" : "email"}
+                      placeholder="Email or mobile number"
+                      value={quickIdentifier}
+                      onChange={(e) => setQuickIdentifier(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 sm:h-12"
+                    />
+                  </div>
                 </div>
-                <div className="relative">
-                  <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="Enter your password"
-                    value={quickPassword}
-                    onChange={(e) => setQuickPassword(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                  />
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type={quickShowPassword ? "text" : "password"}
+                      required
+                      placeholder="Enter your password"
+                      value={quickPassword}
+                      onChange={(e) => setQuickPassword(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-11 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 sm:h-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setQuickShowPassword((prev) => !prev)}
+                      aria-label={quickShowPassword ? "Hide password" : "Show password"}
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700"
+                    >
+                      {quickShowPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
                 </div>
+
                 <button
                   disabled={quickLoggingIn}
-                  className="vuronix-gradient-btn h-12 w-full rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                  className="vuronix-gradient-btn h-11 w-full rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60 sm:h-12"
                 >
                   {quickLoggingIn ? (
                     <ButtonLoader label="Signing in..." />
@@ -647,20 +706,22 @@ export default function DashboardPage() {
                 </button>
               </form>
 
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs">
+              <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 text-center">
+                <p className="text-xs text-slate-500 sm:text-sm">
+                  New investor?{" "}
+                  <Link
+                    href="/register?mode=investor&next=/investor-panel"
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    Create investor account
+                  </Link>
+                </p>
                 <Link
-                  href="/register?mode=investor&next=/investor-panel"
-                  className="font-semibold text-indigo-600 hover:underline"
+                  href="/user-panel"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                 >
-                  Create Investor Account
-                </Link>
-                <span className="text-slate-300">·</span>
-                <Link href="/user-panel" className="font-semibold text-slate-700 hover:underline">
-                  Startup View
-                </Link>
-                <span className="text-slate-300">·</span>
-                <Link href="/" className="text-slate-500 hover:text-slate-900">
-                  Home
+                  <Rocket size={13} className="text-indigo-600" />
+                  Switch to Startup View
                 </Link>
               </div>
             </div>

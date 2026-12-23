@@ -112,7 +112,7 @@ function LoginFormInner() {
   }`;
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-8 sm:px-5 sm:py-10">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-6 sm:px-5 sm:py-10">
       {/* Subtle Ambient Background */}
       <div
         aria-hidden="true"
@@ -157,10 +157,10 @@ function LoginFormInner() {
         </div>
 
         {/* Centered Login Card */}
-        <div className="overflow-hidden rounded-[28px] border border-slate-200/90 bg-white/95 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.16)] backdrop-blur-xl">
+        <div className="overflow-hidden rounded-[24px] border border-slate-200/90 bg-white/95 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:rounded-[28px]">
           {/* Dynamic Top Accent Stripe */}
           <div
-            className={`h-1.5 w-full transition-all duration-500 ${
+            className={`h-1 w-full transition-all duration-500 ${
               isInvestorMode
                 ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
                 : "bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400"
@@ -190,40 +190,25 @@ function LoginFormInner() {
               </span>
             </div>
 
-            {/* 2-Way Role Toggle: Startup Login vs Investor Login */}
+            {/* Compact 2-Way Role Toggle: Startup Login vs Investor Login */}
             <div
               role="tablist"
               aria-label="Select login type"
-              className="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-1.5"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={!isInvestorMode}
                 onClick={() => handleSwitchMode("user")}
-                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
+                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
                   !isInvestorMode
                     ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
-                    !isInvestorMode
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "bg-slate-200/80 text-slate-600"
-                  }`}
-                >
-                  <Rocket size={15} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold leading-tight">
-                    Startup Login
-                  </span>
-                  <span className="mt-0.5 block text-[10px] text-slate-500">
-                    Project &amp; team
-                  </span>
-                </span>
+                <Rocket size={14} className={!isInvestorMode ? "shrink-0 text-indigo-600" : "shrink-0 text-slate-400"} />
+                <span>Startup Login</span>
               </button>
 
               <button
@@ -231,43 +216,20 @@ function LoginFormInner() {
                 role="tab"
                 aria-selected={isInvestorMode}
                 onClick={() => handleSwitchMode("investor")}
-                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
+                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
                   isInvestorMode
-                    ? "vuronix-gradient-btn text-white shadow-md"
+                    ? "vuronix-gradient-btn text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
-                    isInvestorMode
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-200/80 text-slate-600"
-                  }`}
-                >
-                  <CircleDollarSign size={15} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold leading-tight">
-                    Investor Login
-                  </span>
-                  <span
-                    className={`mt-0.5 block text-[10px] ${
-                      isInvestorMode ? "text-white/85" : "text-slate-500"
-                    }`}
-                  >
-                    Bid in ₹ INR
-                  </span>
-                </span>
+                <CircleDollarSign size={14} className="shrink-0" />
+                <span>Investor Login</span>
               </button>
             </div>
 
             {/* Google Sign-In */}
             <FirebaseAuthButton
-              label={
-                isInvestorMode
-                  ? "Continue with Google (Investor)"
-                  : "Continue with Google (Startup)"
-              }
+              label="Continue with Google"
               accountType={isInvestorMode ? "investor" : "user"}
               nextPath={nextPath || (isInvestorMode ? "/investor-panel" : "/user-panel")}
               onSuccess={async (googleUser) => {
@@ -355,8 +317,8 @@ function LoginFormInner() {
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="you@email.com or +91 98765 43210"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                    placeholder="Email or mobile number"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:h-12"
                   />
                 </div>
               </div>

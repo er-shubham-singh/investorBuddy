@@ -168,40 +168,25 @@ function RegisterFormInner() {
               </span>
             </div>
 
-            {/* 2-Way Account Selector: Startup vs Investor */}
+            {/* Compact 2-Way Account Selector: Startup vs Investor */}
             <div
               role="tablist"
               aria-label="Select account type"
-              className="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-1.5"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={!isInvestorMode}
                 onClick={() => setAccountType("user")}
-                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
+                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
                   !isInvestorMode
                     ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
-                    !isInvestorMode
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "bg-slate-200/80 text-slate-600"
-                  }`}
-                >
-                  <Rocket size={15} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold leading-tight">
-                    Startup Account
-                  </span>
-                  <span className="mt-0.5 block text-[10px] text-slate-500">
-                    Project &amp; team
-                  </span>
-                </span>
+                <Rocket size={14} className={!isInvestorMode ? "shrink-0 text-indigo-600" : "shrink-0 text-slate-400"} />
+                <span>Startup</span>
               </button>
 
               <button
@@ -209,38 +194,19 @@ function RegisterFormInner() {
                 role="tab"
                 aria-selected={isInvestorMode}
                 onClick={() => setAccountType("investor")}
-                className={`flex flex-col items-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center transition-all sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left ${
+                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
                   isInvestorMode
-                    ? "vuronix-gradient-btn text-white shadow-md"
+                    ? "vuronix-gradient-btn text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
-                    isInvestorMode
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-200/80 text-slate-600"
-                  }`}
-                >
-                  <CircleDollarSign size={15} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold leading-tight">
-                    Investor Account
-                  </span>
-                  <span
-                    className={`mt-0.5 block text-[10px] ${
-                      isInvestorMode ? "text-white/85" : "text-slate-500"
-                    }`}
-                  >
-                    Bid in ₹ INR
-                  </span>
-                </span>
+                <CircleDollarSign size={14} className="shrink-0" />
+                <span>Investor</span>
               </button>
             </div>
 
             <FirebaseAuthButton
-              label={`Sign up with Google (${isInvestorMode ? "Investor" : "Startup"})`}
+              label="Continue with Google"
               accountType={accountType}
               nextPath={nextPath || (isInvestorMode ? "/investor-panel" : "/user-panel")}
               className="mt-5"
@@ -317,8 +283,8 @@ function RegisterFormInner() {
                     inputMode={isPhoneLike ? "tel" : "email"}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="you@email.com or +91 98765 43210"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                    placeholder="Email or mobile number"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:h-12"
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">

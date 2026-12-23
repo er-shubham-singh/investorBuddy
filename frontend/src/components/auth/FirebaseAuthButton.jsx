@@ -70,14 +70,16 @@ export default function FirebaseAuthButton({
         type="button"
         onClick={handleGoogleLogin}
         disabled={loading}
-        className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-indigo-300 hover:bg-slate-50 disabled:opacity-65"
+        className="flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 shadow-sm transition hover:border-indigo-300 hover:bg-slate-50 disabled:opacity-65 sm:gap-2.5 sm:px-4 sm:text-sm"
       >
         {loading ? (
           <ButtonLoader label="Connecting with Google..." tone="indigo" />
         ) : (
           <>
-            <GoogleIcon />
-            <span>{label}</span>
+            <span className="shrink-0">
+              <GoogleIcon />
+            </span>
+            <span className="truncate">{label}</span>
           </>
         )}
       </button>
