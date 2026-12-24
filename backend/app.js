@@ -39,7 +39,18 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
 if (env.nodeEnv !== "test") app.use(morgan("dev"));
 
-app.get("/api/v1/health", (req, res) => res.json({ success: true, message: "Investor Ally API is running" }));
+const healthCheckHandler = (req, res) =>
+  res.status(200).json({
+    success: true,
+    status: "ok",
+    message: "Investor Ally API is running",
+    health: "/api/v1/health",
+    timestamp: new Date().toISOString(),
+  });
+
+app.get("/", healthCheckHandler);
+app.get("/health", healthCheckHandler);
+app.get("/api/v1/health", healthCheckHandler);
 app.use("/api/v1/auth", require("./routes/auth.routes"));
 app.use("/api/v1/projects", require("./routes/project.routes"));
 app.use("/api/v1/investors", require("./routes/investor.routes"));
