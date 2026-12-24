@@ -102,6 +102,7 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
 
   let sent = 0;
   let failed = 0;
+  let lastError = "";
   const staleTokens = [];
 
   for (const token of uniqueTokens) {
@@ -158,13 +159,18 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
       } else {
         failed += 1;
         const errPayload = await fcmRes.json().catch(() => ({}));
+        lastError =
+          errPayload?.error?.message ||
+          errPayload?.error?.status ||
+          `HTTP ${fcmRes.status}`;
         const code = errPayload?.error?.details?.[0]?.errorCode || errPayload?.error?.status || "";
         if (code === "UNREGISTERED" || code === "NOT_FOUND" || fcmRes.status === 404) {
           staleTokens.push(token);
         }
       }
-    } catch {
+    } catch (err) {
       failed += 1;
+      lastError = err?.message || "Network error sending FCM message";
     }
   }
 
@@ -178,7 +184,7 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
     ]);
   }
 
-  return { sent, failed, staleTokens, skipped: false, total: uniqueTokens.length };
+  return { sent, failed, staleTokens, skipped: false, total: uniqueTokens.length, lastError };
 }
 
 async function sendPushToUser(userId, payload) {
@@ -198,11 +204,18 @@ async function sendPushToUser(userId, payload) {
   }
 }
 
-async function sendBroadcastPush({ audience = "all", title, body, link = "/", data = {} }) {
+async function sendBroadcastPush({ audience = "all", userIds = [], title, body, link = "/", data = {} }) {
   const subQuery = {};
   const userQuery = { fcmTokens: { $exists: true, $ne: [] } };
 
-  if (audience === "startup") {
+  if (audience === "selected") {
+    const validIds = Array.isArray(userIds) ? userIds.filter(Boolean) : [];
+    if (validIds.length === 0) {
+      return { sent: 0, failed: 0, staleTokens: [], skipped: true, reason: "no_selected_users" };
+    }
+    subQuery.user = { $in: validIds };
+    userQuery._id = { $in: validIds };
+  } else if (audience === "startup") {
     subQuery.audience = "user";
     userQuery.role = { $in: ["user", "founder", "cofounder"] };
   } else if (audience === "investor") {

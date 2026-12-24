@@ -113,9 +113,12 @@ exports.broadcastNotification = async (req, res) => {
   const title = String(req.body?.title || "").trim();
   const message = String(req.body?.message || "").trim();
   const link = String(req.body?.link || "/").trim() || "/";
-  const audience = ["all", "startup", "investor"].includes(req.body?.audience)
+  const audience = ["all", "startup", "investor", "selected"].includes(req.body?.audience)
     ? req.body.audience
     : "all";
+  const selectedIds = Array.isArray(req.body?.userIds)
+    ? req.body.userIds.map((id) => String(id || "").trim()).filter(Boolean)
+    : [];
 
   if (!title || !message) {
     return res.status(400).json({
@@ -123,10 +126,17 @@ exports.broadcastNotification = async (req, res) => {
       message: "Both title and message are required to send a notification.",
     });
   }
+  if (audience === "selected" && selectedIds.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select at least one user to send this notification.",
+    });
+  }
 
-  // 1. Send Firebase Push to ALL matching device tokens (including closed browser / guest visitors!)
+  // 1. Send Firebase Push to ALL matching device tokens (including closed browser / guest visitors when audience="all")
   const pushResult = await sendBroadcastPush({
     audience,
+    userIds: selectedIds,
     title,
     body: message,
     link,
@@ -135,7 +145,9 @@ exports.broadcastNotification = async (req, res) => {
 
   // 2. Also create in-app Notification + instant SSE alert for all matching registered users
   const userQuery = { status: "active" };
-  if (audience === "startup") {
+  if (audience === "selected") {
+    userQuery._id = { $in: selectedIds };
+  } else if (audience === "startup") {
     userQuery.role = { $in: ["user", "founder", "cofounder"] };
   } else if (audience === "investor") {
     userQuery.role = "investor";

@@ -94,10 +94,11 @@ export async function enableFirebasePushNotifications() {
   }).toString();
 
   const swReg = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${query}`);
+  const readyReg = await navigator.serviceWorker.ready;
   const messaging = await ensureMessaging();
   const token = await messaging.getToken({
     vapidKey: VAPID_KEY,
-    serviceWorkerRegistration: swReg,
+    serviceWorkerRegistration: readyReg || swReg,
   });
 
   if (!token) {
