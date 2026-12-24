@@ -21,10 +21,7 @@ router.get("/interests", interests.listMine);
 router.patch("/interests/:id/status", interests.updateStatus);
 router.get("/cofounders", cofounders.adminList);
 router.patch("/cofounders/:id/status", cofounders.setStatus);
-router.get("/users", async (req, res) => {
-  const users = await require("../models/User").find().select("-password").sort({ createdAt: -1 }).limit(100);
-  res.json({ success: true, data: { users } });
-});
+router.get("/users", admin.listUsers);
 router.patch("/users/:id/status", admin.updateUserStatus);
 router.get("/investors", async (req, res) => {
   const investors = await require("../models/Investor").find().sort({ createdAt: -1 }).limit(100);

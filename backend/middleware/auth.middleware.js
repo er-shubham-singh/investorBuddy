@@ -3,7 +3,11 @@ const env = require("../config/environment");
 const User = require("../models/User");
 
 async function resolveUserFromRequest(req) {
-  const token = req.cookies?.token || req.headers.authorization?.replace("Bearer ", "");
+  const authHeader = req.headers.authorization || "";
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  const token = bearerToken || req.cookies?.token || "";
   if (!token) return null;
   const decoded = jwt.verify(token, env.jwtSecret);
   const user = await User.findById(decoded.sub).select("-password");

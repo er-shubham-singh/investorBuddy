@@ -7,8 +7,33 @@ const env = require("./config/environment");
 const { notFound, errorHandler } = require("./middleware/error.middleware");
 
 const app = express();
+app.set("trust proxy", 1);
+
+const allowedOrigins = String(env.clientUrl || "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin: env.clientUrl, credentials: true }));
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const clean = origin.replace(/\/+$/, "");
+      if (
+        allowedOrigins.includes(clean) ||
+        /^https?:\/\/(www\.)?investorally\.cv$/i.test(clean) ||
+        /^https?:\/\/localhost(:\d+)?$/i.test(clean)
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  }),
+);
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());

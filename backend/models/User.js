@@ -19,6 +19,9 @@ const userSchema = new mongoose.Schema({
   linkedin: { type: String, trim: true, default: "" },
   website: { type: String, trim: true, default: "" },
   isEmailVerified: { type: Boolean, default: false },
+  loginCount: { type: Number, default: 0, min: 0 },
+  lastLoginAt: { type: Date, default: null },
+  lastLoginProvider: { type: String, trim: true, default: "" },
 }, { timestamps: true });
 
 userSchema.pre("save", async function () {

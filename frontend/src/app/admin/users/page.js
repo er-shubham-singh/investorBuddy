@@ -1,89 +1,376 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  Briefcase,
+  Filter,
+  Mail,
+  Phone,
+  RefreshCw,
+  Rocket,
+  Search,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { PageLoader } from "@/components/ui/Loader";
+import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
+
+function getRoleMeta(role) {
+  if (role === "investor") {
+    return { label: "Investor", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
+  }
+  if (role === "admin") {
+    return { label: "Admin", className: "border-amber-200 bg-amber-50 text-amber-800" };
+  }
+  return { label: "Startup", className: "border-indigo-200 bg-indigo-50 text-indigo-700" };
+}
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
+  const [summary, setSummary] = useState({
+    totalUsers: 0,
+    activeUsers: 0,
+    startupCount: 0,
+    investorCount: 0,
+    adminCount: 0,
+    totalLogins: 0,
+    startupLogins: 0,
+    investorLogins: 0,
+    newLast7Days: 0,
+    loggedInToday: 0,
+  });
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+
+  async function loadUsers(silent = false) {
+    if (!silent) setLoading(true);
+    try {
+      const r = await fetch(`${API_URL}/admin/users`, { credentials: "include" });
+      if (!r.ok) throw new Error("Unable to load accounts");
+      const p = await r.json();
+      setUsers(p?.data?.users || []);
+      if (p?.data?.summary) setSummary(p.data.summary);
+    } catch (err) {
+      toast.error(err.message || "Unable to fetch user accounts.");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch(`${API_URL}/admin/users`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => setUsers(p?.data?.users || []))
-      .finally(() => setLoading(false));
+    loadUsers();
   }, []);
 
   async function toggleStatus(id, currentStatus) {
     const nextStatus = currentStatus === "active" ? "suspended" : "active";
-    const r = await fetch(`${API_URL}/admin/users/${id}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (r.ok) {
+    setBusyId(id);
+    try {
+      const r = await fetch(`${API_URL}/admin/users/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!r.ok) throw new Error("Unable to update account status");
       setUsers((prev) => prev.map((u) => (u._id === id ? { ...u, status: nextStatus } : u)));
+      toast.success(`Account ${nextStatus === "active" ? "activated" : "suspended"}.`);
+    } catch (err) {
+      toast.error(err.message || "Update failed.");
+    } finally {
+      setBusyId(null);
     }
   }
 
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter === "startup" && !["user", "founder", "cofounder"].includes(u.role)) {
+        return false;
+      }
+      if (roleFilter === "investor" && u.role !== "investor") return false;
+      if (roleFilter === "admin" && u.role !== "admin") return false;
+      if (!q) return true;
+      const haystack = [u.name, u.email, u.phone, u.company, u.role]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [users, roleFilter, searchQuery]);
+
+  if (loading) {
+    return (
+      <PageLoader
+        title="Loading Accounts & Login Stats"
+        subtitle="Fetching Startup & Investor registrations..."
+        fullScreen={false}
+      />
+    );
+  }
+
   return (
-    <div>
-      <header className="border-b border-slate-200 bg-white px-5 py-5 md:px-8">
-        <h1 className="text-xl font-semibold text-slate-950">Registered Users</h1>
-        <p className="text-xs text-slate-500">Manage founders, global investors, co-founders, and admin accounts</p>
+    <div className="space-y-6 p-4 sm:p-5 md:p-8">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            <Users size={13} /> Registrations &amp; Sign-Ins
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 md:text-3xl">
+            Users &amp; Login Activity
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Track total accounts created and login counts across both Startup and Investor accounts.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => loadUsers()}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+        >
+          <RefreshCw size={14} /> Refresh
+        </button>
       </header>
-      <section className="p-5 md:p-8">
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Total Accounts</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+              <Users size={16} />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums">{summary.totalUsers}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">{summary.activeUsers} active</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Startup Accounts</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Rocket size={16} />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums">{summary.startupCount}</p>
+          <p className="mt-0.5 text-[11px] text-indigo-600 font-medium">
+            {summary.startupLogins} total logins
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Investor Accounts</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <Briefcase size={16} />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums">{summary.investorCount}</p>
+          <p className="mt-0.5 text-[11px] text-emerald-700 font-medium">
+            {summary.investorLogins} total logins
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Total Sign-Ins</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+              <Activity size={16} />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums">{summary.totalLogins}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {summary.loggedInToday} signed in today
+          </p>
+        </div>
+
+        <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:col-span-1 sm:p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">New (7 Days)</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+              <UserPlus size={16} />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums">{summary.newLast7Days}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {summary.adminCount} admin account{summary.adminCount === 1 ? "" : "s"}
+          </p>
+        </div>
+      </div>
+
+      {/* Filters & Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            <Filter size={13} className="mr-1 shrink-0 text-slate-400" />
+            {[
+              ["all", "All", summary.totalUsers],
+              ["startup", "Startups", summary.startupCount],
+              ["investor", "Investors", summary.investorCount],
+              ["admin", "Admins", summary.adminCount],
+            ].map(([key, label, count]) => {
+              const active = roleFilter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setRoleFilter(key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "bg-slate-950 text-white"
+                      : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:text-slate-950"
+                  }`}
+                >
+                  {label}
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] ${
+                      active ? "bg-white/20 text-white" : "bg-white text-slate-500"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <Search
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, email, or mobile..."
+              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs outline-none focus:border-indigo-400 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-5 py-3">Name</th>
-                <th className="px-5 py-3">Email</th>
-                <th className="px-5 py-3">Role</th>
+                <th className="px-5 py-3">User</th>
+                <th className="px-5 py-3">Contact</th>
+                <th className="px-5 py-3">Account Type</th>
+                <th className="px-5 py-3">Provider</th>
+                <th className="px-5 py-3 text-center">Logins</th>
+                <th className="px-5 py-3">Last Login</th>
+                <th className="px-5 py-3">Joined</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan="5" className="px-5 py-12 text-center text-slate-500">Loading...</td></tr>
-              ) : users.length ? (
-                users.map((u) => (
-                  <tr key={u._id} className="border-t border-slate-100">
-                    <td className="px-5 py-4 font-semibold text-slate-950">{u.name}</td>
-                    <td className="px-5 py-4 text-slate-600">{u.email}</td>
-                    <td className="px-5 py-4 capitalize">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 capitalize">
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        u.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-                      }`}>
-                        {u.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      {u.role !== "admin" && (
-                        <button
-                          onClick={() => toggleStatus(u._id, u.status)}
-                          className="text-xs font-semibold text-slate-700 hover:text-emerald-700"
+            <tbody className="divide-y divide-slate-100">
+              {filtered.length ? (
+                filtered.map((u) => {
+                  const roleMeta = getRoleMeta(u.role);
+                  return (
+                    <tr key={u._id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-950">{u.name}</p>
+                        {u.company && (
+                          <p className="text-[11px] text-slate-500">{u.company}</p>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-slate-600">
+                        {u.email && (
+                          <p className="flex items-center gap-1.5">
+                            <Mail size={12} className="text-slate-400" />
+                            {u.email}
+                          </p>
+                        )}
+                        {u.phone && (
+                          <p className="mt-0.5 flex items-center gap-1.5">
+                            <Phone size={12} className="text-slate-400" />
+                            {u.phone}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${roleMeta.className}`}
                         >
-                          {u.status === "active" ? "Suspend" : "Activate"}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                          {u.role === "admin" && <ShieldCheck size={11} />}
+                          {roleMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-xs font-medium capitalize text-slate-600">
+                        {u.lastLoginProvider || u.authProvider || "local"}
+                      </td>
+                      <td className="px-5 py-3.5 text-center font-bold text-slate-950 tabular-nums">
+                        {u.loginCount || 0}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
+                        {formatDateTime(u.lastLoginAt)}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
+                        {formatDate(u.createdAt)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                            u.status === "active"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {u.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        {u.role !== "admin" && (
+                          <button
+                            disabled={busyId === u._id}
+                            onClick={() => toggleStatus(u._id, u.status)}
+                            className="text-xs font-semibold text-slate-700 hover:text-emerald-700 disabled:opacity-50"
+                          >
+                            {u.status === "active" ? "Suspend" : "Activate"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
-                <tr><td colSpan="5" className="px-5 py-12 text-center text-slate-500">No users found</td></tr>
+                <tr>
+                  <td colSpan="9" className="px-5 py-12 text-center text-sm text-slate-500">
+                    No accounts match your search.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

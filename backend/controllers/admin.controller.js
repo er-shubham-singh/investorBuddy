@@ -18,6 +18,10 @@ exports.dashboard = async (req, res) => {
     investors,
     verifiedInvestors,
     users,
+    startupUsers,
+    investorUsers,
+    adminUsers,
+    loginAgg,
     cofounders,
     totalInterests,
     fundingSummary,
@@ -37,6 +41,12 @@ exports.dashboard = async (req, res) => {
     Investor.countDocuments(),
     Investor.countDocuments({ isVerified: true }),
     User.countDocuments(),
+    User.countDocuments({ role: { $in: ["user", "founder", "cofounder"] } }),
+    User.countDocuments({ role: "investor" }),
+    User.countDocuments({ role: "admin" }),
+    User.aggregate([
+      { $group: { _id: "$role", count: { $sum: 1 }, logins: { $sum: { $ifNull: ["$loginCount", 0] } } } },
+    ]),
     Cofounder.countDocuments(),
     InvestmentInterest.countDocuments(),
     Project.aggregate([
@@ -65,6 +75,16 @@ exports.dashboard = async (req, res) => {
         investors,
         verifiedInvestors,
         users,
+        startupUsers,
+        investorUsers,
+        adminUsers,
+        totalLogins: loginAgg.reduce((sum, r) => sum + Number(r.logins || 0), 0),
+        startupLogins: loginAgg
+          .filter((r) => ["user", "founder", "cofounder"].includes(r._id))
+          .reduce((sum, r) => sum + Number(r.logins || 0), 0),
+        investorLogins: loginAgg
+          .filter((r) => r._id === "investor")
+          .reduce((sum, r) => sum + Number(r.logins || 0), 0),
         cofounders,
         totalInterests,
         totalBids: bidSummary[0]?.totalBids || totalInterests,
@@ -133,4 +153,87 @@ exports.updateUserStatus = async (req, res) => {
   ).select("-password");
   if (!user) return res.status(404).json({ success: false, message: "User not found" });
   res.json({ success: true, message: "User status updated", data: { user } });
+};
+
+exports.listUsers = async (req, res) => {
+  const { role, search } = req.query || {};
+  const query = {};
+  if (role === "startup") {
+    query.role = { $in: ["user", "founder", "cofounder"] };
+  } else if (role === "investor") {
+    query.role = "investor";
+  } else if (role === "admin") {
+    query.role = "admin";
+  }
+  if (search && String(search).trim()) {
+    const safe = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = new RegExp(safe, "i");
+    query.$or = [{ name: rx }, { email: rx }, { phone: rx }, { company: rx }];
+  }
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const [users, roleAgg, newLast7Days, loggedInToday, activeUsers] = await Promise.all([
+    User.find(query).select("-password").sort({ lastLoginAt: -1, createdAt: -1 }).limit(300),
+    User.aggregate([
+      {
+        $group: {
+          _id: "$role",
+          count: { $sum: 1 },
+          logins: { $sum: { $ifNull: ["$loginCount", 0] } },
+        },
+      },
+    ]),
+    User.countDocuments({ createdAt: { $gte: sevenDaysAgo } }),
+    User.countDocuments({ lastLoginAt: { $gte: startOfToday } }),
+    User.countDocuments({ status: "active" }),
+  ]);
+
+  let totalUsers = 0;
+  let startupCount = 0;
+  let investorCount = 0;
+  let adminCount = 0;
+  let totalLogins = 0;
+  let startupLogins = 0;
+  let investorLogins = 0;
+  let adminLogins = 0;
+
+  for (const row of roleAgg) {
+    const c = Number(row.count || 0);
+    const l = Number(row.logins || 0);
+    totalUsers += c;
+    totalLogins += l;
+    if (["user", "founder", "cofounder"].includes(row._id)) {
+      startupCount += c;
+      startupLogins += l;
+    } else if (row._id === "investor") {
+      investorCount += c;
+      investorLogins += l;
+    } else if (row._id === "admin") {
+      adminCount += c;
+      adminLogins += l;
+    }
+  }
+
+  res.json({
+    success: true,
+    data: {
+      users,
+      summary: {
+        totalUsers,
+        activeUsers,
+        startupCount,
+        investorCount,
+        adminCount,
+        totalLogins,
+        startupLogins,
+        investorLogins,
+        adminLogins,
+        newLast7Days,
+        loggedInToday,
+      },
+    },
+  });
 };

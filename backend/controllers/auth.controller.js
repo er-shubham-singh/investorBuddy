@@ -16,13 +16,19 @@ function isValidPhone(normalized) {
   return /^\d{7,15}$/.test(normalized);
 }
 
-function setTokenCookie(res, token) {
-  res.cookie("token", token, {
+function getCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+    path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  };
+}
+
+function setTokenCookie(res, token) {
+  res.cookie("token", token, getCookieOptions());
 }
 
 function serializeUser(user) {
@@ -104,6 +110,9 @@ exports.register = async (req, res) => {
     role: safeRole,
     authProvider: "local",
     phone: cleanPhone,
+    loginCount: 1,
+    lastLoginAt: new Date(),
+    lastLoginProvider: cleanEmail ? "email" : "phone",
   };
   if (cleanEmail) userData.email = cleanEmail;
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
@@ -147,6 +156,10 @@ exports.login = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid email/mobile number or password" });
   }
   if (user.status !== "active") return res.status(403).json({ success: false, message: "Account is not active" });
+  user.loginCount = Number(user.loginCount || 0) + 1;
+  user.lastLoginAt = new Date();
+  user.lastLoginProvider = rawIdentifier.includes("@") ? "email" : "phone";
+  await user.save().catch(() => {});
   const token = generateToken(user);
   setTokenCookie(res, token);
   res.json({ success: true, message: "Logged in", data: { user: serializeUser(user), token } });
@@ -165,6 +178,8 @@ exports.firebaseLogin = async (req, res) => {
     const safeNewRole = requested === "investor" ? "investor" : "user";
 
     let user = await User.findOne({ $or: [{ firebaseUid: decoded.sub }, { email }] });
+    const signInProvider = decoded.firebase?.sign_in_provider || "firebase";
+    const providerLabel = signInProvider === "google.com" ? "google" : "firebase";
     if (user) {
       if (user.status !== "active") {
         return res.status(403).json({ success: false, message: "Account is not active" });
@@ -172,19 +187,24 @@ exports.firebaseLogin = async (req, res) => {
       if (!user.firebaseUid) user.firebaseUid = decoded.sub;
       if (!user.avatar && decoded.picture) user.avatar = decoded.picture;
       if (decoded.email_verified && !user.isEmailVerified) user.isEmailVerified = true;
+      user.loginCount = Number(user.loginCount || 0) + 1;
+      user.lastLoginAt = new Date();
+      user.lastLoginProvider = providerLabel;
       await user.save();
     } else {
       const displayName = String(decoded.name || email.split("@")[0] || "Member").trim();
-      const signInProvider = decoded.firebase?.sign_in_provider || "firebase";
       user = await User.create({
         name: displayName,
         email,
         firebaseUid: decoded.sub,
-        authProvider: signInProvider === "google.com" ? "google" : "firebase",
+        authProvider: providerLabel,
         avatar: decoded.picture || "",
         isEmailVerified: Boolean(decoded.email_verified),
         role: safeNewRole,
         status: "active",
+        loginCount: 1,
+        lastLoginAt: new Date(),
+        lastLoginProvider: providerLabel,
       });
     }
 
@@ -205,7 +225,13 @@ exports.firebaseLogin = async (req, res) => {
 };
 
 exports.logout = (req, res) => {
-  res.clearCookie("token");
+  const opts = getCookieOptions();
+  res.clearCookie("token", {
+    httpOnly: opts.httpOnly,
+    secure: opts.secure,
+    sameSite: opts.sameSite,
+    path: opts.path,
+  });
   res.json({ success: true, message: "Logged out" });
 };
 

@@ -26,10 +26,10 @@ export default function AdminDashboard() {
   ];
 
   const stages = [
-    ["MVP Stage", s.mvpProjects ?? 0, "Rocket", "orb"],
-    ["In-Market", s.inMarketProjects ?? 0, "Globe2", "emerald"],
-    ["Multi-Round Funded", s.multiRoundProjects ?? 0, "Award", "glass"],
-    ["Live Watch & Users", s.users ?? 0, "Clock", "glass"],
+    ["Startup Accounts", s.startupUsers ?? 0, "Rocket", "orb"],
+    ["Investor Accounts", s.investorUsers ?? 0, "Briefcase", "emerald"],
+    ["Total Sign-Ins", s.totalLogins ?? 0, "Clock", "glass"],
+    ["All Registered Users", s.users ?? 0, "Users", "glass"],
   ];
 
   return (
