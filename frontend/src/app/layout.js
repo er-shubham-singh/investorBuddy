@@ -1,5 +1,6 @@
 import "./globals.css";
 import AuthFetchBootstrap from "@/components/auth/AuthFetchBootstrap";
+import PushPermissionPrompt from "@/components/notifications/PushPermissionPrompt";
 import ToastProvider from "@/components/ui/ToastProvider";
 
 export const metadata = {
@@ -16,6 +17,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-full flex flex-col">
         <AuthFetchBootstrap />
         {children}
+        <PushPermissionPrompt />
         <ToastProvider />
       </body>
     </html>

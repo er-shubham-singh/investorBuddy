@@ -60,6 +60,7 @@ export default function AdminLayout({ children }) {
     { href: "/admin/users", label: "Users", icon: "Users" },
     { href: "/admin/coupons", label: "Coupons", icon: "Ticket" },
     { href: "/admin/cms", label: "Site CMS", icon: "FileText" },
+    { href: "/admin/notifications", label: "Push Broadcast", icon: "Bell" },
     { href: "/admin/inquiries", label: "Inquiries", icon: "MessageSquare" },
     { href: "/admin/analytics", label: "Analytics", icon: "BarChart3" },
     { href: "/admin/settings", label: "Settings", icon: "Settings" },

@@ -2,7 +2,7 @@
 
 import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import {
-  ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Briefcase, Building2,
+  ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Bell, Briefcase, Building2,
   Check, CheckCircle2, CircleDollarSign, Clock, ExternalLink, FileText, Filter,
   FolderKanban, Globe2, Handshake, Layers, LayoutDashboard, Lock, LogOut, MapPin,
   Menu, MessageSquare, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Ticket, Trash2,
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 const icons = {
-  ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Briefcase, Building2,
+  ArrowRight, ArrowUpRight, Award, BadgeCheck, BarChart3, Bell, Briefcase, Building2,
   Check, CheckCircle2, CircleDollarSign, Clock, ExternalLink, FileText, Filter,
   FolderKanban, Globe2, Handshake, Layers, LayoutDashboard, Lock, LogOut, MapPin,
   Menu, MessageSquare, Plus, Rocket, Search, Settings, ShieldCheck, Sparkles, Target, Ticket, Trash2,

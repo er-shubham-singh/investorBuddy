@@ -9,6 +9,7 @@ const contact = require("../controllers/contact.controller");
 const payments = require("../controllers/payment.controller");
 const coupons = require("../controllers/coupon.controller");
 const cms = require("../controllers/cms.controller");
+const notifications = require("../controllers/notification.controller");
 
 router.use(protect, authorize("admin"));
 router.get("/dashboard", admin.dashboard);
@@ -45,5 +46,7 @@ router.delete("/cms/items/:id", cms.deleteAdminItem);
 router.get("/cms/applications", cms.listApplications);
 router.patch("/cms/applications/:id/status", cms.updateApplicationStatus);
 router.delete("/cms/applications/:id", cms.deleteApplication);
+router.get("/notifications/subscribers", notifications.getSubscriberStats);
+router.post("/notifications/broadcast", notifications.broadcastNotification);
 
 module.exports = router;

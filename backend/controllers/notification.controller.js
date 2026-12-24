@@ -1,7 +1,8 @@
 const Notification = require("../models/Notification");
 const User = require("../models/User");
-const { isFcmConfigured } = require("../utils/firebasePush");
-const { addClient, removeClient } = require("../utils/realtime");
+const PushSubscription = require("../models/PushSubscription");
+const { isFcmConfigured, sendBroadcastPush } = require("../utils/firebasePush");
+const { addClient, removeClient, emitToUser } = require("../utils/realtime");
 
 exports.listMine = async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
@@ -51,13 +52,130 @@ exports.registerFcmToken = async (req, res) => {
   if (!token || token.length < 20) {
     return res.status(400).json({ success: false, message: "Valid FCM device token is required." });
   }
-  await User.findByIdAndUpdate(req.user._id, {
-    $addToSet: { fcmTokens: token },
-  });
+
+  const activeUser = req.user || null;
+  const audience = activeUser
+    ? activeUser.role === "investor"
+      ? "investor"
+      : activeUser.role === "admin"
+        ? "admin"
+        : "user"
+    : "guest";
+
+  await PushSubscription.findOneAndUpdate(
+    { token },
+    {
+      $set: {
+        user: activeUser ? activeUser._id : null,
+        audience,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 260),
+        lastSeenAt: new Date(),
+      },
+    },
+    { upsert: true, new: true },
+  );
+
+  if (activeUser) {
+    await User.findByIdAndUpdate(activeUser._id, {
+      $addToSet: { fcmTokens: token },
+    });
+  }
+
   res.json({
     success: true,
-    message: "Push notification device registered.",
-    data: { fcmConfigured: isFcmConfigured() },
+    message: "Push notifications enabled on this device.",
+    data: { fcmConfigured: isFcmConfigured(), audience },
+  });
+};
+
+exports.getSubscriberStats = async (req, res) => {
+  const [totalDevices, guestDevices, startupDevices, investorDevices, adminDevices] = await Promise.all([
+    PushSubscription.countDocuments(),
+    PushSubscription.countDocuments({ audience: "guest" }),
+    PushSubscription.countDocuments({ audience: "user" }),
+    PushSubscription.countDocuments({ audience: "investor" }),
+    PushSubscription.countDocuments({ audience: "admin" }),
+  ]);
+  res.json({
+    success: true,
+    data: {
+      fcmConfigured: isFcmConfigured(),
+      totalDevices,
+      guestDevices,
+      startupDevices,
+      investorDevices,
+      adminDevices,
+    },
+  });
+};
+
+exports.broadcastNotification = async (req, res) => {
+  const title = String(req.body?.title || "").trim();
+  const message = String(req.body?.message || "").trim();
+  const link = String(req.body?.link || "/").trim() || "/";
+  const audience = ["all", "startup", "investor"].includes(req.body?.audience)
+    ? req.body.audience
+    : "all";
+
+  if (!title || !message) {
+    return res.status(400).json({
+      success: false,
+      message: "Both title and message are required to send a notification.",
+    });
+  }
+
+  // 1. Send Firebase Push to ALL matching device tokens (including closed browser / guest visitors!)
+  const pushResult = await sendBroadcastPush({
+    audience,
+    title,
+    body: message,
+    link,
+    data: { type: "broadcast" },
+  });
+
+  // 2. Also create in-app Notification + instant SSE alert for all matching registered users
+  const userQuery = { status: "active" };
+  if (audience === "startup") {
+    userQuery.role = { $in: ["user", "founder", "cofounder"] };
+  } else if (audience === "investor") {
+    userQuery.role = "investor";
+  }
+
+  const targetUsers = await User.find(userQuery).select("_id role").lean();
+  if (targetUsers.length > 0) {
+    const docs = await Notification.insertMany(
+      targetUsers.map((u) => ({
+        user: u._id,
+        type: "system",
+        audience: u.role === "investor" ? "investor" : "user",
+        title,
+        message,
+        link,
+        meta: { broadcast: true, targetAudience: audience },
+      })),
+    );
+    for (const doc of docs) {
+      emitToUser(doc.user, "notification", {
+        _id: doc._id,
+        type: doc.type,
+        audience: doc.audience,
+        title: doc.title,
+        message: doc.message,
+        link: doc.link,
+        meta: doc.meta,
+        isRead: false,
+        createdAt: doc.createdAt,
+      });
+    }
+  }
+
+  res.json({
+    success: true,
+    message: `Notification sent! Push delivered to ${pushResult.sent || 0} device(s) and ${targetUsers.length} account(s).`,
+    data: {
+      push: pushResult,
+      inAppCount: targetUsers.length,
+    },
   });
 };
 

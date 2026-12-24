@@ -134,3 +134,15 @@ export async function enableFirebasePushNotifications() {
 
   return token;
 }
+
+export async function syncExistingPushToken() {
+  if (!isPushSupportedClient()) return null;
+  if (typeof window === "undefined" || window.Notification?.permission !== "granted") {
+    return null;
+  }
+  try {
+    return await enableFirebasePushNotifications();
+  } catch {
+    return null;
+  }
+}

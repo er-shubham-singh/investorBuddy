@@ -17,14 +17,18 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
   const messaging = firebase.messaging();
 
   messaging.onBackgroundMessage((payload) => {
-    const title = payload?.notification?.title || "Investor Ally";
-    const body = payload?.notification?.body || "You have a new update.";
+    const title = payload?.notification?.title || payload?.data?.title || "Investor Ally";
+    const body = payload?.notification?.body || payload?.data?.body || "You have a new update.";
     const link = payload?.data?.link || payload?.fcmOptions?.link || "/";
+    const tag = payload?.data?.notificationId || `ia-push-${Date.now()}`;
 
     self.registration.showNotification(title, {
       body,
       icon: "/favicon.ico",
       badge: "/favicon.ico",
+      tag,
+      renotify: true,
+      vibrate: [150, 80, 150],
       data: { link },
     });
   });
@@ -33,16 +37,20 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.link || "/";
+  const fullUrl = /^https?:\/\//i.test(targetUrl)
+    ? targetUrl
+    : `${self.location.origin}${targetUrl.startsWith("/") ? targetUrl : `/${targetUrl}`}`;
+
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
-          client.navigate(targetUrl);
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          client.navigate(fullUrl);
           return client.focus();
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+        return clients.openWindow(fullUrl);
       }
       return undefined;
     }),

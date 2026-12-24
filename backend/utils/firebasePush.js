@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const User = require("../models/User");
+const PushSubscription = require("../models/PushSubscription");
 
 let cachedAccessToken = null;
 let cachedTokenExpiry = 0;
@@ -73,26 +74,38 @@ function isFcmConfigured() {
   return getFcmConfig().configured;
 }
 
-async function sendPushToUser(userId, { title, body, link = "/", data = {} }) {
+function buildAbsoluteLink(link) {
+  const safe = String(link || "/").trim() || "/";
+  if (/^https?:\/\//i.test(safe)) return safe;
+  const base = String(process.env.CLIENT_URL || "http://localhost:3000")
+    .split(",")[0]
+    .trim()
+    .replace(/\/+$/, "");
+  return `${base}${safe.startsWith("/") ? safe : `/${safe}`}`;
+}
+
+async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, tag = "" }) {
   const cfg = getFcmConfig();
   if (!cfg.configured) {
-    return { sent: 0, skipped: true, reason: "fcm_not_configured" };
+    return { sent: 0, failed: 0, staleTokens: [], skipped: true, reason: "fcm_not_configured" };
   }
 
-  try {
-    const user = await User.findById(userId).select("fcmTokens").lean();
-    const tokens = Array.isArray(user?.fcmTokens) ? user.fcmTokens.filter(Boolean) : [];
-    if (tokens.length === 0) {
-      return { sent: 0, skipped: true, reason: "no_device_tokens" };
-    }
+  const uniqueTokens = Array.from(new Set((tokens || []).filter(Boolean)));
+  if (uniqueTokens.length === 0) {
+    return { sent: 0, failed: 0, staleTokens: [], skipped: true, reason: "no_device_tokens" };
+  }
 
-    const accessToken = await getGoogleAccessToken(cfg.clientEmail, cfg.privateKey);
-    const endpoint = `https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`;
+  const accessToken = await getGoogleAccessToken(cfg.clientEmail, cfg.privateKey);
+  const endpoint = `https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`;
+  const absoluteLink = buildAbsoluteLink(link);
+  const notifTag = tag || `ia-alert-${Date.now()}`;
 
-    let sent = 0;
-    const staleTokens = [];
+  let sent = 0;
+  let failed = 0;
+  const staleTokens = [];
 
-    for (const token of tokens) {
+  for (const token of uniqueTokens) {
+    try {
       const fcmRes = await fetch(endpoint, {
         method: "POST",
         headers: {
@@ -107,10 +120,29 @@ async function sendPushToUser(userId, { title, body, link = "/", data = {} }) {
               body: String(body || ""),
             },
             webpush: {
+              headers: {
+                Urgency: "high",
+                TTL: "86400",
+              },
+              notification: {
+                title: String(title || "Investor Ally"),
+                body: String(body || ""),
+                icon: "/favicon.ico",
+                badge: "/favicon.ico",
+                tag: notifTag,
+                renotify: true,
+                vibrate: [150, 80, 150],
+              },
               fcm_options: {
-                link: link.startsWith("http")
-                  ? link
-                  : `${String(process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "")}${link}`,
+                link: absoluteLink,
+              },
+            },
+            android: {
+              priority: "HIGH",
+              notification: {
+                channel_id: "default",
+                default_sound: true,
+                default_vibrate_timings: true,
               },
             },
             data: Object.entries({ ...data, link }).reduce((acc, [k, v]) => {
@@ -124,26 +156,81 @@ async function sendPushToUser(userId, { title, body, link = "/", data = {} }) {
       if (fcmRes.ok) {
         sent += 1;
       } else {
+        failed += 1;
         const errPayload = await fcmRes.json().catch(() => ({}));
         const code = errPayload?.error?.details?.[0]?.errorCode || errPayload?.error?.status || "";
         if (code === "UNREGISTERED" || code === "NOT_FOUND" || fcmRes.status === 404) {
           staleTokens.push(token);
         }
       }
+    } catch {
+      failed += 1;
     }
+  }
 
-    if (staleTokens.length > 0) {
-      await User.findByIdAndUpdate(userId, { $pull: { fcmTokens: { $in: staleTokens } } }).catch(() => {});
-    }
+  if (staleTokens.length > 0) {
+    await Promise.all([
+      PushSubscription.deleteMany({ token: { $in: staleTokens } }).catch(() => {}),
+      User.updateMany(
+        { fcmTokens: { $in: staleTokens } },
+        { $pull: { fcmTokens: { $in: staleTokens } } },
+      ).catch(() => {}),
+    ]);
+  }
 
-    return { sent, skipped: false, total: tokens.length };
+  return { sent, failed, staleTokens, skipped: false, total: uniqueTokens.length };
+}
+
+async function sendPushToUser(userId, payload) {
+  try {
+    const [user, subs] = await Promise.all([
+      User.findById(userId).select("fcmTokens").lean(),
+      PushSubscription.find({ user: userId }).select("token").lean(),
+    ]);
+    const tokens = [
+      ...(Array.isArray(user?.fcmTokens) ? user.fcmTokens : []),
+      ...subs.map((s) => s.token),
+    ];
+    return await sendPushToTokens(tokens, payload);
   } catch (err) {
-    console.error("FCM push send failed:", err.message);
+    console.error("FCM user push send failed:", err.message);
     return { sent: 0, skipped: true, reason: err.message };
   }
 }
 
+async function sendBroadcastPush({ audience = "all", title, body, link = "/", data = {} }) {
+  const subQuery = {};
+  const userQuery = { fcmTokens: { $exists: true, $ne: [] } };
+
+  if (audience === "startup") {
+    subQuery.audience = "user";
+    userQuery.role = { $in: ["user", "founder", "cofounder"] };
+  } else if (audience === "investor") {
+    subQuery.audience = "investor";
+    userQuery.role = "investor";
+  }
+
+  const [subs, users] = await Promise.all([
+    PushSubscription.find(subQuery).select("token").lean(),
+    User.find(userQuery).select("fcmTokens").lean(),
+  ]);
+
+  const tokens = [
+    ...subs.map((s) => s.token),
+    ...users.flatMap((u) => (Array.isArray(u.fcmTokens) ? u.fcmTokens : [])),
+  ];
+
+  return sendPushToTokens(tokens, {
+    title,
+    body,
+    link,
+    data: { ...data, broadcast: "true", audience },
+  });
+}
+
 module.exports = {
   isFcmConfigured,
+  sendPushToTokens,
   sendPushToUser,
+  sendBroadcastPush,
 };
