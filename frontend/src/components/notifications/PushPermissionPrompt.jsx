@@ -76,7 +76,7 @@ export default function PushPermissionPrompt() {
     <div
       role="dialog"
       aria-label="Enable notifications"
-      className="ib-toast-enter fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[180] w-[calc(100%-1.5rem)] max-w-[392px] -translate-x-1/2 sm:bottom-6 sm:left-6 sm:w-[392px] sm:translate-x-0"
+      className="ib-toast-enter fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-[180] w-[calc(100%-1.5rem)] max-w-[400px] -translate-x-1/2 sm:top-5"
     >
       <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white/98 p-5 shadow-[0_24px_64px_-16px_rgba(15,23,42,0.24),0_4px_16px_-4px_rgba(15,23,42,0.06)] backdrop-blur-2xl">
         {/* Top Row: Emblem + Title + Close */}

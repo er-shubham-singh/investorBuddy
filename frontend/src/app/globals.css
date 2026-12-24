@@ -803,21 +803,11 @@ body {
 }
 
 .ib-toast-enter {
-  animation: ib-toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ib-toast-in-top 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .ib-toast-exit {
-  animation: ib-toast-out 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-@media (min-width: 640px) {
-  .ib-toast-enter {
-    animation-name: ib-toast-in-top;
-  }
-
-  .ib-toast-exit {
-    animation-name: ib-toast-out-top;
-  }
+  animation: ib-toast-out-top 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 html.dark .border-rose-200\/90,

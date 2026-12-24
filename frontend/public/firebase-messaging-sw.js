@@ -17,18 +17,22 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
   const messaging = firebase.messaging();
 
   messaging.onBackgroundMessage((payload) => {
-    const title = payload?.notification?.title || payload?.data?.title || "Investor Ally";
-    const body = payload?.notification?.body || payload?.data?.body || "You have a new update.";
-    const link = payload?.data?.link || payload?.fcmOptions?.link || "/";
+    // Avoid duplicate notifications if the browser already auto-displayed `payload.notification`
+    if (payload?.notification?.title) return;
+
+    const title = payload?.data?.title || "Investor Ally";
+    const body = payload?.data?.body || "You have a new update.";
+    const link = payload?.data?.link || "/";
     const tag = payload?.data?.notificationId || `ia-push-${Date.now()}`;
 
     self.registration.showNotification(title, {
       body,
-      icon: "/favicon.ico",
-      badge: "/favicon.ico",
+      icon: "/investor-ally-icon.svg",
+      badge: "/investor-ally-icon.svg",
       tag,
       renotify: true,
-      vibrate: [150, 80, 150],
+      vibrate: [180, 90, 180],
+      requireInteraction: false,
       data: { link },
     });
   });

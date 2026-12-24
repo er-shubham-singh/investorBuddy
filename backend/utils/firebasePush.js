@@ -116,10 +116,6 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
         body: JSON.stringify({
           message: {
             token,
-            notification: {
-              title: String(title || "Investor Ally"),
-              body: String(body || ""),
-            },
             webpush: {
               headers: {
                 Urgency: "high",
@@ -128,25 +124,17 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
               notification: {
                 title: String(title || "Investor Ally"),
                 body: String(body || ""),
-                icon: "/favicon.ico",
-                badge: "/favicon.ico",
+                icon: `${String(process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "")}/investor-ally-icon.svg`,
+                badge: `${String(process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "")}/investor-ally-icon.svg`,
                 tag: notifTag,
                 renotify: true,
-                vibrate: [150, 80, 150],
+                vibrate: [180, 90, 180],
               },
               fcm_options: {
                 link: absoluteLink,
               },
             },
-            android: {
-              priority: "HIGH",
-              notification: {
-                channel_id: "default",
-                default_sound: true,
-                default_vibrate_timings: true,
-              },
-            },
-            data: Object.entries({ ...data, link }).reduce((acc, [k, v]) => {
+            data: Object.entries({ ...data, title: String(title || "Investor Ally"), body: String(body || ""), link }).reduce((acc, [k, v]) => {
               acc[k] = String(v ?? "");
               return acc;
             }, {}),

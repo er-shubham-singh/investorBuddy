@@ -198,7 +198,7 @@ export default function ToastProvider() {
   return (
     <div
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-4 left-1/2 z-[200] flex w-[calc(100%-1.5rem)] max-w-[420px] -translate-x-1/2 flex-col-reverse gap-2 sm:bottom-auto sm:top-6 sm:w-[calc(100%-2rem)] sm:flex-col sm:gap-2.5"
+      className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-[200] flex w-[calc(100%-1.5rem)] max-w-[420px] -translate-x-1/2 flex-col gap-2 sm:top-6 sm:w-[calc(100%-2rem)] sm:gap-2.5"
     >
       {items.map((item) => (
         <ToastItem key={item.id} item={item} onDismiss={dismissToast} />

@@ -115,9 +115,31 @@ export async function enableFirebasePushNotifications() {
   if (!foregroundBound) {
     foregroundBound = true;
     messaging.onMessage((payload) => {
-      const title = payload?.notification?.title || "New Alert";
-      const body = payload?.notification?.body || "";
+      const title = payload?.notification?.title || payload?.data?.title || "Investor Ally";
+      const body = payload?.notification?.body || payload?.data?.body || "";
       const link = payload?.data?.link;
+      const tag = payload?.data?.notificationId || `ia-push-${Date.now()}`;
+
+      // Also display inside the Android / OS notification shade (just like WhatsApp)
+      // even when the website tab is currently open in the foreground!
+      if (
+        typeof window !== "undefined" &&
+        window.Notification?.permission === "granted" &&
+        readyReg?.showNotification
+      ) {
+        readyReg
+          .showNotification(title, {
+            body,
+            icon: "/investor-ally-icon.svg",
+            badge: "/investor-ally-icon.svg",
+            tag,
+            renotify: true,
+            vibrate: [180, 90, 180],
+            data: { link: link || "/" },
+          })
+          .catch(() => {});
+      }
+
       toast.info(body || title, {
         title,
         duration: 6000,
