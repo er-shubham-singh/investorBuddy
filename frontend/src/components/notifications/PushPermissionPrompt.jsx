@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, X } from "lucide-react";
+import { Bell, CheckCircle2, ShieldCheck, Sparkles, TrendingUp, X } from "lucide-react";
+import { ButtonLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import {
   enableFirebasePushNotifications,
@@ -12,6 +13,12 @@ import {
 const DISMISS_KEY = "ia_push_prompt_dismissed_at";
 const SNOOZE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+const ALERT_PERKS = [
+  { icon: TrendingUp, label: "Live bid & outbid alerts" },
+  { icon: CheckCircle2, label: "Approvals & admin feedback" },
+  { icon: Sparkles, label: "New startups & announcements" },
+];
+
 export default function PushPermissionPrompt() {
   const [visible, setVisible] = useState(false);
   const [enabling, setEnabling] = useState(false);
@@ -21,7 +28,6 @@ export default function PushPermissionPrompt() {
 
     const perm = window.Notification?.permission;
     if (perm === "granted") {
-      // Silently keep device token registered & updated with current user/guest session
       syncExistingPushToken();
       return;
     }
@@ -44,7 +50,7 @@ export default function PushPermissionPrompt() {
       await enableFirebasePushNotifications();
       setVisible(false);
       toast.success(
-        "Notifications allowed! You'll receive alerts directly on your device even when the site is closed.",
+        "You'll now receive instant alerts directly on your device — even when the site is closed.",
         { title: "Notifications Enabled" },
       );
     } catch (err) {
@@ -67,45 +73,91 @@ export default function PushPermissionPrompt() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-[180] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 sm:bottom-6 sm:left-6 sm:translate-x-0">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-14px_rgba(15,23,42,0.28)]">
-        <div className="h-1 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400" />
-        <div className="flex items-start gap-3 p-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <Bell size={19} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-950">Allow notifications?</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-              Get instant updates, new startups, bids &amp; admin announcements right in your mobile notification bar — even when you&apos;re not on the site.
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                disabled={enabling}
-                onClick={handleAllow}
-                className="vuronix-gradient-btn h-9 rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
-              >
-                {enabling ? "Enabling..." : "Allow"}
-              </button>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Not now
-              </button>
+    <div
+      role="dialog"
+      aria-label="Enable notifications"
+      className="ib-toast-enter fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[180] w-[calc(100%-1.5rem)] max-w-[392px] -translate-x-1/2 sm:bottom-6 sm:left-6 sm:w-[392px] sm:translate-x-0"
+    >
+      <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white/98 p-5 shadow-[0_24px_64px_-16px_rgba(15,23,42,0.24),0_4px_16px_-4px_rgba(15,23,42,0.06)] backdrop-blur-2xl">
+        {/* Top Row: Emblem + Title + Close */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-emerald-500 text-white shadow-md shadow-indigo-500/25">
+              <Bell size={21} strokeWidth={2.2} />
+              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-400" />
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-indigo-600">
+                Investor Ally · Real-Time
+              </p>
+              <h3 className="mt-0.5 text-[15px] font-bold leading-tight text-slate-950">
+                Stay ahead with live alerts
+              </h3>
             </div>
           </div>
+
           <button
             type="button"
             onClick={handleDismiss}
             aria-label="Close notification prompt"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={15} />
           </button>
         </div>
+
+        {/* Concise Scannable Perks */}
+        <ul className="mt-4 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5">
+          {ALERT_PERKS.map((perk) => {
+            const Icon = perk.icon;
+            return (
+              <li
+                key={perk.label}
+                className="flex items-center gap-2.5 text-xs font-medium text-slate-700"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-600 ring-1 ring-slate-200/80">
+                  <Icon size={13} strokeWidth={2.2} />
+                </span>
+                <span>{perk.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Action Row */}
+        <div className="mt-4 grid grid-cols-[1fr_1.45fr] gap-2.5">
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            Maybe later
+          </button>
+          <button
+            type="button"
+            disabled={enabling}
+            onClick={handleAllow}
+            className="vuronix-gradient-btn inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-65"
+          >
+            {enabling ? (
+              <ButtonLoader label="Enabling..." size="xs" />
+            ) : (
+              <>
+                <Bell size={13} />
+                Allow Notifications
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Trust Reassurance */}
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[10px] font-medium text-slate-400">
+          <ShieldCheck size={12} className="text-emerald-600" />
+          Zero spam · Disable anytime in browser settings
+        </p>
       </div>
     </div>
   );
