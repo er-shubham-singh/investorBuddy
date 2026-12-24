@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema({
   avatar: String,
   phone: { type: String, trim: true, default: "" },
   phoneNormalized: { type: String, unique: true, sparse: true, index: true },
+  whatsappNumber: { type: String, trim: true, default: "" },
   bio: { type: String, trim: true, maxlength: 600, default: "" },
   location: { type: String, trim: true, default: "" },
   company: { type: String, trim: true, default: "" },

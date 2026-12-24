@@ -41,6 +41,7 @@ function serializeUser(user) {
     role: user.role,
     avatar: user.avatar || "",
     phone: user.phone || "",
+    whatsappNumber: user.whatsappNumber || "",
     bio: user.bio || "",
     location: user.location || "",
     company: user.company || "",
@@ -54,18 +55,19 @@ function serializeUser(user) {
 }
 
 exports.register = async (req, res) => {
-  const { name, identifier, email, phone, password, accountType, role } = req.body || {};
+  const { name, identifier, email, phone, whatsappNumber, password, accountType, role } = req.body || {};
   const cleanName = String(name || "").trim();
   const rawIdentifier = String(identifier || "").trim();
 
   let cleanEmail = String(email || "").trim().toLowerCase();
   let cleanPhone = String(phone || "").trim();
+  const cleanWhatsapp = String(whatsappNumber || "").trim();
 
-  if (rawIdentifier && !cleanEmail && !cleanPhone) {
+  if (rawIdentifier) {
     if (rawIdentifier.includes("@")) {
-      cleanEmail = rawIdentifier.toLowerCase();
+      if (!cleanEmail) cleanEmail = rawIdentifier.toLowerCase();
     } else {
-      cleanPhone = rawIdentifier;
+      if (!cleanPhone) cleanPhone = rawIdentifier;
     }
   }
 
@@ -101,6 +103,13 @@ exports.register = async (req, res) => {
     phoneNormalized = normalized;
   }
 
+  if (cleanWhatsapp) {
+    const normalizedWa = normalizePhone(cleanWhatsapp);
+    if (!isValidPhone(normalizedWa)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid WhatsApp number (7–15 digits)" });
+    }
+  }
+
   // Strictly allow only "user" or "investor" on public registration (never admin/founder/cofounder)
   const requested = String(accountType || role || "user").toLowerCase();
   const safeRole = requested === "investor" ? "investor" : "user";
@@ -110,9 +119,10 @@ exports.register = async (req, res) => {
     role: safeRole,
     authProvider: "local",
     phone: cleanPhone,
+    whatsappNumber: cleanWhatsapp,
     loginCount: 1,
     lastLoginAt: new Date(),
-    lastLoginProvider: cleanEmail ? "email" : "phone",
+    lastLoginProvider: cleanPhone && !rawIdentifier.includes("@") ? "phone" : cleanEmail ? "email" : "phone",
   };
   if (cleanEmail) userData.email = cleanEmail;
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
@@ -283,6 +293,18 @@ exports.updateProfile = async (req, res) => {
       }
       updates.phone = cleanPhone;
       updates.phoneNormalized = normalized;
+    }
+  }
+  if (req.body.whatsappNumber !== undefined) {
+    const cleanWhatsapp = String(req.body.whatsappNumber || "").trim();
+    if (!cleanWhatsapp) {
+      updates.whatsappNumber = "";
+    } else {
+      const normalizedWa = normalizePhone(cleanWhatsapp);
+      if (!isValidPhone(normalizedWa)) {
+        return res.status(400).json({ success: false, message: "Please enter a valid WhatsApp number (7–15 digits)." });
+      }
+      updates.whatsappNumber = cleanWhatsapp;
     }
   }
   if (updates.name !== undefined && !updates.name) {

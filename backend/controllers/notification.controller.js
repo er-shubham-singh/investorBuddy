@@ -3,6 +3,8 @@ const User = require("../models/User");
 const PushSubscription = require("../models/PushSubscription");
 const { isFcmConfigured, sendBroadcastPush } = require("../utils/firebasePush");
 const { addClient, removeClient, emitToUser } = require("../utils/realtime");
+const { isZohoEmailConfigured, sendZohoEmail } = require("../utils/zohoEmail");
+const { isZohoWhatsappConfigured, sendZohoWhatsapp } = require("../utils/zohoWhatsapp");
 
 exports.listMine = async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
@@ -100,6 +102,8 @@ exports.getSubscriberStats = async (req, res) => {
     success: true,
     data: {
       fcmConfigured: isFcmConfigured(),
+      zohoEmailConfigured: isZohoEmailConfigured(),
+      zohoWhatsappConfigured: isZohoWhatsappConfigured(),
       totalDevices,
       guestDevices,
       startupDevices,
@@ -120,6 +124,12 @@ exports.broadcastNotification = async (req, res) => {
     ? req.body.userIds.map((id) => String(id || "").trim()).filter(Boolean)
     : [];
 
+  const channels = {
+    push: req.body?.channels?.push !== false,
+    email: Boolean(req.body?.channels?.email),
+    whatsapp: Boolean(req.body?.channels?.whatsapp),
+  };
+
   if (!title || !message) {
     return res.status(400).json({
       success: false,
@@ -133,17 +143,19 @@ exports.broadcastNotification = async (req, res) => {
     });
   }
 
-  // 1. Send Firebase Push to ALL matching device tokens (including closed browser / guest visitors when audience="all")
-  const pushResult = await sendBroadcastPush({
-    audience,
-    userIds: selectedIds,
-    title,
-    body: message,
-    link,
-    data: { type: "broadcast" },
-  });
+  // 1. Existing Firebase Push (enabled by default — untouched!)
+  const pushResult = channels.push
+    ? await sendBroadcastPush({
+        audience,
+        userIds: selectedIds,
+        title,
+        body: message,
+        link,
+        data: { type: "broadcast" },
+      })
+    : { sent: 0, skipped: true, reason: "channel_disabled" };
 
-  // 2. Also create in-app Notification + instant SSE alert for all matching registered users
+  // 2. Existing in-app Notification + instant SSE alert for all matching registered users
   const userQuery = { status: "active" };
   if (audience === "selected") {
     userQuery._id = { $in: selectedIds };
@@ -153,8 +165,8 @@ exports.broadcastNotification = async (req, res) => {
     userQuery.role = "investor";
   }
 
-  const targetUsers = await User.find(userQuery).select("_id role").lean();
-  if (targetUsers.length > 0) {
+  const targetUsers = await User.find(userQuery).select("_id name email phone whatsappNumber role").lean();
+  if (channels.push && targetUsers.length > 0) {
     const docs = await Notification.insertMany(
       targetUsers.map((u) => ({
         user: u._id,
@@ -181,12 +193,33 @@ exports.broadcastNotification = async (req, res) => {
     }
   }
 
+  // 3. Optional additive Zoho Email & Zoho WhatsApp channels
+  const emailResult = channels.email
+    ? await sendZohoEmail({
+        to: targetUsers.filter((u) => u.email).map((u) => ({ email: u.email, name: u.name })),
+        title,
+        message,
+        link,
+      })
+    : { sent: 0, skipped: true, reason: "channel_disabled" };
+
+  const whatsappResult = channels.whatsapp
+    ? await sendZohoWhatsapp({
+        to: targetUsers.map((u) => u.whatsappNumber || u.phone).filter(Boolean),
+        title,
+        message,
+        link,
+      })
+    : { sent: 0, skipped: true, reason: "channel_disabled" };
+
   res.json({
     success: true,
-    message: `Notification sent! Push delivered to ${pushResult.sent || 0} device(s) and ${targetUsers.length} account(s).`,
+    message: `Notification sent! Push: ${pushResult.sent || 0} device(s), In-app: ${channels.push ? targetUsers.length : 0} account(s)${channels.email ? `, Email: ${emailResult.sent || 0}` : ""}${channels.whatsapp ? `, WhatsApp: ${whatsappResult.sent || 0}` : ""}.`,
     data: {
       push: pushResult,
-      inAppCount: targetUsers.length,
+      inAppCount: channels.push ? targetUsers.length : 0,
+      email: emailResult,
+      whatsapp: whatsappResult,
     },
   });
 };

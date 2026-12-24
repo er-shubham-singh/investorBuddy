@@ -1,12 +1,16 @@
 const Notification = require("../models/Notification");
 const InvestmentInterest = require("../models/InvestmentInterest");
+const User = require("../models/User");
 const { sendPushToUser } = require("./firebasePush");
 const { emitToUser } = require("./realtime");
+const { isZohoEmailConfigured, sendZohoEmail } = require("./zohoEmail");
+const { isZohoWhatsappConfigured, sendZohoWhatsapp } = require("./zohoWhatsapp");
 
 const PROFILE_FIELDS = [
   { key: "name", label: "Full Name" },
   { key: "email", label: "Email Address" },
   { key: "phone", label: "Phone Number" },
+  { key: "whatsappNumber", label: "WhatsApp Number" },
   { key: "location", label: "City / Location" },
   { key: "company", label: "Company / Organization" },
   { key: "designation", label: "Role / Designation" },
@@ -53,7 +57,7 @@ async function createNotification(payload) {
       isRead: false,
       createdAt: doc.createdAt,
     });
-    // Background / cross-tab Firebase Cloud Messaging push
+    // Background / cross-tab Firebase Cloud Messaging push (unchanged)
     sendPushToUser(payload.user, {
       title: payload.title,
       body: payload.message,
@@ -63,6 +67,35 @@ async function createNotification(payload) {
         type: payload.type || "system",
       },
     }).catch(() => {});
+
+    // Optional additive Zoho Email & WhatsApp channels (silently skip until keys are configured)
+    if (isZohoEmailConfigured() || isZohoWhatsappConfigured()) {
+      User.findById(payload.user)
+        .select("name email phone whatsappNumber")
+        .lean()
+        .then((recipient) => {
+          if (!recipient) return;
+          const waTarget = recipient.whatsappNumber || recipient.phone;
+          if (isZohoEmailConfigured() && recipient.email) {
+            sendZohoEmail({
+              to: { email: recipient.email, name: recipient.name },
+              title: payload.title,
+              message: payload.message,
+              link: payload.link || "/",
+            }).catch(() => {});
+          }
+          if (isZohoWhatsappConfigured() && waTarget) {
+            sendZohoWhatsapp({
+              to: waTarget,
+              title: payload.title,
+              message: payload.message,
+              link: payload.link || "/",
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+
     return doc;
   } catch (err) {
     console.error("Notification creation failed:", err.message);

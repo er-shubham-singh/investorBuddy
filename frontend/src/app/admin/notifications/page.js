@@ -6,7 +6,13 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Globe2,
+  KeyRound,
+  Mail,
+  MessageCircle,
   RefreshCw,
   Rocket,
   Search,
@@ -18,9 +24,27 @@ import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 
+const ZOHO_ENV_SNIPPET = `# Zoho ZeptoMail (Email Notifications)
+ZOHO_EMAIL_API_KEY=your_zeptomail_send_mail_token
+ZOHO_EMAIL_FROM=notifications@yourdomain.com
+ZOHO_EMAIL_FROM_NAME=Investor Ally
+# Optional (defaults to India region):
+# ZOHO_EMAIL_API_URL=https://api.zeptomail.in/v1.1/email
+
+# Zoho WhatsApp Business (WhatsApp Notifications)
+ZOHO_WHATSAPP_API_URL=your_zoho_whatsapp_endpoint_url
+ZOHO_WHATSAPP_API_KEY=your_zoho_whatsapp_api_token
+ZOHO_WHATSAPP_FROM=91XXXXXXXXXX
+# Optional:
+# ZOHO_WHATSAPP_TEMPLATE_NAME=your_approved_template_name
+# ZOHO_WHATSAPP_AUTH_HEADER=Authorization
+# ZOHO_WHATSAPP_AUTH_PREFIX=Zoho-oauthtoken`;
+
 export default function AdminPushBroadcastPage() {
   const [stats, setStats] = useState({
     fcmConfigured: false,
+    zohoEmailConfigured: false,
+    zohoWhatsappConfigured: false,
     totalDevices: 0,
     guestDevices: 0,
     startupDevices: 0,
@@ -34,10 +58,17 @@ export default function AdminPushBroadcastPage() {
   const [message, setMessage] = useState("");
   const [link, setLink] = useState("/");
   const [audience, setAudience] = useState("all");
+  const [channels, setChannels] = useState({
+    push: true,
+    email: false,
+    whatsapp: false,
+  });
   const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [lastResult, setLastResult] = useState(null);
+  const [showZohoChecklist, setShowZohoChecklist] = useState(true);
+  const [copiedEnv, setCopiedEnv] = useState(false);
 
   async function loadStats(silent = false) {
     if (!silent) setLoading(true);
@@ -88,10 +119,32 @@ export default function AdminPushBroadcastPage() {
     });
   }, [users, userSearch, userRoleFilter]);
 
+  function toggleChannel(key) {
+    setChannels((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  async function handleCopyZohoEnv() {
+    try {
+      await navigator.clipboard.writeText(ZOHO_ENV_SNIPPET);
+      setCopiedEnv(true);
+      toast.success("Zoho .env keys copied to clipboard.");
+      setTimeout(() => setCopiedEnv(false), 2000);
+    } catch {
+      toast.error("Could not copy automatically. Please select and copy manually.");
+    }
+  }
+
+  const anyChannelEnabled = channels.push || channels.email || channels.whatsapp;
+  const zohoAllReady = stats.zohoEmailConfigured && stats.zohoWhatsappConfigured;
+
   async function handleSendBroadcast(event) {
     event.preventDefault();
     if (!title.trim() || !message.trim()) {
       toast.error("Please enter both a title and a message.");
+      return;
+    }
+    if (!anyChannelEnabled) {
+      toast.warning("Please enable at least one delivery channel.");
       return;
     }
     if (audience === "selected" && selectedUserIds.length === 0) {
@@ -111,12 +164,13 @@ export default function AdminPushBroadcastPage() {
           link: link.trim() || "/",
           audience,
           userIds: audience === "selected" ? selectedUserIds : [],
+          channels,
         }),
       });
       const p = await r.json();
       if (!r.ok) throw new Error(p.message || "Failed to send broadcast");
-      setLastResult(p.data);
-      toast.success(p.message || "Push notification sent!", {
+      setLastResult({ ...p.data, requestedChannels: { ...channels } });
+      toast.success(p.message || "Notification sent!", {
         title: "Notification Sent",
       });
       setTitle("");
@@ -145,13 +199,13 @@ export default function AdminPushBroadcastPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            <Bell size={13} /> Firebase Push &amp; Live Alerts
+            <Bell size={13} /> Firebase Push · Zoho Email &amp; WhatsApp
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 md:text-3xl">
-            Push Notification Broadcast
+            Notification Broadcast
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Send real-time notifications to everyone, startups only, investors only, or specific selected user(s).
+            Send real-time alerts via Firebase Push &amp; In-App, with optional Zoho Email and WhatsApp delivery.
           </p>
         </div>
         <button
@@ -222,8 +276,111 @@ export default function AdminPushBroadcastPage() {
           <div>
             <h2 className="text-base font-bold text-slate-950">Send New Notification</h2>
             <p className="text-xs text-slate-500">
-              Delivered to users&apos; mobile notification drawer / lock screen AND in-app Alert Center.
+              Your existing Firebase Push &amp; In-App Alert Center stay active by default. Add Zoho Email or WhatsApp per broadcast.
             </p>
+          </div>
+
+          {/* Delivery Channels */}
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-700">Delivery Channels</p>
+              <span className="text-[11px] text-slate-400">
+                Select one or more channels
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {[
+                {
+                  key: "push",
+                  label: "In-App + Push",
+                  sub: "Firebase FCM & live bell",
+                  Icon: Bell,
+                  ready: stats.fcmConfigured,
+                  readyText: "Ready",
+                  pendingText: "Keys Missing",
+                  activeRing: "border-indigo-500 bg-indigo-50/70",
+                  iconBg: "bg-indigo-100 text-indigo-700",
+                },
+                {
+                  key: "email",
+                  label: "Email (Zoho)",
+                  sub: "ZeptoMail transactional API",
+                  Icon: Mail,
+                  ready: stats.zohoEmailConfigured,
+                  readyText: "Ready",
+                  pendingText: "Add Keys Later",
+                  activeRing: "border-sky-500 bg-sky-50/70",
+                  iconBg: "bg-sky-100 text-sky-700",
+                },
+                {
+                  key: "whatsapp",
+                  label: "WhatsApp (Zoho)",
+                  sub: "Zoho Business API",
+                  Icon: MessageCircle,
+                  ready: stats.zohoWhatsappConfigured,
+                  readyText: "Ready",
+                  pendingText: "Add Keys Later",
+                  activeRing: "border-emerald-500 bg-emerald-50/70",
+                  iconBg: "bg-emerald-100 text-emerald-700",
+                },
+              ].map((ch) => {
+                const enabled = channels[ch.key];
+                const Icon = ch.Icon;
+                return (
+                  <button
+                    key={ch.key}
+                    type="button"
+                    onClick={() => toggleChannel(ch.key)}
+                    aria-pressed={enabled}
+                    className={`flex items-start justify-between gap-2.5 rounded-xl border p-3 text-left transition ${
+                      enabled
+                        ? `${ch.activeRing} shadow-xs`
+                        : "border-slate-200 bg-slate-50/60 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          enabled ? ch.iconBg : "bg-slate-200/70 text-slate-500"
+                        }`}
+                      >
+                        <Icon size={15} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-900">{ch.label}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                              ch.ready
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {ch.ready ? ch.readyText : ch.pendingText}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-500">{ch.sub}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                        enabled
+                          ? "border-slate-950 bg-slate-950 text-white"
+                          : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      {enabled && <Check size={12} strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {((channels.email && !stats.zohoEmailConfigured) ||
+              (channels.whatsapp && !stats.zohoWhatsappConfigured)) && (
+              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+                Selected Zoho channel(s) don&apos;t have API keys in <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[10px]">backend/.env</code> yet — they will be safely skipped without affecting Push / In-App delivery.
+              </p>
+            )}
           </div>
 
           <div>
@@ -404,45 +561,96 @@ export default function AdminPushBroadcastPage() {
             />
           </div>
 
-          {lastResult && (
-            <div
-              className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs ${
-                (lastResult.push?.sent || 0) > 0
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-amber-200 bg-amber-50 text-amber-900"
-              }`}
-            >
-              <CheckCircle2
-                size={16}
-                className={`mt-0.5 shrink-0 ${
-                  (lastResult.push?.sent || 0) > 0 ? "text-emerald-600" : "text-amber-600"
+          {lastResult && (() => {
+            const reqCh = lastResult.requestedChannels || { push: true, email: false, whatsapp: false };
+            const totalDelivered =
+              (lastResult.push?.sent || 0) +
+              (lastResult.inAppCount || 0) +
+              (lastResult.email?.sent || 0) +
+              (lastResult.whatsapp?.sent || 0);
+            const hasSuccess = totalDelivered > 0;
+            return (
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs ${
+                  hasSuccess
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
                 }`}
-              />
-              <div>
-                <p className="font-bold">Last Broadcast Delivered</p>
-                <p className="mt-0.5">
-                  Push sent to <strong>{lastResult.push?.sent || 0}</strong> device(s)
-                  {lastResult.push?.failed ? ` (${lastResult.push.failed} failed)` : ""} · In-app alert sent to{" "}
-                  <strong>{lastResult.inAppCount || 0}</strong> account(s).
-                </p>
-                {(lastResult.push?.sent || 0) === 0 && (
-                  <p className="mt-1 font-medium text-amber-800">
-                    {lastResult.push?.reason === "fcm_not_configured"
-                      ? "Reason: Firebase Admin credentials (FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) are not loaded on the running backend server — restart backend."
-                      : lastResult.push?.reason === "no_device_tokens"
-                        ? "Reason: This user has not allowed browser push notifications on any device yet (note: Incognito/InPrivate tabs block push tokens). In-app alert was still delivered."
-                        : lastResult.push?.lastError
-                          ? `FCM error: ${lastResult.push.lastError}`
-                          : "Reason: No registered push token found for the selected audience."}
-                  </p>
-                )}
+              >
+                <CheckCircle2
+                  size={16}
+                  className={`mt-0.5 shrink-0 ${
+                    hasSuccess ? "text-emerald-600" : "text-amber-600"
+                  }`}
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="font-bold">Last Broadcast Summary</p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">
+                    {reqCh.push && (
+                      <span>
+                        Push: <strong>{lastResult.push?.sent || 0}</strong> device(s)
+                        {lastResult.push?.failed ? ` (${lastResult.push.failed} failed)` : ""}
+                        {" · "}In-app: <strong>{lastResult.inAppCount || 0}</strong> account(s)
+                      </span>
+                    )}
+                    {reqCh.email && (
+                      <span>
+                        Email (Zoho):{" "}
+                        {lastResult.email?.skipped ? (
+                          <strong className="text-amber-800">
+                            skipped ({lastResult.email.reason === "zoho_email_not_configured" ? "keys not added" : lastResult.email.reason})
+                          </strong>
+                        ) : (
+                          <>
+                            <strong>{lastResult.email?.sent || 0}</strong> sent
+                            {lastResult.email?.failed ? ` (${lastResult.email.failed} failed)` : ""}
+                          </>
+                        )}
+                      </span>
+                    )}
+                    {reqCh.whatsapp && (
+                      <span>
+                        WhatsApp (Zoho):{" "}
+                        {lastResult.whatsapp?.skipped ? (
+                          <strong className="text-amber-800">
+                            skipped ({lastResult.whatsapp.reason === "zoho_whatsapp_not_configured" ? "keys not added" : lastResult.whatsapp.reason})
+                          </strong>
+                        ) : (
+                          <>
+                            <strong>{lastResult.whatsapp?.sent || 0}</strong> sent
+                            {lastResult.whatsapp?.failed ? ` (${lastResult.whatsapp.failed} failed)` : ""}
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+
+                  {reqCh.push && (lastResult.push?.sent || 0) === 0 && (
+                    <p className="font-medium text-amber-800">
+                      {lastResult.push?.reason === "fcm_not_configured"
+                        ? "Push note: Firebase Admin credentials (FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) are not loaded on the running backend server — restart backend."
+                        : lastResult.push?.reason === "no_device_tokens"
+                          ? "Push note: Selected audience has not allowed browser push notifications yet (Incognito/InPrivate tabs block push tokens). In-app alert was still delivered."
+                          : lastResult.push?.lastError
+                            ? `FCM error: ${lastResult.push.lastError}`
+                            : "Push note: No registered push token found for the selected audience."}
+                    </p>
+                  )}
+                  {reqCh.email && lastResult.email?.lastError && (
+                    <p className="font-medium text-amber-800">Zoho Email error: {lastResult.email.lastError}</p>
+                  )}
+                  {reqCh.whatsapp && lastResult.whatsapp?.lastError && (
+                    <p className="font-medium text-amber-800">Zoho WhatsApp error: {lastResult.whatsapp.lastError}</p>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <button
             disabled={
               sending ||
+              !anyChannelEnabled ||
               !title.trim() ||
               !message.trim() ||
               (audience === "selected" && selectedUserIds.length === 0)
@@ -456,12 +664,133 @@ export default function AdminPushBroadcastPage() {
                 <Send size={15} />
                 {audience === "selected"
                   ? `Send to ${selectedUserIds.length} Selected User${selectedUserIds.length === 1 ? "" : "s"}`
-                  : "Send Push Notification Now"}
+                  : "Send Notification Now"}
               </>
             )}
           </button>
         </div>
       </form>
+
+      {/* Compact Zoho Setup Keys Checklist */}
+      <section className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <button
+          type="button"
+          onClick={() => setShowZohoChecklist((prev) => !prev)}
+          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50 sm:px-6"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <KeyRound size={16} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-950">Zoho Email &amp; WhatsApp Setup Keys</h3>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    zohoAllReady
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {zohoAllReady ? "Both Connected" : "Ready for Keys"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Drop these keys into <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">backend/.env</code> after purchasing Zoho services, then restart the backend.
+              </p>
+            </div>
+          </div>
+          {showZohoChecklist ? (
+            <ChevronUp size={16} className="shrink-0 text-slate-400" />
+          ) : (
+            <ChevronDown size={16} className="shrink-0 text-slate-400" />
+          )}
+        </button>
+
+        {showZohoChecklist && (
+          <div className="space-y-4 border-t border-slate-100 px-5 py-4 sm:px-6">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                    <Mail size={13} className="text-sky-600" /> Zoho ZeptoMail (Email)
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      stats.zohoEmailConfigured
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {stats.zohoEmailConfigured ? "Configured" : "Not Added"}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                  <li>
+                    <code className="font-mono font-semibold text-slate-800">ZOHO_EMAIL_API_KEY</code> (required)
+                  </li>
+                  <li>
+                    <code className="font-mono font-semibold text-slate-800">ZOHO_EMAIL_FROM</code> (required, verified sender)
+                  </li>
+                  <li>
+                    <code className="font-mono text-slate-700">ZOHO_EMAIL_FROM_NAME</code> (optional, defaults to Investor Ally)
+                  </li>
+                  <li>
+                    <code className="font-mono text-slate-700">ZOHO_EMAIL_API_URL</code> (optional, defaults to api.zeptomail.in)
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                    <MessageCircle size={13} className="text-emerald-600" /> Zoho WhatsApp Business
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      stats.zohoWhatsappConfigured
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {stats.zohoWhatsappConfigured ? "Configured" : "Not Added"}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                  <li>
+                    <code className="font-mono font-semibold text-slate-800">ZOHO_WHATSAPP_API_URL</code> (required)
+                  </li>
+                  <li>
+                    <code className="font-mono font-semibold text-slate-800">ZOHO_WHATSAPP_API_KEY</code> (required)
+                  </li>
+                  <li>
+                    <code className="font-mono text-slate-700">ZOHO_WHATSAPP_FROM</code>,{" "}
+                    <code className="font-mono text-slate-700">ZOHO_WHATSAPP_TEMPLATE_NAME</code> (optional)
+                  </li>
+                  <li>
+                    <code className="font-mono text-slate-700">ZOHO_WHATSAPP_AUTH_HEADER</code>,{" "}
+                    <code className="font-mono text-slate-700">ZOHO_WHATSAPP_AUTH_PREFIX</code> (optional)
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+              <button
+                type="button"
+                onClick={handleCopyZohoEnv}
+                className="absolute right-2.5 top-2.5 inline-flex h-7 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700"
+              >
+                {copiedEnv ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                {copiedEnv ? "Copied" : "Copy"}
+              </button>
+              <pre className="overflow-x-auto pr-16 font-mono text-[11px] leading-relaxed text-slate-200">
+                {ZOHO_ENV_SNIPPET}
+              </pre>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

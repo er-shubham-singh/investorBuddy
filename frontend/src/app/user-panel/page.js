@@ -23,7 +23,9 @@ export default function UserPanelPage() {
 
   const [form, setForm] = useState({
     name: "",
+    email: "",
     phone: "",
+    whatsappNumber: "",
     location: "",
     company: "",
     designation: "",
@@ -45,7 +47,9 @@ export default function UserPanelPage() {
       setUser(activeUser);
       setForm({
         name: activeUser?.name || "",
+        email: activeUser?.email || "",
         phone: activeUser?.phone || "",
+        whatsappNumber: activeUser?.whatsappNumber || "",
         location: activeUser?.location || "",
         company: activeUser?.company || "",
         designation: activeUser?.designation || "",
@@ -96,7 +100,9 @@ export default function UserPanelPage() {
       setUser(updatedUser);
       setForm({
         name: updatedUser?.name || "",
+        email: updatedUser?.email || "",
         phone: updatedUser?.phone || "",
+        whatsappNumber: updatedUser?.whatsappNumber || "",
         location: updatedUser?.location || "",
         company: updatedUser?.company || "",
         designation: updatedUser?.designation || "",
@@ -260,7 +266,7 @@ export default function UserPanelPage() {
                   {missingFields.length > 0 ? (
                     <div className="mt-4">
                       <p className="text-[11px] font-medium text-slate-500">
-                        Complete these remaining details to reach 100%:
+                        Complete these remaining details to reach <strong>100%</strong> and unlock adding projects:
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {missingFields.map((f) => (
@@ -387,13 +393,36 @@ export default function UserPanelPage() {
                     />
                   </label>
                   <label className="text-xs font-semibold text-slate-700">
-                    Phone Number
+                    Email Address *
+                    <input
+                      data-profile-field="email"
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                      placeholder="you@example.com"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-normal outline-none focus:border-indigo-400"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Phone Number *
                     <input
                       data-profile-field="phone"
+                      type="tel"
                       value={form.phone}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                       placeholder="+91 98765 43210"
                       className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-normal outline-none focus:border-indigo-400"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    WhatsApp Number *
+                    <input
+                      data-profile-field="whatsappNumber"
+                      type="tel"
+                      value={form.whatsappNumber}
+                      onChange={(e) => setForm((f) => ({ ...f, whatsappNumber: e.target.value }))}
+                      placeholder="+91 98765 43210"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-normal outline-none focus:border-emerald-400"
                     />
                   </label>
                   <label className="text-xs font-semibold text-slate-700">

@@ -268,7 +268,20 @@ function SubmitStartupInner() {
         body: JSON.stringify(payload),
       });
       const result = await res.json();
-      if (!res.ok) throw new Error(result.message || "Unable to save project");
+      if (!res.ok) {
+        if (result?.data?.code === "PROFILE_INCOMPLETE") {
+          setUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  profileCompletion: result.data.profileCompletion ?? prev.profileCompletion,
+                  missingProfileFields: result.data.missingFields ?? prev.missingProfileFields,
+                }
+              : prev,
+          );
+        }
+        throw new Error(result.message || "Unable to save project");
+      }
       setSavedResult({
         project: result.data?.project,
         message: result.message,
@@ -283,6 +296,12 @@ function SubmitStartupInner() {
   }
 
   const nextUrl = editId ? `/submit-startup?edit=${encodeURIComponent(editId)}` : "/submit-startup";
+  const profileCompletion = Number(user?.profileCompletion ?? 0);
+  const missingProfileFields = Array.isArray(user?.missingProfileFields) ? user.missingProfileFields : [];
+  const profileBlocked = Boolean(
+    user && !editingProject && !editId && user.role !== "admin" && profileCompletion < 100,
+  );
+  const profileTargetHref = user?.role === "investor" ? "/dashboard?tab=thesis" : "/user-panel";
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -349,6 +368,69 @@ function SubmitStartupInner() {
               >
                 Create Account
               </Link>
+            </div>
+          </div>
+        ) : profileBlocked ? (
+          <div className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-lg">
+            <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-indigo-500 to-emerald-500" />
+            <div className="p-6 text-center sm:p-9">
+              <TiltIcon iconName="ShieldCheck" variant="orb" float size={24} className="mx-auto h-14 w-14 text-amber-400" />
+              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                Profile {profileCompletion}% Complete — 100% Required
+              </span>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+                Complete your profile to add a project
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+                For investor trust and verified outreach, you must complete <strong>100%</strong> of your profile details before submitting a new project.
+              </p>
+
+              {/* Progress bar */}
+              <div className="mx-auto mt-6 max-w-md text-left">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">Profile Completion</span>
+                  <span className="font-bold text-indigo-600 tabular-nums">{profileCompletion}% / 100%</span>
+                </div>
+                <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-500 via-indigo-500 to-emerald-500 transition-all duration-500"
+                    style={{ width: `${profileCompletion}%` }}
+                  />
+                </div>
+              </div>
+
+              {missingProfileFields.length > 0 && (
+                <div className="mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Missing Details ({missingProfileFields.length})
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {missingProfileFields.map((field) => (
+                      <span
+                        key={field.key || field.label}
+                        className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700"
+                      >
+                        • {field.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+                <Link
+                  href={profileTargetHref}
+                  className="vuronix-gradient-btn inline-flex h-11 w-full items-center justify-center rounded-full px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5 sm:w-auto"
+                >
+                  Complete Profile Now →
+                </Link>
+                <Link
+                  href="/my-projects"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"
+                >
+                  Back to My Projects
+                </Link>
+              </div>
             </div>
           </div>
         ) : savedResult ? (

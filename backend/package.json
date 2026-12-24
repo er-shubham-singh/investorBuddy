@@ -6,8 +6,13 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
+    "build": "node --check server.js && node --check app.js",
+    "postbuild": "chmod +x ./bin/postbuild.sh && ./bin/postbuild.sh",
     "seed": "node seeds/seed.js",
     "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "keywords": [],
   "author": "",

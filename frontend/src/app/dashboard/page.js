@@ -37,6 +37,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   Plus,
   Rocket,
@@ -124,6 +125,7 @@ export default function DashboardPage() {
     name: "",
     email: "",
     phone: "",
+    whatsappNumber: "",
     location: "",
     company: "",
     designation: "",
@@ -162,6 +164,7 @@ export default function DashboardPage() {
         name: activeUser?.name || "",
         email: activeUser?.email || "",
         phone: activeUser?.phone || "",
+        whatsappNumber: activeUser?.whatsappNumber || "",
         location: activeUser?.location || "",
         company: activeUser?.company || "",
         designation: activeUser?.designation || "",
@@ -293,6 +296,7 @@ export default function DashboardPage() {
         name: updatedUser?.name || "",
         email: updatedUser?.email || "",
         phone: updatedUser?.phone || "",
+        whatsappNumber: updatedUser?.whatsappNumber || "",
         location: updatedUser?.location || "",
         company: updatedUser?.company || "",
         designation: updatedUser?.designation || "",
@@ -1725,6 +1729,7 @@ export default function DashboardPage() {
                         { key: "name", label: "Full Name" },
                         { key: "email", label: "Email Address" },
                         { key: "phone", label: "Mobile Number" },
+                        { key: "whatsappNumber", label: "WhatsApp Number" },
                         { key: "location", label: "City / Location" },
                         { key: "company", label: "Company / Firm" },
                         { key: "designation", label: "Role / Designation" },
@@ -1861,6 +1866,23 @@ export default function DashboardPage() {
                               type="tel"
                               value={personalForm.phone}
                               onChange={(e) => setPersonalForm((p) => ({ ...p, phone: e.target.value }))}
+                              placeholder="+91 98765 43210"
+                              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            WhatsApp Number
+                          </label>
+                          <div className="relative">
+                            <MessageCircle size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600" />
+                            <input
+                              data-investor-profile-field="whatsappNumber"
+                              type="tel"
+                              value={personalForm.whatsappNumber}
+                              onChange={(e) => setPersonalForm((p) => ({ ...p, whatsappNumber: e.target.value }))}
                               placeholder="+91 98765 43210"
                               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
                             />

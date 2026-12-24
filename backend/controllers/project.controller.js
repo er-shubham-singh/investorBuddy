@@ -4,7 +4,7 @@ const InvestmentInterest = require("../models/InvestmentInterest");
 const slugify = require("../utils/slugGenerator");
 const { syncProjectBidStats } = require("../utils/bidStats");
 const { computeProjectChanges } = require("../utils/projectDiff");
-const { createNotification } = require("../utils/notifications");
+const { createNotification, computeProfileCompletion } = require("../utils/notifications");
 const { isCloudinaryConfigured, uploadImageToCloudinary } = require("../config/cloudinary");
 
 const ALLOWED_STAGES = ["Idea", "MVP", "Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
@@ -468,6 +468,21 @@ exports.adminList = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
+  if (req.user.role !== "admin") {
+    const completion = computeProfileCompletion(req.user);
+    if (completion.percentage < 100) {
+      return res.status(403).json({
+        success: false,
+        message: `Please complete your profile (100%) before adding a project. Currently ${completion.percentage}% complete.`,
+        data: {
+          code: "PROFILE_INCOMPLETE",
+          profileCompletion: completion.percentage,
+          missingFields: completion.missingFields,
+        },
+      });
+    }
+  }
+
   const initialBids = Array.isArray(req.body.initialBids) ? req.body.initialBids : [];
   const payload = normalizeProjectPayload(req.body, req.user.role, null);
   payload.createdBy = req.user._id;

@@ -12,6 +12,7 @@ import {
   EyeOff,
   Lock,
   Mail,
+  MessageCircle,
   Phone,
   Rocket,
   ShieldCheck,
@@ -30,6 +31,9 @@ function RegisterFormInner() {
   const [accountType, setAccountType] = useState(initialMode);
   const [name, setName] = useState("");
   const [identifier, setIdentifier] = useState("");
+  const [extraEmail, setExtraEmail] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [sameAsMobile, setSameAsMobile] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,6 +58,19 @@ function RegisterFormInner() {
       });
       return;
     }
+    const cleanExtraEmail = extraEmail.trim().toLowerCase();
+    if (isPhoneLike && cleanExtraEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanExtraEmail)) {
+      toast.error("Please enter a valid email address.", { title: "Invalid email" });
+      return;
+    }
+    const finalWhatsapp =
+      isPhoneLike && sameAsMobile ? trimmedIdentifier : whatsappNumber.trim();
+    if (finalWhatsapp && finalWhatsapp.replace(/\D/g, "").length < 7) {
+      toast.error("Please enter a valid WhatsApp number.", {
+        title: "Invalid WhatsApp number",
+      });
+      return;
+    }
     if (password.length < 8) {
       toast.error("Password must be at least 8 characters long.", {
         title: "Password too short",
@@ -63,16 +80,22 @@ function RegisterFormInner() {
 
     setLoading(true);
     try {
+      const payloadBody = {
+        name: name.trim(),
+        identifier: trimmedIdentifier,
+        password,
+        accountType,
+        whatsappNumber: finalWhatsapp,
+      };
+      if (isPhoneLike && cleanExtraEmail) {
+        payloadBody.email = cleanExtraEmail;
+      }
+
       const r = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          name: name.trim(),
-          identifier: trimmedIdentifier,
-          password,
-          accountType,
-        }),
+        body: JSON.stringify(payloadBody),
       });
       const payload = await r.json();
       if (!r.ok) throw new Error(payload.message || "Unable to create account");
@@ -288,7 +311,84 @@ function RegisterFormInner() {
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Enter either an email address or a mobile number — you can add the other later.
+                  {isPhoneLike
+                    ? "Add your email and WhatsApp number below for alerts & project updates."
+                    : "Enter either an email address or a mobile number."}
+                </p>
+              </div>
+
+              {isPhoneLike && (
+                <div>
+                  <label
+                    htmlFor="register-extra-email"
+                    className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700"
+                  >
+                    <span>Email Address</span>
+                    <span className="text-[10px] font-medium text-indigo-600">
+                      For email alerts &amp; profile
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      size={16}
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-500"
+                    />
+                    <input
+                      id="register-extra-email"
+                      name="email"
+                      type="email"
+                      value={extraEmail}
+                      onChange={(e) => setExtraEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="h-11 w-full rounded-xl border border-indigo-200 bg-indigo-50/40 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:h-12"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="register-whatsapp"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    WhatsApp Number
+                  </label>
+                  {isPhoneLike && (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+                      <input
+                        type="checkbox"
+                        checked={sameAsMobile}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setSameAsMobile(checked);
+                          if (checked) setWhatsappNumber(trimmedIdentifier);
+                        }}
+                        className="h-3.5 w-3.5 accent-emerald-600"
+                      />
+                      Same as mobile
+                    </label>
+                  )}
+                </div>
+                <div className="relative">
+                  <MessageCircle
+                    size={16}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600"
+                  />
+                  <input
+                    id="register-whatsapp"
+                    name="whatsappNumber"
+                    type="tel"
+                    inputMode="tel"
+                    disabled={isPhoneLike && sameAsMobile}
+                    value={isPhoneLike && sameAsMobile ? trimmedIdentifier : whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 disabled:opacity-75 sm:h-12"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Used for WhatsApp updates on approvals, bids, and notifications.
                 </p>
               </div>
 
