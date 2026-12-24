@@ -11,6 +11,7 @@ import {
   Rocket,
   Search,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -101,6 +102,32 @@ export default function AdminUsers() {
       toast.success(`Account ${nextStatus === "active" ? "activated" : "suspended"}.`);
     } catch (err) {
       toast.error(err.message || "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removeUser(u) {
+    const label = u.email || u.phone || u.name;
+    if (
+      !window.confirm(
+        `Remove user "${u.name}" (${label})? This permanently deletes their account and profile.`,
+      )
+    ) {
+      return;
+    }
+    setBusyId(u._id);
+    try {
+      const r = await fetch(`${API_URL}/admin/users/${u._id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const p = await r.json();
+      if (!r.ok) throw new Error(p.message || "Unable to remove user");
+      toast.success(p.message || `Removed "${u.name}".`);
+      await loadUsers(true);
+    } catch (err) {
+      toast.error(err.message || "Remove failed.");
     } finally {
       setBusyId(null);
     }
@@ -275,18 +302,19 @@ export default function AdminUsers() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <table className="w-full min-w-[820px] text-left text-xs sm:text-[13px]">
+            <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-5 py-3">User</th>
-                <th className="px-5 py-3">Contact</th>
-                <th className="px-5 py-3">Account Type</th>
-                <th className="px-5 py-3">Provider</th>
-                <th className="px-5 py-3 text-center">Logins</th>
-                <th className="px-5 py-3">Last Login</th>
-                <th className="px-5 py-3">Joined</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Action</th>
+                <th className="px-4 py-3">User</th>
+                <th className="px-3.5 py-3">Contact</th>
+                <th className="px-3 py-3">Role</th>
+                <th className="px-3 py-3">Source</th>
+                <th className="px-3 py-3 text-center">Logins</th>
+                <th className="px-3.5 py-3">Last Login / Joined</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="sticky right-0 z-10 border-l border-slate-200 bg-slate-50 px-3.5 py-3 text-right shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -294,28 +322,28 @@ export default function AdminUsers() {
                 filtered.map((u) => {
                   const roleMeta = getRoleMeta(u.role);
                   return (
-                    <tr key={u._id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-950">{u.name}</p>
+                    <tr key={u._id} className="group hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-950 whitespace-nowrap">{u.name}</p>
                         {u.company && (
                           <p className="text-[11px] text-slate-500">{u.company}</p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-600">
+                      <td className="px-3.5 py-3 text-xs text-slate-600">
                         {u.email && (
-                          <p className="flex items-center gap-1.5">
-                            <Mail size={12} className="text-slate-400" />
+                          <p className="flex items-center gap-1.5 whitespace-nowrap">
+                            <Mail size={11} className="shrink-0 text-slate-400" />
                             {u.email}
                           </p>
                         )}
                         {u.phone && (
-                          <p className="mt-0.5 flex items-center gap-1.5">
-                            <Phone size={12} className="text-slate-400" />
+                          <p className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
+                            <Phone size={11} className="shrink-0 text-slate-400" />
                             {u.phone}
                           </p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${roleMeta.className}`}
                         >
@@ -323,19 +351,19 @@ export default function AdminUsers() {
                           {roleMeta.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-xs font-medium capitalize text-slate-600">
+                      <td className="px-3 py-3 text-xs font-medium capitalize text-slate-600 whitespace-nowrap">
                         {u.lastLoginProvider || u.authProvider || "local"}
                       </td>
-                      <td className="px-5 py-3.5 text-center font-bold text-slate-950 tabular-nums">
+                      <td className="px-3 py-3 text-center font-bold text-slate-950 tabular-nums">
                         {u.loginCount || 0}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {formatDateTime(u.lastLoginAt)}
+                      <td className="px-3.5 py-3 text-[11px] text-slate-500 whitespace-nowrap">
+                        <p className="font-medium text-slate-700">
+                          {formatDateTime(u.lastLoginAt)}
+                        </p>
+                        <p className="text-slate-400">Joined {formatDate(u.createdAt)}</p>
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {formatDate(u.createdAt)}
-                      </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
                             u.status === "active"
@@ -346,15 +374,28 @@ export default function AdminUsers() {
                           {u.status}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        {u.role !== "admin" && (
-                          <button
-                            disabled={busyId === u._id}
-                            onClick={() => toggleStatus(u._id, u.status)}
-                            className="text-xs font-semibold text-slate-700 hover:text-emerald-700 disabled:opacity-50"
-                          >
-                            {u.status === "active" ? "Suspend" : "Activate"}
-                          </button>
+                      <td className="sticky right-0 z-10 border-l border-slate-100 bg-white px-3.5 py-3 text-right whitespace-nowrap shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)] group-hover:bg-slate-50">
+                        {u.role !== "admin" ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              disabled={busyId === u._id}
+                              onClick={() => toggleStatus(u._id, u.status)}
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
+                            >
+                              {u.status === "active" ? "Suspend" : "Activate"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === u._id}
+                              onClick={() => removeUser(u)}
+                              aria-label={`Remove ${u.name}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                            >
+                              <Trash2 size={12} /> Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Protected</span>
                         )}
                       </td>
                     </tr>
@@ -362,7 +403,7 @@ export default function AdminUsers() {
                 })
               ) : (
                 <tr>
-                  <td colSpan="9" className="px-5 py-12 text-center text-sm text-slate-500">
+                  <td colSpan="8" className="px-5 py-12 text-center text-sm text-slate-500">
                     No accounts match your search.
                   </td>
                 </tr>

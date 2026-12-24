@@ -23,6 +23,7 @@ router.get("/cofounders", cofounders.adminList);
 router.patch("/cofounders/:id/status", cofounders.setStatus);
 router.get("/users", admin.listUsers);
 router.patch("/users/:id/status", admin.updateUserStatus);
+router.delete("/users/:id", admin.deleteUser);
 router.get("/investors", async (req, res) => {
   const investors = await require("../models/Investor").find().sort({ createdAt: -1 }).limit(100);
   res.json({ success: true, data: { investors } });

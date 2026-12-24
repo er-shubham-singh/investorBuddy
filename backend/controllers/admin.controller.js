@@ -3,6 +3,7 @@ const Investor = require("../models/Investor");
 const User = require("../models/User");
 const Cofounder = require("../models/Cofounder");
 const InvestmentInterest = require("../models/InvestmentInterest");
+const Notification = require("../models/Notification");
 
 exports.dashboard = async (req, res) => {
   const [
@@ -153,6 +154,31 @@ exports.updateUserStatus = async (req, res) => {
   ).select("-password");
   if (!user) return res.status(404).json({ success: false, message: "User not found" });
   res.json({ success: true, message: "User status updated", data: { user } });
+};
+
+exports.deleteUser = async (req, res) => {
+  const user = await User.findById(req.params.id).select("-password");
+  if (!user) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+  if (String(user._id) === String(req.user._id)) {
+    return res.status(400).json({ success: false, message: "You cannot delete your own admin account." });
+  }
+  if (user.role === "admin") {
+    return res.status(403).json({ success: false, message: "Admin accounts cannot be deleted." });
+  }
+
+  await Promise.all([
+    User.findByIdAndDelete(user._id),
+    Notification.deleteMany({ user: user._id }),
+    Investor.deleteMany({ user: user._id }),
+    Cofounder.deleteMany({ user: user._id }),
+  ]);
+
+  res.json({
+    success: true,
+    message: `User "${user.name}" has been removed.`,
+  });
 };
 
 exports.listUsers = async (req, res) => {

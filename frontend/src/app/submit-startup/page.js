@@ -828,13 +828,13 @@ function SubmitStartupInner() {
 
             {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>}
 
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <span>Save status:</span>
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 sm:flex-row sm:items-center sm:gap-2 sm:text-sm sm:font-normal">
+                <span className="shrink-0">Save status:</span>
                 <select
                   value={submitMode}
                   onChange={(e) => setSubmitMode(e.target.value)}
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 sm:h-10 sm:w-auto"
                 >
                   {user.role === "admin" ? (
                     <>
@@ -853,7 +853,7 @@ function SubmitStartupInner() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="vuronix-gradient-btn inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 disabled:opacity-65"
+                className="vuronix-gradient-btn inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-8 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 disabled:opacity-65 sm:w-auto"
               >
                 {submitting ? (
                   <ButtonLoader label={editingProject ? "Updating Project..." : "Submitting Project..."} />
