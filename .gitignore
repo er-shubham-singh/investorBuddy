@@ -54,3 +54,7 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Amplify Gen 3 build output
+.amplify/
+**/.amplify/
