@@ -134,6 +134,7 @@ export default function DashboardPage() {
     website: "",
   });
   const [savingPersonal, setSavingPersonal] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
 
   const [commitModalOpen, setCommitModalOpen] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState("");
@@ -278,6 +279,39 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleSendInvestorVerifyEmail() {
+    const typedEmail = String(personalForm.email || "").trim().toLowerCase();
+    const savedEmail = String(user?.email || "").trim().toLowerCase();
+    if (!savedEmail) {
+      toast.warning("Please enter and save your email address first, then verify it.");
+      focusProfileField("email");
+      return;
+    }
+    if (typedEmail && typedEmail !== savedEmail) {
+      toast.warning("Save your profile first so we send the verification code to your new email.");
+      return;
+    }
+    setSendingVerify(true);
+    try {
+      const r = await fetch(`${API_URL}/auth/send-email-verification`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await r.json();
+      if (!r.ok) throw new Error(payload.message || "Unable to send verification email.");
+      if (payload.data?.alreadyVerified) {
+        setUser((prev) => (prev ? { ...prev, isEmailVerified: true } : prev));
+        toast.success("Your email address is already verified!");
+      } else {
+        window.location.href = `/verify-email?next=${encodeURIComponent("/dashboard?tab=thesis")}`;
+      }
+    } catch (err) {
+      toast.error(err.message || "Unable to send verification email.");
+    } finally {
+      setSendingVerify(false);
+    }
+  }
+
   async function savePersonalProfile(event) {
     event.preventDefault();
     setSavingPersonal(true);
@@ -304,9 +338,10 @@ export default function DashboardPage() {
         linkedin: updatedUser?.linkedin || "",
         website: updatedUser?.website || "",
       });
-      toast.success("Your profile details are updated!", {
-        title:
-          updatedUser?.profileCompletion === 100
+      toast.success(payload.message || "Your profile details are updated!", {
+        title: payload.data?.verificationEmailSent
+          ? "Verification email sent"
+          : updatedUser?.profileCompletion === 100
             ? "Profile 100% complete"
             : "Profile saved",
       });
@@ -1794,6 +1829,50 @@ export default function DashboardPage() {
 
               {/* Right Spacious Input Forms */}
               <div className="space-y-6 xl:col-span-8">
+                {/* Email Verification Status Banner */}
+                {!user?.isEmailVerified && (
+                  <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-amber-950">
+                        {user?.email
+                          ? `Your email (${user.email}) is not verified yet`
+                          : "Add & verify your email address"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-amber-800">
+                        {user?.email
+                          ? "Verify your email to receive bid notifications and Admin broadcast updates."
+                          : "Enter your email below, save your profile, and then verify it to receive updates."}
+                      </p>
+                    </div>
+                    {user?.email ? (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={sendingVerify}
+                          onClick={handleSendInvestorVerifyEmail}
+                          className="inline-flex h-9 items-center justify-center rounded-xl bg-amber-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+                        >
+                          {sendingVerify ? "Sending..." : "Verify Email Now →"}
+                        </button>
+                        <Link
+                          href="/verify-email?next=%2Fdashboard%3Ftab%3Dthesis"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                        >
+                          Have a code?
+                        </Link>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => focusProfileField("email")}
+                        className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-amber-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-900"
+                      >
+                        Add Email →
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {/* 1. Personal Profile Form */}
                 <form
                   id="personal-details-section"
@@ -1839,9 +1918,36 @@ export default function DashboardPage() {
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                            Email Address
-                          </label>
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Email Address
+                            </label>
+                            {user?.email ? (
+                              user.isEmailVerified ? (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  ✓ Verified
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                    Not Verified
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={sendingVerify}
+                                    onClick={handleSendInvestorVerifyEmail}
+                                    className="text-[10px] font-bold text-indigo-600 hover:underline disabled:opacity-50"
+                                  >
+                                    {sendingVerify ? "Sending..." : "Verify →"}
+                                  </button>
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-[10px] font-medium text-slate-400">
+                                Save email, then verify
+                              </span>
+                            )}
+                          </div>
                           <div className="relative">
                             <Mail size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                             <input

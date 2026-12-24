@@ -72,15 +72,15 @@ export default function AdminLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-slate-100 md:grid md:grid-cols-[240px_1fr]">
-      <aside className="border-b border-slate-800 bg-slate-950 px-4 py-4 text-white md:flex md:min-h-screen md:flex-col md:justify-between md:border-b-0 md:px-5 md:py-6">
+      <aside className="border-b border-slate-800 bg-slate-950 px-4 py-4 text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between md:border-b-0 md:px-4 md:py-4">
         <div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center justify-between gap-3">
             <Link href="/admin" className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 font-bold text-slate-950">
                 IA
               </span>
               <div>
-                <span className="block font-semibold">Admin Console</span>
+                <span className="block font-semibold leading-tight">Admin Console</span>
                 <span className="block text-[10px] text-emerald-300">Investor Ally</span>
               </div>
             </Link>
@@ -93,17 +93,17 @@ export default function AdminLayout({ children }) {
           </div>
 
           {user && (
-            <div className="mt-4 hidden rounded-xl border border-white/10 bg-white/[.04] px-3 py-2.5 md:block">
+            <div className="mt-3 hidden shrink-0 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 md:block">
               <p className="truncate text-xs font-semibold text-white">{user.name}</p>
               <p className="truncate text-[11px] text-slate-400">{user.email}</p>
             </div>
           )}
 
-          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-5 md:flex-col md:overflow-visible md:px-0 md:pb-0">
+          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-3 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">
             {nav.map((item) => (
               <Link
                 key={item.href}
-                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-3 md:py-2.5 md:text-sm"
+                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-2.5 md:py-1.5 md:text-[13px]"
                 href={item.href}
               >
                 <span className="flex items-center gap-2 md:gap-3">
@@ -125,16 +125,16 @@ export default function AdminLayout({ children }) {
           </nav>
         </div>
 
-        <div className="hidden space-y-2 border-t border-white/10 pt-4 md:block">
+        <div className="hidden space-y-1 border-t border-white/10 pt-3 md:block">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-white/10"
+            className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-white/10"
           >
             <TiltIcon iconName="Globe2" size={15} /> View Public Marketplace
           </Link>
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
           >
             <TiltIcon iconName="LogOut" size={15} /> Log out
           </button>

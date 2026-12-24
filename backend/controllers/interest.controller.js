@@ -2,6 +2,7 @@ const InvestmentInterest = require("../models/InvestmentInterest");
 const Project = require("../models/Project");
 const { syncProjectBidStats } = require("../utils/bidStats");
 const { createNotification, notifyProjectBiddersOnNewBid, formatINR } = require("../utils/notifications");
+const { logConversion } = require("../utils/monitoring");
 
 const ALLOWED_BID_TYPES = ["Equity", "SAFE", "Convertible Note", "Debt", "Revenue Share"];
 
@@ -110,6 +111,7 @@ exports.submitInterest = async (req, res) => {
 
   // Notify competing bidders (higher / lower / equal) and project owner
   notifyProjectBiddersOnNewBid({ project, newBid: interest, actorUserId: req.user._id }).catch(() => {});
+  logConversion("bid_placed", { user: req.user, path: project.slug ? `/startups/${project.slug}` : "/startups", meta: { projectId: String(project._id), amount: ticketAmount } });
 
   res.status(201).json({
     success: true,

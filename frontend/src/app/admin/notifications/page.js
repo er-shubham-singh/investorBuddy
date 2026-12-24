@@ -29,7 +29,7 @@ ZOHO_EMAIL_API_KEY=your_zeptomail_send_mail_token
 ZOHO_EMAIL_FROM=notifications@yourdomain.com
 ZOHO_EMAIL_FROM_NAME=Investor Ally
 # Optional (defaults to India region):
-# ZOHO_EMAIL_API_URL=https://api.zeptomail.in/v1.1/email
+# ZOHO_EMAIL_API_URL=https://cpaas.zoho.in/v1.1/email
 
 # Zoho WhatsApp Business (WhatsApp Notifications)
 ZOHO_WHATSAPP_API_URL=your_zoho_whatsapp_endpoint_url
@@ -49,6 +49,9 @@ export default function AdminPushBroadcastPage() {
     guestDevices: 0,
     startupDevices: 0,
     investorDevices: 0,
+    emailAccountsCount: 0,
+    startupEmailCount: 0,
+    investorEmailCount: 0,
   });
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,9 +61,10 @@ export default function AdminPushBroadcastPage() {
   const [message, setMessage] = useState("");
   const [link, setLink] = useState("/");
   const [audience, setAudience] = useState("all");
+  const [extraEmails, setExtraEmails] = useState("");
   const [channels, setChannels] = useState({
     push: true,
-    email: false,
+    email: true,
     whatsapp: false,
   });
   const [selectedUserIds, setSelectedUserIds] = useState([]);
@@ -137,6 +141,11 @@ export default function AdminPushBroadcastPage() {
   const anyChannelEnabled = channels.push || channels.email || channels.whatsapp;
   const zohoAllReady = stats.zohoEmailConfigured && stats.zohoWhatsappConfigured;
 
+  const extraEmailsList = extraEmails
+    .split(/[\s,;]+/)
+    .map((e) => e.trim())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
   async function handleSendBroadcast(event) {
     event.preventDefault();
     if (!title.trim() || !message.trim()) {
@@ -147,8 +156,8 @@ export default function AdminPushBroadcastPage() {
       toast.warning("Please enable at least one delivery channel.");
       return;
     }
-    if (audience === "selected" && selectedUserIds.length === 0) {
-      toast.warning("Please select at least one user from the list below.");
+    if (audience === "selected" && selectedUserIds.length === 0 && extraEmailsList.length === 0) {
+      toast.warning("Please select at least one user or enter an email address below.");
       return;
     }
     setSending(true);
@@ -164,6 +173,7 @@ export default function AdminPushBroadcastPage() {
           link: link.trim() || "/",
           audience,
           userIds: audience === "selected" ? selectedUserIds : [],
+          extraEmails: channels.email ? extraEmailsList : [],
           channels,
         }),
       });
@@ -175,6 +185,7 @@ export default function AdminPushBroadcastPage() {
       });
       setTitle("");
       setMessage("");
+      setExtraEmails("");
       if (audience === "selected") setSelectedUserIds([]);
       await loadStats(true);
     } catch (err) {
@@ -304,7 +315,7 @@ export default function AdminPushBroadcastPage() {
                 {
                   key: "email",
                   label: "Email (Zoho)",
-                  sub: "ZeptoMail transactional API",
+                  sub: `${stats.emailAccountsCount || 0} account(s) with email`,
                   Icon: Mail,
                   ready: stats.zohoEmailConfigured,
                   readyText: "Ready",
@@ -522,6 +533,28 @@ export default function AdminPushBroadcastPage() {
             </div>
           )}
 
+          {channels.email && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Additional Email Address(es){" "}
+                <span className="font-normal text-slate-400">
+                  (Optional — comma separated, sent alongside matching accounts)
+                </span>
+              </label>
+              <input
+                value={extraEmails}
+                onChange={(e) => setExtraEmails(e.target.value)}
+                placeholder="e.g., partner@domain.com, team@domain.com"
+                className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-sky-500"
+              />
+              {extraEmailsList.length > 0 && (
+                <p className="mt-1 text-[11px] font-medium text-sky-700">
+                  {extraEmailsList.length} extra email{extraEmailsList.length === 1 ? "" : "s"} will also receive this broadcast.
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               Notification Title <span className="text-red-500">*</span>
@@ -653,7 +686,7 @@ export default function AdminPushBroadcastPage() {
               !anyChannelEnabled ||
               !title.trim() ||
               !message.trim() ||
-              (audience === "selected" && selectedUserIds.length === 0)
+              (audience === "selected" && selectedUserIds.length === 0 && extraEmailsList.length === 0)
             }
             className="vuronix-gradient-btn inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60 sm:w-auto"
           >
@@ -663,7 +696,9 @@ export default function AdminPushBroadcastPage() {
               <>
                 <Send size={15} />
                 {audience === "selected"
-                  ? `Send to ${selectedUserIds.length} Selected User${selectedUserIds.length === 1 ? "" : "s"}`
+                  ? extraEmailsList.length > 0 && selectedUserIds.length === 0
+                    ? `Send to ${extraEmailsList.length} Email${extraEmailsList.length === 1 ? "" : "s"}`
+                    : `Send to ${selectedUserIds.length} Selected User${selectedUserIds.length === 1 ? "" : "s"}`
                   : "Send Notification Now"}
               </>
             )}
@@ -736,7 +771,7 @@ export default function AdminPushBroadcastPage() {
                     <code className="font-mono text-slate-700">ZOHO_EMAIL_FROM_NAME</code> (optional, defaults to Investor Ally)
                   </li>
                   <li>
-                    <code className="font-mono text-slate-700">ZOHO_EMAIL_API_URL</code> (optional, defaults to api.zeptomail.in)
+                    <code className="font-mono text-slate-700">ZOHO_EMAIL_API_URL</code> (optional, defaults to cpaas.zoho.in)
                   </li>
                 </ul>
               </div>

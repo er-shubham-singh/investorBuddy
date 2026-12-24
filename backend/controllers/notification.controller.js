@@ -91,12 +91,32 @@ exports.registerFcmToken = async (req, res) => {
 };
 
 exports.getSubscriberStats = async (req, res) => {
-  const [totalDevices, guestDevices, startupDevices, investorDevices, adminDevices] = await Promise.all([
+  const [
+    totalDevices,
+    guestDevices,
+    startupDevices,
+    investorDevices,
+    adminDevices,
+    emailAccountsCount,
+    startupEmailCount,
+    investorEmailCount,
+  ] = await Promise.all([
     PushSubscription.countDocuments(),
     PushSubscription.countDocuments({ audience: "guest" }),
     PushSubscription.countDocuments({ audience: "user" }),
     PushSubscription.countDocuments({ audience: "investor" }),
     PushSubscription.countDocuments({ audience: "admin" }),
+    User.countDocuments({ status: "active", email: { $exists: true, $nin: ["", null] } }),
+    User.countDocuments({
+      status: "active",
+      role: { $in: ["user", "founder", "cofounder"] },
+      email: { $exists: true, $nin: ["", null] },
+    }),
+    User.countDocuments({
+      status: "active",
+      role: "investor",
+      email: { $exists: true, $nin: ["", null] },
+    }),
   ]);
   res.json({
     success: true,
@@ -109,6 +129,9 @@ exports.getSubscriberStats = async (req, res) => {
       startupDevices,
       investorDevices,
       adminDevices,
+      emailAccountsCount,
+      startupEmailCount,
+      investorEmailCount,
     },
   });
 };
@@ -124,9 +147,20 @@ exports.broadcastNotification = async (req, res) => {
     ? req.body.userIds.map((id) => String(id || "").trim()).filter(Boolean)
     : [];
 
+  const extraEmailsRaw = req.body?.extraEmails;
+  const extraEmails = (Array.isArray(extraEmailsRaw)
+    ? extraEmailsRaw
+    : String(extraEmailsRaw || "").split(/[\s,;]+/)
+  )
+    .map((e) => String(e || "").trim().toLowerCase())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
   const channels = {
     push: req.body?.channels?.push !== false,
-    email: Boolean(req.body?.channels?.email),
+    email:
+      req.body?.channels?.email !== undefined
+        ? Boolean(req.body.channels.email)
+        : isZohoEmailConfigured(),
     whatsapp: Boolean(req.body?.channels?.whatsapp),
   };
 
@@ -136,15 +170,15 @@ exports.broadcastNotification = async (req, res) => {
       message: "Both title and message are required to send a notification.",
     });
   }
-  if (audience === "selected" && selectedIds.length === 0) {
+  if (audience === "selected" && selectedIds.length === 0 && extraEmails.length === 0) {
     return res.status(400).json({
       success: false,
-      message: "Please select at least one user to send this notification.",
+      message: "Please select at least one user or enter an email address to send this notification.",
     });
   }
 
   // 1. Existing Firebase Push (enabled by default — untouched!)
-  const pushResult = channels.push
+  const pushResult = channels.push && (audience !== "selected" || selectedIds.length > 0)
     ? await sendBroadcastPush({
         audience,
         userIds: selectedIds,
@@ -156,16 +190,18 @@ exports.broadcastNotification = async (req, res) => {
     : { sent: 0, skipped: true, reason: "channel_disabled" };
 
   // 2. Existing in-app Notification + instant SSE alert for all matching registered users
-  const userQuery = { status: "active" };
-  if (audience === "selected") {
-    userQuery._id = { $in: selectedIds };
-  } else if (audience === "startup") {
-    userQuery.role = { $in: ["user", "founder", "cofounder"] };
-  } else if (audience === "investor") {
-    userQuery.role = "investor";
+  let targetUsers = [];
+  if (audience !== "selected" || selectedIds.length > 0) {
+    const userQuery = { status: "active" };
+    if (audience === "selected") {
+      userQuery._id = { $in: selectedIds };
+    } else if (audience === "startup") {
+      userQuery.role = { $in: ["user", "founder", "cofounder"] };
+    } else if (audience === "investor") {
+      userQuery.role = "investor";
+    }
+    targetUsers = await User.find(userQuery).select("_id name email phone whatsappNumber role").lean();
   }
-
-  const targetUsers = await User.find(userQuery).select("_id name email phone whatsappNumber role").lean();
   if (channels.push && targetUsers.length > 0) {
     const docs = await Notification.insertMany(
       targetUsers.map((u) => ({
@@ -193,10 +229,14 @@ exports.broadcastNotification = async (req, res) => {
     }
   }
 
-  // 3. Optional additive Zoho Email & Zoho WhatsApp channels
+  // 3. Optional additive Zoho Email & Zoho WhatsApp channels (includes any custom extraEmails)
+  const emailRecipients = [
+    ...targetUsers.filter((u) => u.email).map((u) => ({ email: u.email, name: u.name })),
+    ...extraEmails.map((email) => ({ email, name: email.split("@")[0] })),
+  ];
   const emailResult = channels.email
     ? await sendZohoEmail({
-        to: targetUsers.filter((u) => u.email).map((u) => ({ email: u.email, name: u.name })),
+        to: emailRecipients,
         title,
         message,
         link,

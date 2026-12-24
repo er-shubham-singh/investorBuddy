@@ -19,6 +19,7 @@ import {
   User,
 } from "lucide-react";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
+import { trackEvent } from "@/components/analytics/AnalyticsTracker";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL, getPanelRouteForRole, getSafeNextPath } from "@/lib/config";
@@ -99,8 +100,24 @@ function RegisterFormInner() {
       });
       const payload = await r.json();
       if (!r.ok) throw new Error(payload.message || "Unable to create account");
-      toast.success("Your account is ready!", { title: "Account created" });
-      window.location.href = nextPath || getPanelRouteForRole(payload.data?.user?.role || accountType);
+      const createdUser = payload.data?.user;
+      trackEvent("sign_up", {
+        method: isPhoneLike ? "phone" : "email",
+        account_type: accountType,
+      });
+      const targetRoute = nextPath || getPanelRouteForRole(createdUser?.role || accountType);
+      if (createdUser?.email && !createdUser?.isEmailVerified) {
+        toast.success(
+          payload.data?.verificationEmailSent
+            ? "Account created! Check your email for the verification code."
+            : "Account created! You can verify your email anytime.",
+          { title: "Account created" },
+        );
+        window.location.href = `/verify-email?welcome=1&next=${encodeURIComponent(targetRoute)}`;
+      } else {
+        toast.success("Your account is ready!", { title: "Account created" });
+        window.location.href = targetRoute;
+      }
     } catch (error) {
       toast.error(error.message || "Unable to create account", {
         title: "Registration failed",

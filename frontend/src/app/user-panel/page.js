@@ -18,6 +18,7 @@ export default function UserPanelPage() {
   const [projects, setProjects] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
   const [saveError, setSaveError] = useState(false);
 
@@ -82,6 +83,44 @@ export default function UserPanelPage() {
     }
   }
 
+  async function handleSendVerifyEmail() {
+    const typedEmail = String(form.email || "").trim().toLowerCase();
+    const savedEmail = String(user?.email || "").trim().toLowerCase();
+    if (!savedEmail) {
+      setSaveError(true);
+      setSaveMsg("Please enter and save your email address first, then click Verify Email.");
+      focusInput("email");
+      return;
+    }
+    if (typedEmail && typedEmail !== savedEmail) {
+      setSaveError(true);
+      setSaveMsg("You changed your email — click 'Save Profile Details' first to send the code to your new email.");
+      return;
+    }
+    setSendingVerify(true);
+    setSaveMsg("");
+    setSaveError(false);
+    try {
+      const r = await fetch(`${API_URL}/auth/send-email-verification`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await r.json();
+      if (!r.ok) throw new Error(payload.message || "Unable to send verification email.");
+      if (payload.data?.alreadyVerified) {
+        setUser((prev) => (prev ? { ...prev, isEmailVerified: true } : prev));
+        setSaveMsg("Your email address is already verified!");
+      } else {
+        window.location.href = `/verify-email?next=${encodeURIComponent("/user-panel")}`;
+      }
+    } catch (err) {
+      setSaveError(true);
+      setSaveMsg(err.message);
+    } finally {
+      setSendingVerify(false);
+    }
+  }
+
   async function handleSaveProfile(event) {
     event.preventDefault();
     setSaving(true);
@@ -110,7 +149,7 @@ export default function UserPanelPage() {
         linkedin: updatedUser?.linkedin || "",
         website: updatedUser?.website || "",
       });
-      setSaveMsg("Profile details updated successfully!");
+      setSaveMsg(payload.message || "Profile details updated successfully!");
     } catch (err) {
       setSaveError(true);
       setSaveMsg(err.message);
@@ -239,7 +278,25 @@ export default function UserPanelPage() {
                           {completion === 100 ? "Profile Complete" : `${completion}% Complete`}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-500">{user.email || user.phone}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p className="truncate text-xs text-slate-500">{user.email || user.phone}</p>
+                        {user.email && (
+                          user.isEmailVerified ? (
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              ✓ Email Verified
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={sendingVerify}
+                              onClick={handleSendVerifyEmail}
+                              className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60"
+                            >
+                              {sendingVerify ? "Sending..." : "Not Verified · Verify Email →"}
+                            </button>
+                          )
+                        )}
+                      </div>
                       {(user.designation || user.company) && (
                         <p className="mt-0.5 text-xs font-medium text-indigo-700">
                           {[user.designation, user.company].filter(Boolean).join(" · ")}
@@ -355,6 +412,50 @@ export default function UserPanelPage() {
               </div>
             </div>
 
+            {/* Email Verification Action Banner for existing unverified / no-email accounts */}
+            {!user.isEmailVerified && (
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-amber-950">
+                    {user.email
+                      ? `Your email (${user.email}) is not verified yet`
+                      : "Add & verify your email address"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-amber-800">
+                    {user.email
+                      ? "Verify your email to receive broadcast updates, project approval alerts, and bid notifications."
+                      : "Enter your email in Profile Details below, click Save, and then verify it to receive updates."}
+                  </p>
+                </div>
+                {user.email ? (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={sendingVerify}
+                      onClick={handleSendVerifyEmail}
+                      className="inline-flex h-9 items-center justify-center rounded-xl bg-amber-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+                    >
+                      {sendingVerify ? "Sending code..." : "Verify Email Now →"}
+                    </button>
+                    <Link
+                      href="/verify-email?next=/user-panel"
+                      className="inline-flex h-9 items-center justify-center rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Have a code?
+                    </Link>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => focusInput("email")}
+                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-amber-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-900"
+                  >
+                    Add Email →
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Main 2-Column Workspace: Edit Profile + Projects & Alerts */}
             <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
               {/* Profile Details Form */}
@@ -393,7 +494,34 @@ export default function UserPanelPage() {
                     />
                   </label>
                   <label className="text-xs font-semibold text-slate-700">
-                    Email Address *
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span>Email Address *</span>
+                      {user.email ? (
+                        user.isEmailVerified ? (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            ✓ Verified
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              Not Verified
+                            </span>
+                            <button
+                              type="button"
+                              disabled={sendingVerify}
+                              onClick={handleSendVerifyEmail}
+                              className="text-[10px] font-bold text-indigo-600 hover:underline disabled:opacity-50"
+                            >
+                              {sendingVerify ? "Sending..." : "Verify →"}
+                            </button>
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-[10px] font-medium text-slate-400">
+                          Save email, then verify
+                        </span>
+                      )}
+                    </span>
                     <input
                       data-profile-field="email"
                       type="email"
@@ -402,6 +530,16 @@ export default function UserPanelPage() {
                       placeholder="you@example.com"
                       className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-normal outline-none focus:border-indigo-400"
                     />
+                    {user.email && !user.isEmailVerified && (
+                      <span className="mt-1 block text-[11px] font-normal text-amber-700">
+                        Not verified yet — click <strong>Verify →</strong> to receive a 6-digit code &amp; link.
+                      </span>
+                    )}
+                    {!user.email && (
+                      <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                        No email added yet. Save your email here to receive a verification link automatically.
+                      </span>
+                    )}
                   </label>
                   <label className="text-xs font-semibold text-slate-700">
                     Phone Number *

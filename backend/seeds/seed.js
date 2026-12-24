@@ -385,15 +385,15 @@ async function seed() {
 
   const savedProjects = {};
   const defaultBidMetaBySlug = {
-    "recozpay-ai": { bidType: "Equity", bidStatus: "open", minBidAmount: 100000, adminBidAdjustCount: 12, adminBidAdjustAmount: 2400000 },
-    "aster-labs": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 7, adminBidAdjustAmount: 480000 },
-    "ecovolt-grid": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 5, adminBidAdjustAmount: 115000 },
-    "neuropulse-health": { bidType: "Convertible Note", bidStatus: "closing_soon", minBidAmount: 25000, adminBidAdjustCount: 6, adminBidAdjustAmount: 310000 },
-    "ledgerly": { bidType: "Equity", bidStatus: "open", minBidAmount: 250000, adminBidAdjustCount: 14, adminBidAdjustAmount: 4200000 },
-    "greengrid": { bidType: "Equity", bidStatus: "open", minBidAmount: 20000, adminBidAdjustCount: 4, adminBidAdjustAmount: 195000 },
-    "cartflow-studio": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 3, adminBidAdjustAmount: 65000 },
-    "orbital-freight": { bidType: "Equity", bidStatus: "closing_soon", minBidAmount: 100000, adminBidAdjustCount: 9, adminBidAdjustAmount: 1850000 },
-    "quantshield-cyber": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 2, adminBidAdjustAmount: 75000 },
+    "recozpay-ai": { bidType: "Equity", bidStatus: "open", minBidAmount: 100000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "aster-labs": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "ecovolt-grid": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "neuropulse-health": { bidType: "Convertible Note", bidStatus: "closing_soon", minBidAmount: 25000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "ledgerly": { bidType: "Equity", bidStatus: "open", minBidAmount: 250000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "greengrid": { bidType: "Equity", bidStatus: "open", minBidAmount: 20000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "cartflow-studio": { bidType: "SAFE", bidStatus: "open", minBidAmount: 10000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "orbital-freight": { bidType: "Equity", bidStatus: "closing_soon", minBidAmount: 100000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
+    "quantshield-cyber": { bidType: "SAFE", bidStatus: "open", minBidAmount: 25000, adminBidAdjustCount: 0, adminBidAdjustAmount: 0 },
   };
   for (const data of projects) {
     const bidMeta = defaultBidMetaBySlug[data.slug] || {
@@ -412,99 +412,7 @@ async function seed() {
     savedProjects[data.slug] = project;
   }
 
-  const investors = [
-    {
-      user: savedUsers["nisha@investorsbuddy.com"]._id,
-      name: "Nisha Rao",
-      type: "Angel Investor",
-      bio: "Operator-angel backing product-obsessed B2B SaaS and FinTech teams across India and Southeast Asia.",
-      thesis: "I back technical founders at MVP and early In-Market stages with strong distribution instincts.",
-      industries: ["FinTech", "SaaS", "AI & Data"],
-      interests: ["B2B Infrastructure", "Embedded Finance", "Workflow Automation"],
-      stages: ["MVP", "Pre-Seed", "Seed"],
-      focusLifecycleStages: ["MVP", "In-Market"],
-      ticketSize: { min: 50000, max: 500000 },
-      location: "Mumbai, India",
-      geographicPreferences: ["India", "Southeast Asia", "Global Remote"],
-      portfolio: ["RicozPay AI", "Ledgerly", "Aster Labs"],
-      dealsCompleted: 14,
-      isGlobalPartner: true,
-      isVerified: true,
-    },
-    {
-      user: savedUsers["marcus@meridianvc.com"]._id,
-      name: "Meridian Ventures",
-      type: "VC Firm",
-      bio: "$180M early-growth venture fund investing across Asia-Pacific, India, and Europe.",
-      thesis: "Backing category-defining AI infrastructure, fintech rails, and vertical SaaS from Seed to Series B.",
-      industries: ["AI & Data", "FinTech", "Logistics"],
-      interests: ["Applied AI", "Developer Tools", "Enterprise Infrastructure"],
-      stages: ["Seed", "Series A", "Series B"],
-      focusLifecycleStages: ["In-Market", "Multi-Round Funded"],
-      ticketSize: { min: 500000, max: 5000000 },
-      location: "Singapore",
-      geographicPreferences: ["Asia-Pacific", "India", "Europe"],
-      portfolio: ["Aster Labs", "RicozPay AI", "OrbitalFreight"],
-      dealsCompleted: 31,
-      isGlobalPartner: true,
-      isVerified: true,
-    },
-    {
-      user: savedUsers["tariq@carbonfuture.ae"]._id,
-      name: "Carbon Future Capital",
-      type: "Family Office",
-      bio: "Direct climate and industrial resilience capital backing measurable decarbonization.",
-      thesis: "We partner with MVP pilots and In-Market climate technologies ready for commercial rollout.",
-      industries: ["CleanTech", "Logistics", "HealthTech"],
-      interests: ["Grid Automation", "EV Infrastructure", "Cold-Chain Efficiency"],
-      stages: ["MVP", "Pre-Seed", "Seed"],
-      focusLifecycleStages: ["MVP", "In-Market"],
-      ticketSize: { min: 150000, max: 2000000 },
-      location: "Dubai, UAE",
-      geographicPreferences: ["Middle East", "India", "Europe"],
-      portfolio: ["GreenGrid", "OrbitalFreight", "EcoVolt Grid"],
-      dealsCompleted: 19,
-      isGlobalPartner: true,
-      isVerified: true,
-    },
-    {
-      name: "Northstar Global Capital",
-      type: "VC Firm",
-      bio: "Cross-border growth fund deploying Series A and B capital into multi-round funded leaders.",
-      thesis: "We lead growth rounds for startups that have proven PMF across 2–3 prior funding rounds.",
-      industries: ["FinTech", "SaaS", "HealthTech"],
-      interests: ["Multi-Round Winners", "Global Expansion", "AI Workflows"],
-      stages: ["Series A", "Series B", "Growth"],
-      focusLifecycleStages: ["Multi-Round Funded"],
-      ticketSize: { min: 2000000, max: 15000000 },
-      location: "London, UK",
-      geographicPreferences: ["Europe", "North America", "India", "MENA"],
-      portfolio: ["RicozPay AI", "Ledgerly"],
-      dealsCompleted: 27,
-      isGlobalPartner: true,
-      isVerified: true,
-    },
-    {
-      name: "Silicon Bridge Syndicate",
-      type: "Syndicate",
-      bio: "400+ global operators and founders co-investing in high-velocity MVP and Seed deals.",
-      thesis: "Fast conviction checks for MVP and In-Market founders building globally from day one.",
-      industries: ["AI & Data", "SaaS", "CleanTech"],
-      interests: ["DevTools", "AI Agents", "Commerce SaaS"],
-      stages: ["Idea", "MVP", "Pre-Seed", "Seed"],
-      focusLifecycleStages: ["MVP", "In-Market"],
-      ticketSize: { min: 25000, max: 350000 },
-      location: "San Francisco, USA",
-      geographicPreferences: ["North America", "Global"],
-      portfolio: ["CartFlow Studio", "Aster Labs"],
-      dealsCompleted: 42,
-      isGlobalPartner: true,
-      isVerified: true,
-    },
-  ];
-  for (const data of investors) {
-    await Investor.findOneAndUpdate({ name: data.name }, data, { upsert: true, returnDocument: "after", runValidators: true });
-  }
+  // Dummy global investors intentionally not seeded
 
   // Seed rich Co-Founder Profiles (both Ricoz-aligned & external builders)
   const cofounders = [
@@ -569,151 +477,12 @@ async function seed() {
     await Cofounder.findOneAndUpdate({ user: cf.user }, cf, { upsert: true, returnDocument: "after", runValidators: true });
   }
 
-  // Seed Investor Portfolio Investments & Active Deal Interests
-  const seededInterests = [
-    {
-      project: savedProjects["recozpay-ai"]._id,
-      investorUser: savedUsers["nisha@investorsbuddy.com"]._id,
-      investorName: "Nisha Rao",
-      investorEmail: "nisha@investorsbuddy.com",
-      investorType: "Angel Investor",
-      organization: "Nisha Rao Capital",
-      location: "Mumbai, India",
-      ticketAmount: 250000,
-      equityPercent: 2.1,
-      stageInterest: "Seed",
-      message: "Backed RicozPay AI in Seed and participating in Series A bridge expansion.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2024-03-18"),
-    },
-    {
-      project: savedProjects["aster-labs"]._id,
-      investorUser: savedUsers["nisha@investorsbuddy.com"]._id,
-      investorName: "Nisha Rao",
-      investorEmail: "nisha@investorsbuddy.com",
-      investorType: "Angel Investor",
-      organization: "Nisha Rao Capital",
-      location: "Mumbai, India",
-      ticketAmount: 120000,
-      equityPercent: 1.6,
-      stageInterest: "Seed",
-      message: "Strong engineering team inside Ricoz AI Lab with impressive enterprise retention.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2025-05-10"),
-    },
-    {
-      project: savedProjects["ecovolt-grid"]._id,
-      investorUser: savedUsers["nisha@investorsbuddy.com"]._id,
-      investorName: "Nisha Rao",
-      investorEmail: "nisha@investorsbuddy.com",
-      investorType: "Angel Investor",
-      organization: "Nisha Rao Capital",
-      location: "Mumbai, India",
-      ticketAmount: 50000,
-      equityPercent: 2.2,
-      stageInterest: "MVP",
-      message: "Early MVP conviction check for commercial EV depot rollout.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2025-11-02"),
-    },
-    {
-      project: savedProjects["ledgerly"]._id,
-      investorUser: savedUsers["nisha@investorsbuddy.com"]._id,
-      investorName: "Nisha Rao",
-      investorEmail: "nisha@investorsbuddy.com",
-      investorType: "Angel Investor",
-      organization: "Nisha Rao Capital",
-      location: "Mumbai, India",
-      ticketAmount: 180000,
-      equityPercent: 0.4,
-      stageInterest: "Series B",
-      message: "Follow-on allocation into Ledgerly Series B.",
-      requestDataRoom: true,
-      status: "connected",
-    },
-    {
-      project: savedProjects["cartflow-studio"]._id,
-      investorUser: savedUsers["nisha@investorsbuddy.com"]._id,
-      investorName: "Nisha Rao",
-      investorEmail: "nisha@investorsbuddy.com",
-      investorType: "Angel Investor",
-      organization: "Nisha Rao Capital",
-      location: "Mumbai, India",
-      ticketAmount: 45000,
-      equityPercent: 3.0,
-      stageInterest: "MVP",
-      message: "Reviewing Shopify beta cohort conversion metrics.",
-      requestDataRoom: true,
-      status: "pending",
-    },
-    {
-      project: savedProjects["recozpay-ai"]._id,
-      investorUser: savedUsers["marcus@meridianvc.com"]._id,
-      investorName: "Meridian Ventures",
-      investorEmail: "marcus@meridianvc.com",
-      investorType: "VC Firm",
-      organization: "Meridian Ventures",
-      location: "Singapore",
-      ticketAmount: 1200000,
-      equityPercent: 8.5,
-      stageInterest: "Series A",
-      message: "Lead institutional follow-on for MENA & UK corridor growth.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2025-11-20"),
-    },
-    {
-      project: savedProjects["orbital-freight"]._id,
-      investorUser: savedUsers["marcus@meridianvc.com"]._id,
-      investorName: "Meridian Ventures",
-      investorEmail: "marcus@meridianvc.com",
-      investorType: "VC Firm",
-      organization: "Meridian Ventures",
-      location: "Singapore",
-      ticketAmount: 950000,
-      equityPercent: 6.8,
-      stageInterest: "Series A",
-      message: "Co-led Seed round and reserving Series A pro-rata.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2024-10-15"),
-    },
-    {
-      project: savedProjects["greengrid"]._id,
-      investorUser: savedUsers["tariq@carbonfuture.ae"]._id,
-      investorName: "Carbon Future Capital",
-      investorEmail: "tariq@carbonfuture.ae",
-      investorType: "Family Office",
-      organization: "Carbon Future Capital",
-      location: "Dubai, UAE",
-      ticketAmount: 175000,
-      equityPercent: 4.5,
-      stageInterest: "Pre-Seed",
-      message: "Initial pre-seed deployment for commercial building rollouts.",
-      requestDataRoom: true,
-      status: "invested",
-      investedAt: new Date("2024-09-22"),
-    },
-  ];
-
-  for (const item of seededInterests) {
-    const projSlug = Object.keys(savedProjects).find((k) => String(savedProjects[k]._id) === String(item.project));
-    const bidType = projSlug && defaultBidMetaBySlug[projSlug]?.bidType ? defaultBidMetaBySlug[projSlug].bidType : "Equity";
-    await InvestmentInterest.findOneAndUpdate(
-      { project: item.project, investorEmail: item.investorEmail },
-      { ...item, bidType, source: "investor" },
-      { upsert: true, returnDocument: "after", runValidators: true },
-    );
-  }
-
+  // Sync project bid totals without seeding dummy bids
   for (const proj of Object.values(savedProjects)) {
     await syncProjectBidStats(proj._id);
   }
 
-  console.log("Seed completed: 10 users, 9 projects (with Pre-Seed/Seed/Series stages & bid counts), 5 global investors, 5 co-founders, 8 portfolio bids");
+  console.log("Seed completed: 10 users, 9 projects (0 dummy bids, 0 dummy investors), 5 co-founders");
 }
 
 if (require.main === module) {

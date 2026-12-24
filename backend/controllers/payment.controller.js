@@ -7,6 +7,7 @@ const Coupon = require("../models/Coupon");
 const { LISTING_PLANS, MIN_LISTING_PRICE_INR, getPlanById } = require("../config/plans");
 const { createNotification } = require("../utils/notifications");
 const { evaluateCoupon } = require("./coupon.controller");
+const { logConversion } = require("../utils/monitoring");
 
 function getRazorpayCreds() {
   dotenv.config({ path: path.resolve(__dirname, "../.env"), override: true });
@@ -151,6 +152,7 @@ exports.createOrder = async (req, res) => {
     });
 
     await Coupon.findByIdAndUpdate(appliedCoupon._id, { $inc: { usedCount: 1 } });
+    logConversion("coupon_waived", { user: req.user, path: "/pricing", meta: { projectId: String(project._id), couponCode: appliedCoupon.code } });
 
     const projectUpdate = {
       paymentStatus: "paid",
@@ -333,6 +335,7 @@ exports.verifyPayment = async (req, res) => {
   payment.status = "paid";
   payment.paidAt = now;
   await payment.save();
+  logConversion("payment_completed", { user: req.user, path: "/pricing", meta: { projectId: String(payment.project), amountInr: payment.amountInr } });
 
   if (payment.couponCode) {
     await Coupon.findOneAndUpdate(

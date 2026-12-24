@@ -8,5 +8,7 @@ router.post("/firebase", auth.firebaseLogin);
 router.post("/logout", auth.logout);
 router.get("/me", protect, auth.me);
 router.put("/profile", protect, auth.updateProfile);
+router.post("/send-email-verification", protect, auth.sendEmailVerification);
+router.post("/verify-email", protect.optionalAuth, auth.verifyEmail);
 
 module.exports = router;

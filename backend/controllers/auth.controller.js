@@ -1,8 +1,62 @@
+const crypto = require("crypto");
 const User = require("../models/User");
 const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
 const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
 const { computeProfileCompletion } = require("../utils/notifications");
+const { isZohoEmailConfigured, sendVerificationEmail } = require("../utils/zohoEmail");
+const { logRegistration } = require("../utils/monitoring");
+
+function sha256(value) {
+  return crypto.createHash("sha256").update(String(value)).digest("hex");
+}
+
+function resolveClientBaseUrl(req) {
+  const origin = String(req?.headers?.origin || "").trim().replace(/\/+$/, "");
+  if (
+    origin &&
+    (/^https?:\/\/(www\.)?investorally\.cv$/i.test(origin) || /^https?:\/\/localhost(:\d+)?$/i.test(origin))
+  ) {
+    return origin;
+  }
+  const envBase = String(process.env.CLIENT_URL || "http://localhost:3000")
+    .split(",")[0]
+    .trim()
+    .replace(/\/+$/, "");
+  return envBase || "http://localhost:3000";
+}
+
+async function issueAndSendEmailVerification(user, req) {
+  if (!user || !user.email) {
+    return { sent: false, reason: "no_email" };
+  }
+  if (!isZohoEmailConfigured()) {
+    return { sent: false, reason: "zoho_email_not_configured" };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expires = new Date(Date.now() + 30 * 60 * 1000);
+
+  await User.findByIdAndUpdate(user._id, {
+    $set: {
+      emailVerificationTokenHash: sha256(rawToken),
+      emailVerificationCodeHash: sha256(code),
+      emailVerificationExpires: expires,
+      emailVerificationSentAt: new Date(),
+    },
+  });
+
+  const verifyUrl = `${resolveClientBaseUrl(req)}/verify-email?token=${encodeURIComponent(rawToken)}`;
+  const result = await sendVerificationEmail({
+    email: user.email,
+    name: user.name,
+    code,
+    verifyUrl,
+  });
+
+  return { sent: (result.sent || 0) > 0, reason: result.reason || result.lastError || "" };
+}
 
 function normalizePhone(raw) {
   const digits = String(raw || "").replace(/\D/g, "");
@@ -49,6 +103,7 @@ function serializeUser(user) {
     linkedin: user.linkedin || "",
     website: user.website || "",
     authProvider: user.authProvider || "local",
+    isEmailVerified: Boolean(user.isEmailVerified),
     profileCompletion: completion.percentage,
     missingProfileFields: completion.missingFields,
   };
@@ -128,9 +183,25 @@ exports.register = async (req, res) => {
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
 
   const user = await User.create(userData);
+  logRegistration(user, userData.lastLoginProvider);
+  let verificationEmailSent = false;
+  if (cleanEmail && isZohoEmailConfigured()) {
+    try {
+      const verifyResult = await issueAndSendEmailVerification(user, req);
+      verificationEmailSent = Boolean(verifyResult.sent);
+    } catch {
+      verificationEmailSent = false;
+    }
+  }
   const token = generateToken(user);
   setTokenCookie(res, token);
-  res.status(201).json({ success: true, message: "Account created", data: { user: serializeUser(user), token } });
+  res.status(201).json({
+    success: true,
+    message: verificationEmailSent
+      ? "Account created! Verification code sent to your email."
+      : "Account created",
+    data: { user: serializeUser(user), token, verificationEmailSent },
+  });
 };
 
 exports.login = async (req, res) => {
@@ -216,6 +287,7 @@ exports.firebaseLogin = async (req, res) => {
         lastLoginAt: new Date(),
         lastLoginProvider: providerLabel,
       });
+      logRegistration(user, providerLabel);
     }
 
     const token = generateToken(user);
@@ -272,6 +344,9 @@ exports.updateProfile = async (req, res) => {
         return res.status(409).json({ success: false, message: "This email address is already linked to another account." });
       }
       updates.email = cleanEmail;
+      if (cleanEmail !== String(req.user.email || "").toLowerCase()) {
+        updates.isEmailVerified = false;
+      }
     }
   }
   if (req.body.phone !== undefined) {
@@ -328,9 +403,129 @@ exports.updateProfile = async (req, res) => {
     { new: true, runValidators: true },
   ).select("-password");
 
+  let verificationEmailSent = false;
+  if (updates.isEmailVerified === false && user?.email && isZohoEmailConfigured()) {
+    try {
+      const vRes = await issueAndSendEmailVerification(user, req);
+      verificationEmailSent = Boolean(vRes.sent);
+    } catch {
+      verificationEmailSent = false;
+    }
+  }
+
   res.json({
     success: true,
-    message: "Profile updated successfully",
+    message: verificationEmailSent
+      ? "Profile updated! A verification email was sent to your new email address."
+      : "Profile updated successfully",
+    data: { user: serializeUser(user), verificationEmailSent },
+  });
+};
+
+exports.sendEmailVerification = async (req, res) => {
+  const user = await User.findById(req.user._id).select("+emailVerificationSentAt");
+  if (!user) return res.status(404).json({ success: false, message: "Account not found." });
+  if (!user.email) {
+    return res.status(400).json({
+      success: false,
+      message: "Please add an email address in your profile first.",
+    });
+  }
+  if (user.isEmailVerified) {
+    return res.json({
+      success: true,
+      message: "Your email address is already verified.",
+      data: { alreadyVerified: true, user: serializeUser(user) },
+    });
+  }
+  if (user.emailVerificationSentAt && Date.now() - new Date(user.emailVerificationSentAt).getTime() < 45 * 1000) {
+    const waitSec = Math.ceil((45 * 1000 - (Date.now() - new Date(user.emailVerificationSentAt).getTime())) / 1000);
+    return res.status(429).json({
+      success: false,
+      message: `Please wait ${waitSec}s before requesting another verification email.`,
+    });
+  }
+  if (!isZohoEmailConfigured()) {
+    return res.status(503).json({
+      success: false,
+      message: "Email verification service is not configured yet. Please contact support.",
+    });
+  }
+
+  const result = await issueAndSendEmailVerification(user, req);
+  if (!result.sent) {
+    return res.status(502).json({
+      success: false,
+      message: result.reason ? `Unable to send email: ${result.reason}` : "Unable to send verification email right now.",
+    });
+  }
+
+  res.json({
+    success: true,
+    message: `Verification code & link sent to ${user.email}.`,
+    data: { sent: true, email: user.email },
+  });
+};
+
+exports.verifyEmail = async (req, res) => {
+  const rawToken = String(req.body?.token || "").trim();
+  const rawCode = String(req.body?.code || "").replace(/\D/g, "").trim();
+  const rawEmail = String(req.body?.email || "").trim().toLowerCase();
+
+  let user = null;
+
+  if (rawToken) {
+    user = await User.findOne({
+      emailVerificationTokenHash: sha256(rawToken),
+      emailVerificationExpires: { $gt: new Date() },
+    }).select("+emailVerificationTokenHash +emailVerificationCodeHash +emailVerificationExpires");
+  } else if (rawCode.length === 6) {
+    const targetEmail = rawEmail || String(req.user?.email || "").toLowerCase();
+    const query = req.user?._id
+      ? { _id: req.user._id }
+      : targetEmail
+        ? { email: targetEmail }
+        : null;
+    if (!query) {
+      return res.status(400).json({
+        success: false,
+        message: "Please log in or provide your email address along with the 6-digit code.",
+      });
+    }
+    const candidate = await User.findOne(query).select(
+      "+emailVerificationTokenHash +emailVerificationCodeHash +emailVerificationExpires",
+    );
+    if (
+      candidate &&
+      candidate.emailVerificationCodeHash === sha256(rawCode) &&
+      candidate.emailVerificationExpires &&
+      new Date(candidate.emailVerificationExpires).getTime() > Date.now()
+    ) {
+      user = candidate;
+    }
+  } else {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a valid 6-digit verification code or verification link token.",
+    });
+  }
+
+  if (!user) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid or expired verification code/link. Please request a new one.",
+    });
+  }
+
+  user.isEmailVerified = true;
+  user.emailVerificationTokenHash = undefined;
+  user.emailVerificationCodeHash = undefined;
+  user.emailVerificationExpires = undefined;
+  await user.save();
+
+  res.json({
+    success: true,
+    message: "Your email address has been verified!",
     data: { user: serializeUser(user) },
   });
 };

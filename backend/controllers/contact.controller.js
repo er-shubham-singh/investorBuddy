@@ -1,4 +1,5 @@
 const ContactInquiry = require("../models/ContactInquiry");
+const { logConversion } = require("../utils/monitoring");
 
 const ALLOWED_STATUSES = ["new", "in_review", "resolved"];
 
@@ -14,6 +15,7 @@ exports.submit = async (req, res) => {
     organization: organization || "",
     message,
   });
+  logConversion("contact_inquiry", { path: "/contact", meta: { inquiryType: inquiry.inquiryType } });
   res.status(201).json({
     success: true,
     message: "Thank you for reaching out. Our Investor Ally team will respond shortly.",

@@ -5,6 +5,7 @@ const slugify = require("../utils/slugGenerator");
 const { syncProjectBidStats } = require("../utils/bidStats");
 const { computeProjectChanges } = require("../utils/projectDiff");
 const { createNotification, computeProfileCompletion } = require("../utils/notifications");
+const { logConversion } = require("../utils/monitoring");
 const { isCloudinaryConfigured, uploadImageToCloudinary } = require("../config/cloudinary");
 
 const ALLOWED_STAGES = ["Idea", "MVP", "Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
@@ -505,6 +506,7 @@ exports.create = async (req, res) => {
   }
 
   const project = await Project.create(payload);
+  logConversion("project_submitted", { user: req.user, path: "/submit-startup", meta: { projectId: String(project._id), stage: project.stage } });
 
   // If admin included individual initial bid records during project creation, insert them and sync totals
   if (req.user.role === "admin" && initialBids.length > 0) {
