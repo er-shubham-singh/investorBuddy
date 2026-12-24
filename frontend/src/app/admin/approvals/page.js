@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TiltIcon from "@/components/ui/TiltIcon";
 import ProjectChangesDiff from "@/components/admin/ProjectChangesDiff";
+import AdminReviewCommentBox from "@/components/admin/AdminReviewCommentBox";
 import { ButtonLoader, TableSkeleton } from "@/components/ui/Loader";
+import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 import { formatCurrency, formatFullCurrency } from "@/lib/format";
 
@@ -14,6 +16,7 @@ export default function AdminApprovals() {
   const [cofounders, setCofounders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [decidingId, setDecidingId] = useState(null);
+  const [feedbackProject, setFeedbackProject] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -53,6 +56,11 @@ export default function AdminApprovals() {
         });
       }
       setPendingProjects((prev) => prev.filter((p) => p._id !== id));
+      toast.success(
+        status === "published"
+          ? "Project approved & published! Startup owner notified."
+          : "Project rejected. Startup owner notified.",
+      );
     } finally {
       setDecidingId(null);
     }
@@ -161,6 +169,13 @@ export default function AdminApprovals() {
                         >
                           Edit
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => setFeedbackProject(p)}
+                          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                        >
+                          Send Feedback
+                        </button>
                         <button
                           disabled={isBusy}
                           onClick={() => decideProject(p._id, "published")}
@@ -284,6 +299,42 @@ export default function AdminApprovals() {
           </div>
         </div>
       </section>
+
+      {/* Admin Feedback Modal */}
+      {feedbackProject && (
+        <div className="fixed inset-0 z-[130] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-[28px] sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-950">
+                  Review Feedback: {feedbackProject.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Alert &amp; notify the startup owner about exact fields to correct.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedbackProject(null)}
+                aria-label="Close modal"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+            <AdminReviewCommentBox
+              project={feedbackProject}
+              compact
+              onSent={(updated) => {
+                if (updated?.status === "rejected") {
+                  setPendingProjects((prev) => prev.filter((item) => item._id !== updated._id));
+                }
+                setFeedbackProject(null);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema({
   loginCount: { type: Number, default: 0, min: 0 },
   lastLoginAt: { type: Date, default: null },
   lastLoginProvider: { type: String, trim: true, default: "" },
+  fcmTokens: { type: [String], default: [] },
 }, { timestamps: true });
 
 userSchema.pre("save", async function () {

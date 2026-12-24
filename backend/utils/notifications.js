@@ -1,5 +1,7 @@
 const Notification = require("../models/Notification");
 const InvestmentInterest = require("../models/InvestmentInterest");
+const { sendPushToUser } = require("./firebasePush");
+const { emitToUser } = require("./realtime");
 
 const PROFILE_FIELDS = [
   { key: "name", label: "Full Name" },
@@ -37,7 +39,31 @@ function formatINR(amount) {
 async function createNotification(payload) {
   try {
     if (!payload?.user) return null;
-    return await Notification.create(payload);
+    const doc = await Notification.create(payload);
+    // Instant real-time in-app delivery via SSE (no refresh or push permission needed)
+    emitToUser(payload.user, "notification", {
+      _id: doc._id,
+      type: doc.type,
+      audience: doc.audience,
+      title: doc.title,
+      message: doc.message,
+      link: doc.link,
+      project: doc.project,
+      meta: doc.meta,
+      isRead: false,
+      createdAt: doc.createdAt,
+    });
+    // Background / cross-tab Firebase Cloud Messaging push
+    sendPushToUser(payload.user, {
+      title: payload.title,
+      body: payload.message,
+      link: payload.link || "/",
+      data: {
+        notificationId: String(doc._id),
+        type: payload.type || "system",
+      },
+    }).catch(() => {});
+    return doc;
   } catch (err) {
     console.error("Notification creation failed:", err.message);
     return null;

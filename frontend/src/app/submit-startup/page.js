@@ -10,6 +10,7 @@ import ThumbnailField from "@/components/projects/ThumbnailField";
 import TeamAndTagsFields from "@/components/projects/TeamAndTagsFields";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import ProjectPaymentModal from "@/components/payments/ProjectPaymentModal";
+import AdminReviewCommentBox from "@/components/admin/AdminReviewCommentBox";
 import { ButtonLoader, OverlayLoader, PageLoader } from "@/components/ui/Loader";
 import { API_URL, BID_TYPES, INDUSTRIES, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
 
@@ -413,7 +414,43 @@ function SubmitStartupInner() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="space-y-8">
+          <div className="space-y-6">
+            {/* Admin Feedback / Flag Wrong Field Panel when Admin opens Edit */}
+            {editingProject && user.role === "admin" && (
+              <AdminReviewCommentBox
+                project={editingProject}
+                onSent={(updated) => {
+                  if (updated) setEditingProject(updated);
+                }}
+              />
+            )}
+
+            {/* Startup sees exact Admin Feedback & Flagged Fields right when editing */}
+            {editingProject && user.role !== "admin" && editingProject.adminReviewNote && (
+              <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5 text-sm text-red-900 shadow-xs">
+                <p className="font-bold">Admin Feedback — Action Needed</p>
+                <p className="mt-1 text-sm leading-relaxed text-red-800">
+                  {editingProject.adminReviewNote}
+                </p>
+                {Array.isArray(editingProject.flaggedFields) && editingProject.flaggedFields.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-red-700">
+                      Check field(s):
+                    </span>
+                    {editingProject.flaggedFields.map((field) => (
+                      <span
+                        key={field}
+                        className="rounded-full border border-red-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-red-700"
+                      >
+                        {field}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-8">
             {editingProject && user.role !== "admin" && (
               <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
                 <TiltIcon iconName="ShieldCheck" size={18} className="mt-0.5 shrink-0 text-amber-700" />
@@ -872,6 +909,7 @@ function SubmitStartupInner() {
               </button>
             </div>
           </form>
+          </div>
         )}
       </section>
       <ProjectPaymentModal

@@ -664,6 +664,7 @@ exports.setStatus = async (req, res) => {
     updates.hasPendingChanges = false;
     updates.reviewStatus = "none";
     updates.changedFields = [];
+    updates.flaggedFields = [];
   }
   if (typeof req.body.adminReviewNote === "string") {
     updates.adminReviewNote = req.body.adminReviewNote.trim();
@@ -699,4 +700,60 @@ exports.setVerified = async (req, res) => {
   const project = await Project.findByIdAndUpdate(req.params.id, { isVerified: Boolean(req.body.isVerified) }, { new: true });
   if (!project) return res.status(404).json({ success: false, message: "Project not found" });
   res.json({ success: true, message: "Verification status updated", data: { project } });
+};
+
+exports.sendReviewComment = async (req, res) => {
+  const comment = String(req.body?.comment || "").trim();
+  if (!comment) {
+    return res.status(400).json({ success: false, message: "Please write a feedback comment for the startup." });
+  }
+  const flaggedFields = Array.isArray(req.body?.flaggedFields)
+    ? req.body.flaggedFields.map((f) => String(f || "").trim()).filter(Boolean).slice(0, 15)
+    : [];
+  const markNeedsChanges = req.body?.markNeedsChanges !== false;
+
+  const project = await Project.findById(req.params.id);
+  if (!project) {
+    return res.status(404).json({ success: false, message: "Project not found" });
+  }
+
+  project.adminReviewNote = comment;
+  project.flaggedFields = flaggedFields;
+  if (markNeedsChanges) {
+    project.status = "rejected";
+    project.isVerified = false;
+  }
+  project.reviewComments = Array.isArray(project.reviewComments) ? project.reviewComments : [];
+  project.reviewComments.unshift({
+    message: comment,
+    flaggedFields,
+    sentBy: req.user._id,
+    sentByName: req.user.name || "Admin",
+    sentAt: new Date(),
+  });
+  await project.save();
+
+  const fieldsSummary = flaggedFields.length ? ` [Check: ${flaggedFields.join(", ")}]` : "";
+  const notifMessage = `${comment}${fieldsSummary}`;
+
+  if (project.createdBy) {
+    await createNotification({
+      user: project.createdBy,
+      type: "project_rejected",
+      audience: "user",
+      title: `Action needed on ${project.name}`,
+      message: notifMessage,
+      link: `/submit-startup?edit=${project._id}`,
+      project: project._id,
+      meta: { adminComment: comment, flaggedFields, markNeedsChanges },
+    });
+  }
+
+  res.json({
+    success: true,
+    message: project.createdBy
+      ? "Feedback comment sent — startup owner alerted & notified!"
+      : "Feedback saved on project.",
+    data: { project },
+  });
 };

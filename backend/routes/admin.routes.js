@@ -8,6 +8,7 @@ const interests = require("../controllers/interest.controller");
 const contact = require("../controllers/contact.controller");
 const payments = require("../controllers/payment.controller");
 const coupons = require("../controllers/coupon.controller");
+const cms = require("../controllers/cms.controller");
 
 router.use(protect, authorize("admin"));
 router.get("/dashboard", admin.dashboard);
@@ -36,5 +37,13 @@ router.get("/coupons", coupons.listCoupons);
 router.post("/coupons", coupons.createCoupon);
 router.patch("/coupons/:id", coupons.updateCoupon);
 router.delete("/coupons/:id", coupons.deleteCoupon);
+router.put("/cms/pages/:key", cms.updateAdminPage);
+router.get("/cms/items/:type", cms.listAdminItems);
+router.post("/cms/items/:type", cms.createAdminItem);
+router.patch("/cms/items/:id", cms.updateAdminItem);
+router.delete("/cms/items/:id", cms.deleteAdminItem);
+router.get("/cms/applications", cms.listApplications);
+router.patch("/cms/applications/:id/status", cms.updateApplicationStatus);
+router.delete("/cms/applications/:id", cms.deleteApplication);
 
 module.exports = router;

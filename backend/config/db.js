@@ -11,6 +11,7 @@ async function connectDB(uri) {
       // Ensure default 100% OFF listing coupon (FREE100) exists
       try {
         await require("../controllers/coupon.controller").ensureDefaultCoupon();
+        await require("../config/cmsDefaults").ensureCmsDefaults();
       } catch {
         // Safe to ignore
       }

@@ -1,16 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 
+const DEFAULT_CONTACT = {
+  heading: "Contact our team",
+  subheading: "Reach out regarding project listings, investor onboarding, bidding support, or partnerships.",
+  email: "support@investorally.cv",
+  phone: "+91 98765 43210",
+  address: "Bengaluru, Karnataka, India",
+  hours: "Mon – Sat · 9:30 AM – 6:30 PM IST",
+};
+
 export default function ContactPage() {
+  const [info, setInfo] = useState(DEFAULT_CONTACT);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetch(`${API_URL}/cms/pages/contact`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => {
+        if (p?.data?.content) {
+          setInfo({ ...DEFAULT_CONTACT, ...p.data.content });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -50,43 +72,75 @@ export default function ContactPage() {
   return (
     <main className="min-h-screen bg-slate-50">
       <PublicNav />
-      <section className="mx-auto max-w-3xl px-5 py-16 md:px-8">
+      <section className="mx-auto max-w-6xl px-5 py-14 md:px-8 md:py-16">
         <p className="text-sm font-semibold text-emerald-700">Investor Ally</p>
-        <h1 className="mt-2 text-4xl font-semibold text-slate-950">Contact our team</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Reach out regarding project listings, investor onboarding, bidding support, or partnerships.
-        </p>
+        <h1 className="mt-2 text-3xl font-bold text-slate-950 sm:text-4xl">{info.heading}</h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-600">{info.subheading}</p>
 
-        {sent ? (
-          <div className="mt-8 rounded-3xl border border-emerald-200 bg-white p-10 text-center shadow-sm">
-            <TiltIcon iconName="CheckCircle2" variant="emerald" float size={30} className="mx-auto h-16 w-16" />
-            <h2 className="mt-4 text-2xl font-semibold text-slate-950">Message Received</h2>
-            <p className="mt-2 text-sm text-slate-600">Thank you for reaching out. Our team will follow up shortly.</p>
-            <button onClick={() => setSent(false)} className="mt-6 rounded-full bg-slate-950 px-6 py-2.5 text-sm font-semibold text-white">
-              Send Another Inquiry
-            </button>
+        <div className="mt-10 grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+          {/* CMS-managed Business Contact Details */}
+          <div className="space-y-4">
+            {[
+              { icon: Mail, label: "Support Email", value: info.email, href: `mailto:${info.email}` },
+              { icon: Phone, label: "Phone / Support Line", value: info.phone, href: `tel:${String(info.phone || "").replace(/\s+/g, "")}` },
+              { icon: MapPin, label: "Business Address", value: info.address },
+              { icon: Clock, label: "Support Hours", value: info.hours },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.label} className="flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <Icon size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {item.label}
+                    </p>
+                    {item.href ? (
+                      <a href={item.href} className="mt-0.5 block break-all text-sm font-semibold text-slate-950 hover:text-indigo-600">
+                        {item.value}
+                      </a>
+                    ) : (
+                      <p className="mt-0.5 text-sm font-semibold text-slate-950">{item.value}</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-8 grid gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <input name="name" required placeholder="Full Name *" className="h-12 rounded-xl border border-slate-200 px-4 text-sm" />
-              <input name="email" required type="email" placeholder="Email Address *" className="h-12 rounded-xl border border-slate-200 px-4 text-sm" />
+
+          {/* Existing Inquiry Form (Connected to /admin/inquiries) */}
+          {sent ? (
+            <div className="rounded-3xl border border-emerald-200 bg-white p-10 text-center shadow-sm">
+              <TiltIcon iconName="CheckCircle2" variant="emerald" float size={30} className="mx-auto h-16 w-16" />
+              <h2 className="mt-4 text-2xl font-semibold text-slate-950">Message Received</h2>
+              <p className="mt-2 text-sm text-slate-600">Thank you for reaching out. Our team will follow up shortly.</p>
+              <button onClick={() => setSent(false)} className="mt-6 rounded-full bg-slate-950 px-6 py-2.5 text-sm font-semibold text-white">
+                Send Another Inquiry
+              </button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <select name="inquiryType" className="h-12 rounded-xl border border-slate-200 px-3 text-sm">
-                <option value="General">General Inquiry</option>
-                <option value="Project Listing">Project Listing</option>
-                <option value="Global Investor Partnership">Investor Partnership</option>
-              </select>
-              <input name="organization" placeholder="Startup / Fund Name" className="h-12 rounded-xl border border-slate-200 px-4 text-sm" />
-            </div>
-            <textarea name="message" required rows="5" placeholder="How can we help?" className="rounded-xl border border-slate-200 p-4 text-sm" />
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={submitting} className="h-12 rounded-xl bg-slate-950 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-              {submitting ? "Sending..." : "Send Message"}
-            </button>
-          </form>
-        )}
+          ) : (
+            <form onSubmit={handleSubmit} className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <input name="name" required placeholder="Full Name *" className="h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" />
+                <input name="email" required type="email" placeholder="Email Address *" className="h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <select name="inquiryType" className="h-12 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-500">
+                  <option value="General">General Inquiry</option>
+                  <option value="Project Listing">Project Listing</option>
+                  <option value="Global Investor Partnership">Investor Partnership</option>
+                </select>
+                <input name="organization" placeholder="Startup / Fund Name" className="h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <textarea name="message" required rows="5" placeholder="How can we help?" className="rounded-xl border border-slate-200 p-4 text-sm outline-none focus:border-indigo-500" />
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              <button disabled={submitting} className="vuronix-gradient-btn h-12 rounded-xl text-sm font-semibold text-white disabled:opacity-60">
+                {submitting ? "Sending..." : "Send Message →"}
+              </button>
+            </form>
+          )}
+        </div>
       </section>
       <PublicFooter />
     </main>

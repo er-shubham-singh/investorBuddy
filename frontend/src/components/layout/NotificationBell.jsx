@@ -12,7 +12,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/Loader";
+import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
+import { enableFirebasePushNotifications, isPushSupportedClient } from "@/lib/firebasePush";
 
 function getNotificationStyle(type, meta) {
   if (type === "outbid") {
@@ -93,6 +95,8 @@ export default function NotificationBell({ className = "" }) {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [pushState, setPushState] = useState("idle"); // "idle" | "enabled" | "enabling"
+  const [canOfferPush, setCanOfferPush] = useState(false);
   const ref = useRef(null);
 
   async function loadNotifications(silent = false) {
@@ -112,9 +116,112 @@ export default function NotificationBell({ className = "" }) {
 
   useEffect(() => {
     loadNotifications(true);
+    if (isPushSupportedClient()) {
+      setCanOfferPush(true);
+      if (typeof window !== "undefined" && window.Notification?.permission === "granted") {
+        setPushState("enabled");
+      }
+    }
+
+    // Real-time SSE stream (works instantly without push permission; Bearer token safe!)
+    const abortController = new AbortController();
+    let reconnectTimer = null;
+    let active = true;
+
+    async function connectStream() {
+      try {
+        const res = await fetch(`${API_URL}/notifications/stream`, {
+          credentials: "include",
+          signal: abortController.signal,
+          headers: { Accept: "text/event-stream" },
+        });
+        if (!res.ok || !res.body) return;
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (active) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop() || "";
+
+          for (const chunk of chunks) {
+            const lines = chunk.split("\n");
+            let eventName = "message";
+            let dataLine = "";
+            for (const line of lines) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+            }
+            if (eventName === "notification" && dataLine) {
+              try {
+                const incoming = JSON.parse(dataLine);
+                setItems((prev) => {
+                  if (prev.some((x) => x._id === incoming._id)) return prev;
+                  return [incoming, ...prev].slice(0, 20);
+                });
+                setUnreadCount((c) => c + 1);
+
+                const toastFn =
+                  incoming.type === "project_rejected" || incoming.type === "outbid"
+                    ? toast.warning
+                    : incoming.type === "project_approved" || incoming.type === "payment_success"
+                      ? toast.success
+                      : toast.info;
+
+                toastFn(incoming.message, {
+                  title: incoming.title || "New Notification",
+                  duration: 6500,
+                  action: incoming.link
+                    ? {
+                        label: "Open →",
+                        onClick: () => {
+                          window.location.href = incoming.link;
+                        },
+                      }
+                    : undefined,
+                });
+              } catch {
+                // ignore malformed SSE chunk
+              }
+            }
+          }
+        }
+      } catch {
+        if (active && !abortController.signal.aborted) {
+          reconnectTimer = setTimeout(connectStream, 8000);
+        }
+      }
+    }
+
+    connectStream();
     const interval = setInterval(() => loadNotifications(true), 30000);
-    return () => clearInterval(interval);
+
+    return () => {
+      active = false;
+      abortController.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearInterval(interval);
+    };
   }, []);
+
+  async function handleEnablePush() {
+    setPushState("enabling");
+    try {
+      await enableFirebasePushNotifications();
+      setPushState("enabled");
+      toast.success("Firebase browser push notifications enabled!", {
+        title: "Push Alerts Active",
+      });
+    } catch (err) {
+      setPushState("idle");
+      toast.error(err.message || "Could not enable push alerts.");
+    }
+  }
 
   useEffect(() => {
     function handleOutside(event) {
@@ -207,6 +314,28 @@ export default function NotificationBell({ className = "" }) {
                 </button>
               )}
             </div>
+
+            {canOfferPush && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2">
+                <span className="text-[10px] font-medium text-slate-600">
+                  {pushState === "enabled" ? "Browser push alerts active" : "Get live alerts via Firebase"}
+                </span>
+                {pushState === "enabled" ? (
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Active
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pushState === "enabling"}
+                    onClick={handleEnablePush}
+                    className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {pushState === "enabling" ? "Enabling..." : "Enable Push"}
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Filter Pills */}
             <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-100 p-1">

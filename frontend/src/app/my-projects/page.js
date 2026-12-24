@@ -299,8 +299,24 @@ export default function MyProjectsPage() {
                           </div>
                         </div>
 
-                        {/* Status Helper Note */}
-                        <p className="mt-2 text-xs text-slate-500">{statusMeta.note}</p>
+                        {/* Status Helper Note / Prominent Admin Feedback */}
+                        {project.adminReviewNote && project.status === "rejected" ? (
+                          <div className="mt-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-xs text-red-900">
+                            <p className="font-bold">Admin Feedback — Please Fix &amp; Resubmit:</p>
+                            <p className="mt-0.5 leading-relaxed text-red-800">{project.adminReviewNote}</p>
+                            {Array.isArray(project.flaggedFields) && project.flaggedFields.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {project.flaggedFields.map((f) => (
+                                  <span key={f} className="rounded-full border border-red-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                                    {f}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-xs text-slate-500">{statusMeta.note}</p>
+                        )}
 
                         {/* Description */}
                         {(project.tagline || project.shortDescription) && (
