@@ -5,7 +5,14 @@ exports.list = async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 18, 1), 50);
   const filter = {};
   if (req.query.industry) filter.industries = req.query.industry;
-  if (req.query.type) filter.type = req.query.type;
+  if (req.query.type) {
+    const types = String(req.query.type)
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (types.length === 1) filter.type = types[0];
+    else if (types.length > 1) filter.type = { $in: types };
+  }
   if (req.query.stage) filter.stages = req.query.stage;
   if (req.query.lifecycleStage) filter.focusLifecycleStages = req.query.lifecycleStage;
   if (req.query.region) filter.geographicPreferences = req.query.region;

@@ -165,9 +165,16 @@ exports.register = async (req, res) => {
     }
   }
 
-  // Strictly allow only "user" or "investor" on public registration (never admin/founder/cofounder)
+  // Strictly allow only "user", "investor", "consultant", or "client" on public registration (never admin/founder/cofounder)
   const requested = String(accountType || role || "user").toLowerCase();
-  const safeRole = requested === "investor" ? "investor" : "user";
+  const safeRole =
+    requested === "investor"
+      ? "investor"
+      : requested === "consultant"
+        ? "consultant"
+        : requested === "client"
+          ? "client"
+          : "user";
   const userData = {
     name: cleanName,
     password,
@@ -256,7 +263,14 @@ exports.firebaseLogin = async (req, res) => {
     }
 
     const requested = String(accountType || "user").toLowerCase();
-    const safeNewRole = requested === "investor" ? "investor" : "user";
+    const safeNewRole =
+      requested === "investor"
+        ? "investor"
+        : requested === "consultant"
+          ? "consultant"
+          : requested === "client"
+            ? "client"
+            : "user";
 
     let user = await User.findOne({ $or: [{ firebaseUid: decoded.sub }, { email }] });
     const signInProvider = decoded.firebase?.sign_in_provider || "firebase";

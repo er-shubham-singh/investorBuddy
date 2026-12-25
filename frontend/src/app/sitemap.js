@@ -5,6 +5,7 @@ export default function sitemap() {
     "",
     "/startups",
     "/investors",
+    "/consultancy",
     "/pricing",
     "/about",
     "/services",

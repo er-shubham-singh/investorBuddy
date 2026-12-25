@@ -11,6 +11,8 @@ const coupons = require("../controllers/coupon.controller");
 const cms = require("../controllers/cms.controller");
 const notifications = require("../controllers/notification.controller");
 const monitoring = require("../controllers/monitoring.controller");
+const consultancy = require("../controllers/consultancy.controller");
+const payout = require("../controllers/payout.controller");
 
 router.use(protect, authorize("admin"));
 router.get("/dashboard", admin.dashboard);
@@ -53,5 +55,11 @@ router.get("/monitoring/overview", monitoring.adminOverview);
 router.get("/monitoring/export", monitoring.exportReportCsv);
 router.patch("/monitoring/feedback/:id", monitoring.updateFeedbackStatus);
 router.delete("/monitoring/events/:id", monitoring.deleteEvent);
+router.get("/consultants", consultancy.adminList);
+router.patch("/consultants/:id/status", consultancy.adminUpdateStatus);
+router.delete("/consultants/:id", consultancy.adminDelete);
+router.get("/payouts/overview", payout.adminOverview);
+router.post("/payouts", payout.adminCreatePayout);
+router.patch("/payouts/:id", payout.adminProcessPayout);
 
 module.exports = router;

@@ -1,9 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Moon, Sun, User, Briefcase } from "lucide-react";
+import {
+  Briefcase,
+  ChevronDown,
+  LogIn,
+  LogOut,
+  Moon,
+  Rocket,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  User,
+  UserPlus,
+} from "lucide-react";
 import TiltIcon from "@/components/ui/TiltIcon";
 import NotificationBell from "@/components/layout/NotificationBell";
 import { API_URL } from "@/lib/config";
@@ -12,8 +24,9 @@ import { signOutFirebase } from "@/lib/firebase";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/startups", label: "Startups" },
+  { href: "/consultancy", label: "Explore Consultants" },
   { href: "/submit-startup", label: "Add Project" },
-  { href: "/pricing", label: "Pricing" },
+  { href: "/pricing", label: "Pricing", hideOnCompact: true },
   { href: "/investors", label: "Investors", hideOnCompact: true },
   { href: "/about", label: "About", hideOnCompact: true },
 ];
@@ -21,6 +34,8 @@ const navLinks = [
 export default function PublicNav() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const [user, setUser] = useState(null);
   const [myProjectCount, setMyProjectCount] = useState(0);
   const [dark, setDark] = useState(false);
@@ -60,6 +75,27 @@ export default function PublicNav() {
         }
       })
       .catch(() => {});
+  }, [pathname]);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -155,88 +191,225 @@ export default function PublicNav() {
               )}
             </div>
 
-            {/* Right Controls: ALWAYS-visible View Toggle (User | Investor), Bell, Theme, Auth */}
+            {/* Right Controls: Notification Bell, Theme, and Compact Account/Panels Dropdown Icon */}
             <div className="hidden shrink-0 items-center gap-2 md:flex">
-              {user?.role !== "admin" && (
-                <div
-                  role="tablist"
-                  aria-label="Switch panel view"
-                  className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100/90 p-0.5"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={isUserView}
-                    onClick={() => switchView("user")}
-                    className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition ${
-                      isUserView
-                        ? "bg-white text-slate-950 shadow-sm"
-                        : "text-slate-600 hover:text-slate-950"
-                    }`}
-                  >
-                    <User size={12} /> Startup View
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={!isUserView}
-                    onClick={() => switchView("investor")}
-                    className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition ${
-                      !isUserView
-                        ? "vuronix-gradient-btn text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-950"
-                    }`}
-                  >
-                    <Briefcase size={12} /> Investor View
-                  </button>
-                </div>
-              )}
-
               {user && <NotificationBell />}
 
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label="Toggle color theme"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
               >
                 {dark ? <Sun size={16} /> : <Moon size={16} />}
               </button>
 
-              {user ? (
-                <>
-                  {user.role === "admin" && (
-                    <Link
-                      href="/admin"
-                      className="vuronix-gradient-btn inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5"
-                    >
-                      Admin Console →
-                    </Link>
-                  )}
-                  <button
-                    onClick={handleLogout}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                  >
-                    Log out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="shrink-0 whitespace-nowrap px-2 text-[13px] font-medium text-slate-600 transition hover:text-indigo-600"
-                  >
-                    Log in
-                  </Link>
-                  <Link
-                    href="/register"
-                    className="vuronix-gradient-btn inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-white transition hover:-translate-y-0.5"
-                  >
-                    <span>Get Started</span>
-                    <TiltIcon iconName="ArrowRight" size={14} />
-                  </Link>
-                </>
+              {!user && (
+                <Link
+                  href="/register"
+                  className="vuronix-gradient-btn inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-white transition hover:-translate-y-0.5"
+                >
+                  <span>Get Started</span>
+                  <TiltIcon iconName="ArrowRight" size={14} />
+                </Link>
               )}
+
+              {/* Compact Icon Dropdown for Startup View, Investor View, Consultancy & Login */}
+              <div ref={menuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open panels and account menu"
+                  className={`inline-flex h-9 items-center gap-1 rounded-full border pl-1.5 pr-2 transition ${
+                    menuOpen
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm"
+                      : "border-slate-200 bg-slate-50/90 text-slate-700 hover:border-indigo-300 hover:bg-white"
+                  }`}
+                >
+                  {user ? (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-emerald-500 text-[11px] font-bold text-white">
+                      {user.name?.charAt(0)?.toUpperCase() || "U"}
+                    </span>
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white">
+                      <User size={13} />
+                    </span>
+                  )}
+                  <ChevronDown
+                    size={13}
+                    className={`transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    className="vuronix-surface absolute right-0 top-12 z-[80] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)]"
+                  >
+                    {user && (
+                      <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+                        <p className="truncate text-xs font-bold text-slate-950">{user.name}</p>
+                        <p className="truncate text-[11px] text-slate-500">{user.email || user.phone}</p>
+                      </div>
+                    )}
+
+                    <div className="p-2">
+                      <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Switch Workspace
+                      </p>
+
+                      {user?.role !== "admin" && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              switchView("user");
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
+                          >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                              <Rocket size={14} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block leading-tight">Startup View</span>
+                              <span className="block text-[10px] font-normal text-slate-500">
+                                Profile &amp; submitted projects
+                              </span>
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              switchView("investor");
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50 hover:text-emerald-700"
+                          >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                              <Briefcase size={14} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block leading-tight">Investor View</span>
+                              <span className="block text-[10px] font-normal text-slate-500">
+                                Bids, portfolio &amp; alerts
+                              </span>
+                            </span>
+                          </button>
+                        </>
+                      )}
+
+                      <Link
+                        href="/consultancy"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-sky-50 hover:text-sky-700"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                          <Sparkles size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block leading-tight">Explore Consultants</span>
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            Experts &amp; hourly booking
+                          </span>
+                        </span>
+                      </Link>
+
+                      <Link
+                        href="/consultancy-panel"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50 hover:text-emerald-700"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                          <User size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block leading-tight">Consultants Dashboard</span>
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            Slots, earnings &amp; payouts
+                          </span>
+                        </span>
+                      </Link>
+
+                      <Link
+                        href="/client-panel"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                          <User size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block leading-tight">User Panel (Bookings)</span>
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            Meetings, links &amp; chat
+                          </span>
+                        </span>
+                      </Link>
+
+                      {user?.role === "admin" && (
+                        <Link
+                          href="/admin"
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-amber-50 hover:text-amber-800"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                            <ShieldCheck size={14} />
+                          </span>
+                          <span>Admin Console</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="border-t border-slate-100 p-2">
+                      {user ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            handleLogout();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                          <LogOut size={14} />
+                          <span>Log out</span>
+                        </button>
+                      ) : (
+                        <div className="space-y-1">
+                          <Link
+                            href="/login"
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-100"
+                          >
+                            <LogIn size={14} className="text-indigo-600" />
+                            <span>Log in</span>
+                          </Link>
+                          <Link
+                            href="/register"
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50"
+                          >
+                            <UserPlus size={14} />
+                            <span>Create Account</span>
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Mobile Controls */}
@@ -288,25 +461,31 @@ export default function PublicNav() {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
               {user?.role !== "admin" && (
-                <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
+                <div className="mb-4 grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => switchView("user")}
-                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
-                      isUserView ? "bg-white text-slate-950 shadow-sm" : "text-slate-600"
-                    }`}
+                    className="flex flex-col items-center gap-1 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-2 py-2.5 text-[11px] font-semibold text-indigo-800"
                   >
-                    <User size={14} /> Startup View
+                    <Rocket size={16} />
+                    <span>Startup</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => switchView("investor")}
-                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
-                      !isUserView ? "vuronix-gradient-btn text-white" : "text-slate-600"
-                    }`}
+                    className="flex flex-col items-center gap-1 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-2 py-2.5 text-[11px] font-semibold text-emerald-800"
                   >
-                    <Briefcase size={14} /> Investor View
+                    <Briefcase size={16} />
+                    <span>Investor</span>
                   </button>
+                  <Link
+                    href="/consultancy"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex flex-col items-center gap-1 rounded-2xl border border-sky-200 bg-sky-50/70 px-2 py-2.5 text-[11px] font-semibold text-sky-800"
+                  >
+                    <Sparkles size={16} />
+                    <span>Consult</span>
+                  </Link>
                 </div>
               )}
 

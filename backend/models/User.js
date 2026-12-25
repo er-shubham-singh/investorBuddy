@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema({
   password: { type: String, minlength: 8, select: false },
   firebaseUid: { type: String, unique: true, sparse: true, index: true },
   authProvider: { type: String, enum: ["local", "firebase", "google"], default: "local" },
-  role: { type: String, enum: ["user", "investor", "founder", "cofounder", "admin"], default: "user" },
+  role: { type: String, enum: ["user", "investor", "founder", "cofounder", "consultant", "client", "admin"], default: "user" },
   status: { type: String, enum: ["active", "pending", "suspended"], default: "active" },
   avatar: String,
   phone: { type: String, trim: true, default: "" },
@@ -28,6 +28,13 @@ const userSchema = new mongoose.Schema({
   lastLoginAt: { type: Date, default: null },
   lastLoginProvider: { type: String, trim: true, default: "" },
   fcmTokens: { type: [String], default: [] },
+  payoutDetails: {
+    upiId: { type: String, trim: true, default: "" },
+    accountHolder: { type: String, trim: true, default: "" },
+    accountNumber: { type: String, trim: true, default: "" },
+    ifscCode: { type: String, trim: true, uppercase: true, default: "" },
+    bankName: { type: String, trim: true, default: "" },
+  },
 }, { timestamps: true });
 
 userSchema.pre("save", async function () {

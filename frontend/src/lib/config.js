@@ -47,9 +47,83 @@ export const LEADERSHIP_ROLES = [
   { value: "HOD", label: "HOD (Head of Design / Dept.)", shortLabel: "HOD" },
 ];
 
+export const INVESTOR_TYPE_GROUPS = [
+  {
+    group: "Early-Stage & Individual",
+    types: [
+      "Angel Investor",
+      "Super Angel",
+      "Angel Network",
+      "Syndicate",
+      "Friends & Family",
+    ],
+  },
+  {
+    group: "Institutional & Venture Funds",
+    types: [
+      "VC Firm",
+      "Micro VC",
+      "Growth Equity",
+      "Private Equity (PE)",
+      "Hedge Fund",
+      "Sovereign Wealth Fund",
+    ],
+  },
+  {
+    group: "Corporate & Strategic",
+    types: [
+      "Corporate Investor",
+      "Corporate VC (CVC)",
+      "Strategic Investor",
+    ],
+  },
+  {
+    group: "Wealth & Allocators",
+    types: [
+      "Family Office",
+      "Endowment / Foundation",
+      "Pension Fund",
+      "Fund of Funds",
+    ],
+  },
+  {
+    group: "Ecosystem & Alternative Capital",
+    types: [
+      "Accelerator / Incubator",
+      "Venture Studio",
+      "Crowdfunding Platform",
+      "Venture Debt",
+      "Revenue-Based Financing (RBF)",
+      "Impact Investor",
+      "Government / Grant Agency",
+      "Bank / NBFC",
+    ],
+  },
+];
+
+export const INVESTOR_TYPES = INVESTOR_TYPE_GROUPS.flatMap((g) => g.types);
+
+export const CONSULTANCY_DOMAINS = [
+  "Fundraising & Pitch Strategy",
+  "Technology & Architecture",
+  "AI / ML & Data Science",
+  "Marketing & Growth",
+  "Product Management",
+  "UI/UX & Design",
+  "Legal & Compliance",
+  "CA, Tax & Finance",
+  "Sales & GTM",
+  "Operations & Supply Chain",
+  "HR & Talent",
+  "Business Strategy",
+  "Other",
+];
+
 export function getPanelRouteForRole(role) {
   if (role === "admin") return "/admin";
   if (role === "investor") return "/investor-panel";
+  if (role === "consultant") return "/consultancy-panel";
+  if (role === "client") return "/client-panel";
   return "/user-panel";
 }
 

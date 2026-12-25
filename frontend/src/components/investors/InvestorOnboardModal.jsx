@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import TiltIcon from "@/components/ui/TiltIcon";
-import { API_URL, INDUSTRIES, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
+import { API_URL, INDUSTRIES, INVESTOR_TYPE_GROUPS, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
 
 export default function InvestorOnboardModal() {
   const [open, setOpen] = useState(false);
@@ -140,16 +140,18 @@ export default function InvestorOnboardModal() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <input name="name" required defaultValue={user?.name || ""} placeholder="Investor / Firm Name *" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
                     <select name="type" className="h-11 rounded-xl border border-slate-200 px-3 text-sm">
-                      <option>Angel Investor</option>
-                      <option>VC Firm</option>
-                      <option>Family Office</option>
-                      <option>Corporate Investor</option>
-                      <option>Syndicate</option>
+                      {INVESTOR_TYPE_GROUPS.map((grp) => (
+                        <optgroup key={grp.group} label={grp.group}>
+                          {grp.types.map((t) => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </optgroup>
+                      ))}
                     </select>
                     <input name="location" required placeholder="Primary City & Country *" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                    <input name="regions" defaultValue="Global, India, Europe, North America" placeholder="Target Regions (comma separated)" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                    <input name="minTicket" type="number" defaultValue={25000} placeholder="Min Ticket USD" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                    <input name="maxTicket" type="number" defaultValue={1000000} placeholder="Max Ticket USD" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
+                    <input name="regions" defaultValue="India, Global" placeholder="Target Regions (comma separated)" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
+                    <input name="minTicket" type="number" defaultValue={25000} placeholder="Min Ticket (₹ INR)" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
+                    <input name="maxTicket" type="number" defaultValue={1000000} placeholder="Max Ticket (₹ INR)" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
                   </div>
 
                   <div>

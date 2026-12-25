@@ -57,6 +57,8 @@ export default function AdminLayout({ children }) {
     { href: "/admin/approvals", label: "Approvals", icon: "CheckCircle2" },
     { href: "/admin/projects", label: "Startups", icon: "FolderKanban" },
     { href: "/admin/investors", label: "Investors", icon: "Briefcase" },
+    { href: "/admin/consultants", label: "Consultancy", icon: "Sparkles" },
+    { href: "/admin/payouts", label: "Payouts", icon: "CircleDollarSign" },
     { href: "/admin/users", label: "Users", icon: "Users" },
     { href: "/admin/coupons", label: "Coupons", icon: "Ticket" },
     { href: "/admin/cms", label: "Site CMS", icon: "FileText" },
@@ -99,11 +101,11 @@ export default function AdminLayout({ children }) {
             </div>
           )}
 
-          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-3 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">
+          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-2.5 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">
             {nav.map((item) => (
               <Link
                 key={item.href}
-                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-2.5 md:py-1.5 md:text-[13px]"
+                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-2.5 md:py-1 md:text-[12.5px]"
                 href={item.href}
               >
                 <span className="flex items-center gap-2 md:gap-3">

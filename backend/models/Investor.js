@@ -1,8 +1,42 @@
 const mongoose = require("mongoose");
+const INVESTOR_TYPES = [
+  // Early-Stage & Individual
+  "Angel Investor",
+  "Super Angel",
+  "Angel Network",
+  "Syndicate",
+  "Friends & Family",
+  // Institutional & Venture Funds
+  "VC Firm",
+  "Micro VC",
+  "Growth Equity",
+  "Private Equity (PE)",
+  "Hedge Fund",
+  "Sovereign Wealth Fund",
+  // Corporate & Strategic
+  "Corporate Investor",
+  "Corporate VC (CVC)",
+  "Strategic Investor",
+  // Wealth & Institutional Allocators
+  "Family Office",
+  "Endowment / Foundation",
+  "Pension Fund",
+  "Fund of Funds",
+  // Ecosystem & Alternative Capital
+  "Accelerator / Incubator",
+  "Venture Studio",
+  "Crowdfunding Platform",
+  "Venture Debt",
+  "Revenue-Based Financing (RBF)",
+  "Impact Investor",
+  "Government / Grant Agency",
+  "Bank / NBFC",
+];
+
 const investorSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   name: { type: String, required: true, trim: true },
-  type: { type: String, enum: ["Angel Investor", "VC Firm", "Corporate Investor", "Family Office", "Syndicate"], default: "Angel Investor" },
+  type: { type: String, enum: INVESTOR_TYPES, default: "Angel Investor" },
   photo: String,
   companyLogo: String,
   bio: String,

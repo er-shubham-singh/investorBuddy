@@ -52,10 +52,11 @@ import {
   X,
 } from "lucide-react";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
+import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import NotificationBell from "@/components/layout/NotificationBell";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
-import { API_URL, BID_TYPES, INDUSTRIES, LIFECYCLE_STAGES } from "@/lib/config";
+import { API_URL, BID_TYPES, INDUSTRIES, INVESTOR_TYPE_GROUPS, LIFECYCLE_STAGES } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
 import {
   formatBidderCount,
@@ -770,51 +771,9 @@ export default function DashboardPage() {
     );
   }
 
-  // Strict separation: Startup accounts cannot open Investor Panel without logging in as Investor
-  if (user.role !== "investor" && user.role !== "admin") {
-    return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-5 py-10">
-        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl">
-          <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 to-orange-500" />
-          <div className="p-8 text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-600">
-              <Lock size={24} />
-            </span>
-            <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
-              Investor Account Required
-            </span>
-            <h1 className="mt-3 text-2xl font-bold text-slate-950">
-              Log in as Investor to Access
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              You are currently signed in as a <strong>Startup</strong> account ({user.email || user.phone}). Startup View and Investor View are kept strictly separate.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOutFirebase();
-                  await fetch(`${API_URL}/auth/logout`, {
-                    method: "POST",
-                    credentials: "include",
-                  }).catch(() => {});
-                  window.location.href = "/login?mode=investor&next=/investor-panel";
-                }}
-                className="vuronix-gradient-btn inline-flex h-11 items-center justify-center rounded-full px-6 text-sm font-semibold text-white"
-              >
-                Log in as Investor →
-              </button>
-              <Link
-                href="/user-panel"
-                className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Back to Startup View
-              </Link>
-            </div>
-          </div>
-        </div>
-      </main>
-    );
+  // Strict separation: only Investor accounts can open Investor Panel
+  if (user.role !== "investor") {
+    return <PanelAccessGate user={user} requiredRole="investor" targetPath="/investor-panel" />;
   }
 
   const tabs = [
@@ -2178,11 +2137,13 @@ export default function DashboardPage() {
                           defaultValue={investorProfile?.type || "Angel Investor"}
                           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                         >
-                          <option>Angel Investor</option>
-                          <option>VC Firm</option>
-                          <option>Family Office</option>
-                          <option>Corporate Investor</option>
-                          <option>Syndicate</option>
+                          {INVESTOR_TYPE_GROUPS.map((grp) => (
+                            <optgroup key={grp.group} label={grp.group}>
+                              {grp.types.map((t) => (
+                                <option key={t} value={t}>{t}</option>
+                              ))}
+                            </optgroup>
+                          ))}
                         </select>
                       </div>
 

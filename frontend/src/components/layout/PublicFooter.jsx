@@ -3,68 +3,69 @@ import TiltIcon from "@/components/ui/TiltIcon";
 
 export default function PublicFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="ia-forest-footer border-t border-[#d7dec9] bg-[#eef1e8] text-[#1d352c]">
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-teal-400 p-[2px] shadow-sm">
-                <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-slate-900">
-                  <TiltIcon iconName="Building2" size={15} className="text-indigo-700" />
-                </span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#c8d4b4] bg-white/75 backdrop-blur-md">
+                <TiltIcon iconName="Building2" size={16} className="text-[#123c30]" />
               </span>
-              <p className="vuronix-gradient-text font-extrabold tracking-tight">INVESTOR ALLY</p>
+              <p className="font-extrabold tracking-tight text-[#0a2e24]">INVESTOR ALLY</p>
             </div>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">
-              Independent venture discovery and bidding platform connecting ambitious startups across Pre-Seed, Seed, and growth stages with verified investors.
+            <p className="mt-3 max-w-sm text-sm leading-6 text-[#445c52]">
+              Independent venture discovery, investor bidding, and expert consultancy platform connecting startups across every stage with verified capital.
             </p>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Marketplace</p>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/startups" className="hover:text-indigo-600">All Projects</Link>
-              <Link href="/investors" className="hover:text-indigo-600">Investors</Link>
-              <Link href="/submit-startup" className="hover:text-indigo-600">Add Project</Link>
-              <Link href="/my-projects" className="hover:text-indigo-600">My Projects</Link>
-              <Link href="/pricing" className="hover:text-indigo-600">Pricing</Link>
+            <p className="text-sm font-semibold text-[#0a2e24]">Marketplace</p>
+            <div className="mt-3 flex flex-col gap-2 text-sm text-[#445c52]">
+              <Link href="/startups" className="transition hover:text-[#0a2e24]">All Projects</Link>
+              <Link href="/investors" className="transition hover:text-[#0a2e24]">Investors</Link>
+              <Link href="/consultancy" className="transition hover:text-[#0a2e24]">Explore Consultants</Link>
+              <Link href="/consultancy-panel" className="transition hover:text-[#0a2e24]">Consultants Dashboard</Link>
+              <Link href="/submit-startup" className="transition hover:text-[#0a2e24]">Add Project</Link>
+              <Link href="/my-projects" className="transition hover:text-[#0a2e24]">My Projects</Link>
+              <Link href="/pricing" className="transition hover:text-[#0a2e24]">Pricing</Link>
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Company</p>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/about" className="hover:text-indigo-600">About Us</Link>
-              <Link href="/services" className="hover:text-indigo-600">Services</Link>
-              <Link href="/partners" className="hover:text-indigo-600">Clients &amp; Partners</Link>
-              <Link href="/careers" className="hover:text-indigo-600">Careers</Link>
-              <Link href="/contact" className="font-medium text-indigo-600 hover:underline">Contact Us</Link>
+            <p className="text-sm font-semibold text-[#0a2e24]">Company</p>
+            <div className="mt-3 flex flex-col gap-2 text-sm text-[#445c52]">
+              <Link href="/about" className="transition hover:text-[#0a2e24]">About Us</Link>
+              <Link href="/services" className="transition hover:text-[#0a2e24]">Services</Link>
+              <Link href="/partners" className="transition hover:text-[#0a2e24]">Clients &amp; Partners</Link>
+              <Link href="/careers" className="transition hover:text-[#0a2e24]">Careers</Link>
+              <Link href="/contact" className="font-medium text-[#123c30] hover:underline">Contact Us</Link>
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Resources</p>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/blog" className="hover:text-indigo-600">Blog &amp; Insights</Link>
-              <Link href="/testimonials" className="hover:text-indigo-600">Testimonials</Link>
-              <Link href="/faqs" className="hover:text-indigo-600">FAQs</Link>
-              <Link href="/privacy" className="hover:text-indigo-600">Privacy Policy</Link>
-              <Link href="/terms" className="hover:text-indigo-600">Terms of Service</Link>
+            <p className="text-sm font-semibold text-[#0a2e24]">Resources</p>
+            <div className="mt-3 flex flex-col gap-2 text-sm text-[#445c52]">
+              <Link href="/blog" className="transition hover:text-[#0a2e24]">Blog &amp; Insights</Link>
+              <Link href="/testimonials" className="transition hover:text-[#0a2e24]">Testimonials</Link>
+              <Link href="/faqs" className="transition hover:text-[#0a2e24]">FAQs</Link>
+              <Link href="/privacy" className="transition hover:text-[#0a2e24]">Privacy Policy</Link>
+              <Link href="/terms" className="transition hover:text-[#0a2e24]">Terms of Service</Link>
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Account</p>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-slate-500">
-              <Link href="/login" className="hover:text-indigo-600">Sign In</Link>
-              <Link href="/register" className="hover:text-indigo-600">Create Account</Link>
-              <Link href="/user-panel" className="hover:text-indigo-600">Startup Panel</Link>
-              <Link href="/investor-panel" className="hover:text-indigo-600">Investor Panel</Link>
-              <Link href="/admin" className="hover:text-indigo-600">Admin Console</Link>
+            <p className="text-sm font-semibold text-[#0a2e24]">Account</p>
+            <div className="mt-3 flex flex-col gap-2 text-sm text-[#445c52]">
+              <Link href="/login" className="transition hover:text-[#0a2e24]">Sign In</Link>
+              <Link href="/register" className="transition hover:text-[#0a2e24]">Create Account</Link>
+              <Link href="/user-panel" className="transition hover:text-[#0a2e24]">Startup Panel</Link>
+              <Link href="/investor-panel" className="transition hover:text-[#0a2e24]">Investor Panel</Link>
+              <Link href="/consultancy-panel" className="transition hover:text-[#0a2e24]">Consultants Dashboard</Link>
+              <Link href="/admin" className="transition hover:text-[#0a2e24]">Admin Console</Link>
             </div>
           </div>
         </div>
-        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-[#d7dec9] pt-6 text-xs text-[#546d62] sm:flex-row">
           <span>© 2026 Investor Ally. All rights reserved.</span>
           <div className="flex flex-wrap gap-4">
-            <Link href="/privacy" className="hover:text-slate-700">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-slate-700">Terms of Service</Link>
+            <Link href="/privacy" className="hover:text-[#0a2e24]">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-[#0a2e24]">Terms of Service</Link>
           </div>
         </div>
       </div>

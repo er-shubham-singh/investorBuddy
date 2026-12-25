@@ -847,3 +847,620 @@ html.dark .text-amber-600 {
     transition-duration: .01ms !important;
   }
 }
+
+/* ============================================================================
+   TRIAL THEME: Deep Forest Green (#0A2E24) + Warm Ivory (#FAF8F4) + Soft Sage (#DCE4C9)
+   To revert back to the original Blue/Indigo/Emerald theme, simply remove this block
+   and revert PublicFooter.jsx.
+   ============================================================================ */
+html:not(.dark) {
+  --background: #faf8f4;
+  --foreground: #12211c;
+  --icon-accent: #1d5744;
+  --forest-950: #061f18;
+  --forest-900: #0a2e24;
+  --forest-800: #124034;
+  --forest-700: #1d5744;
+  --sage-200: #dce4c9;
+  --sage-100: #e9eee0;
+  --sage-50: #f2f5ec;
+  --cream-100: #f2efe7;
+  --cream-50: #faf8f4;
+  --stone-200: #e6e1d6;
+}
+
+html:not(.dark) body {
+  background-color: var(--cream-50);
+  color: var(--foreground);
+}
+
+/* Header pill border & primary buttons */
+html:not(.dark) .vuronix-pill-border {
+  background: linear-gradient(95deg, #dcd7c9 0%, #dce4c9 50%, #d4dcc5 100%);
+  box-shadow: 0 10px 30px -14px rgba(10, 46, 36, 0.14);
+}
+
+html:not(.dark) .vuronix-gradient-btn {
+  background: linear-gradient(135deg, #0a2e24 0%, #124034 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px rgba(10, 46, 36, 0.35);
+}
+
+html:not(.dark) .vuronix-gradient-btn:hover {
+  background: linear-gradient(135deg, #124034 0%, #1d5744 100%);
+  filter: none;
+}
+
+html:not(.dark) .vuronix-gradient-text {
+  background-image: linear-gradient(95deg, #0a2e24 0%, #1d5744 60%, #2d6a53 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Warm alternating section bands */
+html:not(.dark) .section-white {
+  background-color: #ffffff;
+}
+
+html:not(.dark) .section-indigo {
+  background: linear-gradient(180deg, #edeae1 0%, #f6f3ec 60%, #faf8f4 100%);
+}
+
+html:not(.dark) .section-emerald {
+  background: linear-gradient(180deg, #e9eee0 0%, #f2f5ec 55%, #faf8f4 100%);
+}
+
+html:not(.dark) .section-slate {
+  background: linear-gradient(180deg, #ece8de 0%, #f4f1ea 45%, #faf8f4 100%);
+}
+
+/* Gentle light-mode surface & border warmth */
+html:not(.dark) .bg-slate-50,
+html:not(.dark) .bg-slate-50\/60,
+html:not(.dark) .bg-slate-50\/70,
+html:not(.dark) .bg-slate-50\/80 {
+  background-color: #f6f3ec;
+}
+
+html:not(.dark) .bg-slate-100,
+html:not(.dark) .bg-slate-100\/80 {
+  background-color: #edeae1;
+}
+
+html:not(.dark) .bg-slate-950,
+html:not(.dark) .bg-slate-900 {
+  background-color: #0a2e24;
+}
+
+html:not(.dark) .hover\:bg-slate-900:hover {
+  background-color: #124034;
+}
+
+html:not(.dark) .border-slate-200,
+html:not(.dark) .border-slate-200\/90,
+html:not(.dark) .border-slate-200\/80,
+html:not(.dark) .border-slate-200\/70 {
+  border-color: #e6e1d6;
+}
+
+html:not(.dark) .border-slate-100 {
+  border-color: #efece4;
+}
+
+html:not(.dark) .border-slate-300,
+html:not(.dark) .border-slate-300\/90 {
+  border-color: #d6d0c2;
+}
+
+html:not(.dark) .border-slate-950 {
+  border-color: #0a2e24;
+}
+
+/* Soft sage & pine replacement for loud indigo/blue tints */
+html:not(.dark) .bg-indigo-50,
+html:not(.dark) .bg-indigo-50\/70,
+html:not(.dark) .bg-indigo-50\/80,
+html:not(.dark) .bg-indigo-50\/90,
+html:not(.dark) .bg-emerald-50,
+html:not(.dark) .bg-emerald-50\/70,
+html:not(.dark) .bg-emerald-50\/60,
+html:not(.dark) .bg-sky-50,
+html:not(.dark) .bg-sky-50\/70 {
+  background-color: #e9eee0;
+}
+
+html:not(.dark) .bg-indigo-100,
+html:not(.dark) .bg-emerald-100,
+html:not(.dark) .bg-sky-100 {
+  background-color: #dce4c9;
+}
+
+html:not(.dark) .bg-indigo-600,
+html:not(.dark) .bg-sky-600,
+html:not(.dark) .bg-emerald-600 {
+  background-color: #0a2e24;
+}
+
+html:not(.dark) .hover\:bg-indigo-700:hover,
+html:not(.dark) .hover\:bg-emerald-700:hover {
+  background-color: #124034;
+}
+
+html:not(.dark) .text-indigo-600,
+html:not(.dark) .text-indigo-700,
+html:not(.dark) .text-indigo-800,
+html:not(.dark) .text-sky-600,
+html:not(.dark) .text-sky-700,
+html:not(.dark) .text-sky-800 {
+  color: #124034;
+}
+
+html:not(.dark) .text-emerald-600,
+html:not(.dark) .text-emerald-700,
+html:not(.dark) .text-emerald-800 {
+  color: #1d5744;
+}
+
+html:not(.dark) .text-slate-950,
+html:not(.dark) .text-slate-900 {
+  color: #0d1f19;
+}
+
+html:not(.dark) .border-indigo-200,
+html:not(.dark) .border-indigo-300,
+html:not(.dark) .border-indigo-500,
+html:not(.dark) .border-indigo-600,
+html:not(.dark) .border-sky-200,
+html:not(.dark) .border-sky-500,
+html:not(.dark) .border-sky-600,
+html:not(.dark) .border-emerald-200,
+html:not(.dark) .border-emerald-200\/70,
+html:not(.dark) .border-emerald-200\/80,
+html:not(.dark) .border-emerald-300,
+html:not(.dark) .border-emerald-500,
+html:not(.dark) .border-emerald-600 {
+  border-color: #c8d4b4;
+}
+
+html:not(.dark) .hover\:border-indigo-300:hover,
+html:not(.dark) .hover\:border-indigo-400:hover,
+html:not(.dark) .hover\:border-emerald-300:hover,
+html:not(.dark) .hover\:border-sky-300:hover {
+  border-color: #1d5744;
+}
+
+html:not(.dark) .hover\:text-indigo-600:hover,
+html:not(.dark) .hover\:text-indigo-700:hover,
+html:not(.dark) .hover\:text-emerald-700:hover {
+  color: #0a2e24;
+}
+
+html:not(.dark) .hover\:bg-indigo-50:hover,
+html:not(.dark) .hover\:bg-indigo-50\/70:hover,
+html:not(.dark) .hover\:bg-emerald-50:hover,
+html:not(.dark) .hover\:bg-sky-50:hover {
+  background-color: #e9eee0;
+}
+
+html:not(.dark) .focus\:border-indigo-400:focus,
+html:not(.dark) .focus\:border-indigo-500:focus,
+html:not(.dark) .focus\:border-emerald-500:focus,
+html:not(.dark) .focus\:border-sky-500:focus {
+  border-color: #124034;
+}
+
+/* Soft pastel hero ambient glows */
+html:not(.dark) .bg-indigo-500\/10,
+html:not(.dark) .bg-indigo-500\/15 {
+  background-color: rgba(220, 228, 201, 0.55);
+}
+
+html:not(.dark) .bg-emerald-500\/10,
+html:not(.dark) .bg-emerald-500\/15,
+html:not(.dark) .bg-sky-500\/12 {
+  background-color: rgba(29, 87, 68, 0.1);
+}
+
+/* Light airy sage-linen sidebars instead of heavy dark background */
+html:not(.dark) aside.bg-slate-950 {
+  background: linear-gradient(180deg, #eff2e9 0%, #f5f3ec 100%);
+  color: #123c30;
+  border-color: #dbe2ce;
+}
+
+html:not(.dark) aside.bg-slate-950 a.text-slate-300,
+html:not(.dark) aside.bg-slate-950 button.text-slate-300,
+html:not(.dark) aside.bg-slate-950 p.text-white,
+html:not(.dark) aside.bg-slate-950 span.block.font-semibold,
+html:not(.dark) aside.bg-slate-950 span.block.font-bold {
+  color: #123c30;
+}
+
+html:not(.dark) aside.bg-slate-950 p.text-slate-400,
+html:not(.dark) aside.bg-slate-950 span.text-emerald-300,
+html:not(.dark) aside.bg-slate-950 span.text-sky-300 {
+  color: #3f6354;
+}
+
+html:not(.dark) aside.bg-slate-950 .bg-white\/\[\.04\] {
+  background-color: rgba(255, 255, 255, 0.72);
+  border-color: #d8e0cc;
+}
+
+html:not(.dark) aside.bg-slate-950 .border-white\/10,
+html:not(.dark) aside.bg-slate-950 .border-white\/15 {
+  border-color: #d8e0cc;
+}
+
+html:not(.dark) aside.bg-slate-950 .hover\:bg-white\/10:hover {
+  background-color: rgba(18, 60, 48, 0.08);
+  color: #0a2e24;
+}
+
+html:not(.dark) aside.bg-slate-950 .text-emerald-300 {
+  color: #1d5744;
+}
+
+html:not(.dark) aside.bg-slate-950 .text-red-300 {
+  color: #b91c1c;
+}
+
+html:not(.dark) aside.bg-slate-950 .bg-sky-500\/20 {
+  background-color: #dce4c9;
+  color: #0a2e24;
+  box-shadow: inset 0 0 0 1px #c2cfab;
+}
+
+/* Light refined Warm Sage-Linen Footer */
+html:not(.dark) .ia-forest-footer {
+  background: linear-gradient(180deg, #eef1e8 0%, #e7ecdf 100%);
+  color: #1d352c;
+  border-top-color: #d7dec9;
+}
+
+html:not(.dark) .ia-forest-footer a:hover {
+  color: #0a2e24;
+}
+
+/* Crisp, high-contrast off-white glass icon badges (no blur rasterization on icons!) */
+html:not(.dark) .icon-3d-glass,
+html:not(.dark) .icon-3d-orb,
+html:not(.dark) .icon-3d-emerald,
+html:not(.dark) .feature-icon {
+  --icon-accent: #0a2e24;
+  color: #0a2e24 !important;
+  background: #f3f5ef !important;
+  border: 1px solid #d7dfd0 !important;
+  box-shadow: 0 2px 6px -2px rgba(10, 46, 36, 0.08), inset 0 1px 0 #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform-style: flat !important;
+}
+
+html:not(.dark) .icon-3d-glass > span,
+html:not(.dark) .icon-3d-orb > span,
+html:not(.dark) .icon-3d-emerald > span {
+  transform: none !important;
+}
+
+html:not(.dark) .icon-3d-glass svg,
+html:not(.dark) .icon-3d-orb svg,
+html:not(.dark) .icon-3d-emerald svg {
+  color: #0a2e24 !important;
+  stroke: #0a2e24 !important;
+  stroke-width: 2 !important;
+  shape-rendering: geometricPrecision;
+  filter: none !important;
+}
+
+/* Crisp text & SVG rendering inside TiltCard3D without low-res 3D bitmap blur */
+html:not(.dark) .card-3d-depth,
+html:not(.dark) .card-3d-depth-sm {
+  transform: none !important;
+}
+
+html:not(.dark) .card-3d-shell {
+  will-change: auto;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Also sharpen inline solid colored/dark icon wrapper boxes across panels & cards */
+html:not(.dark) .feature-icon-2,
+html:not(.dark) .feature-icon-3 {
+  background: #f3f5ef !important;
+  border: 1px solid #d7dfd0 !important;
+  color: #0a2e24 !important;
+}
+
+/* ============================================================================
+   MATCHING DARK MODE: Deep Obsidian Pine (#081410) + Soft Sage (#DCE4C9)
+   ============================================================================ */
+html.dark {
+  --background: #081410;
+  --foreground: #f4f2ec;
+  --icon-accent: #dce4c9;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #081410 !important;
+  color: #f4f2ec !important;
+}
+
+html.dark .vuronix-surface {
+  background: rgba(14, 31, 25, 0.96) !important;
+  color: #f4f2ec !important;
+  border-color: rgba(220, 228, 201, 0.16) !important;
+}
+
+html.dark .vuronix-pill-border {
+  background: linear-gradient(95deg, rgba(220, 228, 201, 0.28), rgba(152, 194, 168, 0.22), rgba(220, 228, 201, 0.22)) !important;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark .vuronix-gradient-btn {
+  background: linear-gradient(135deg, #256e56 0%, #164b3a 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(220, 228, 201, 0.22) !important;
+  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark .vuronix-gradient-btn:hover {
+  background: linear-gradient(135deg, #2d8367 0%, #1b5c47 100%) !important;
+  filter: none;
+}
+
+html.dark .vuronix-gradient-text {
+  background-image: linear-gradient(95deg, #f4f2ec 0%, #dce4c9 55%, #9ec8ae 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* Warm obsidian-pine section bands */
+html.dark .section-white {
+  background-color: #0b1914 !important;
+}
+
+html.dark .section-indigo {
+  background: linear-gradient(180deg, #10241d 0%, #0b1914 60%, #081410 100%) !important;
+}
+
+html.dark .section-emerald {
+  background: linear-gradient(180deg, #0d221b 0%, #091813 55%, #081410 100%) !important;
+}
+
+html.dark .section-slate {
+  background: linear-gradient(180deg, #0f201a 0%, #0a1712 50%, #081410 100%) !important;
+}
+
+/* Surfaces & cards */
+html.dark .bg-white,
+html.dark .bg-white\/98,
+html.dark .bg-white\/95,
+html.dark .bg-white\/92,
+html.dark .bg-white\/90,
+html.dark .bg-white\/88,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/75 {
+  background-color: #0e1f19 !important;
+  color: #f4f2ec;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 {
+  background-color: #132821 !important;
+  color: #e8e5dd;
+}
+
+html.dark .bg-slate-950,
+html.dark .bg-slate-900 {
+  background-color: #06110d !important;
+}
+
+/* Replace old blue/indigo/sky tints with matching deep sage */
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-50\/80,
+html.dark .bg-indigo-50\/90,
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/70,
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80 {
+  background-color: rgba(220, 228, 201, 0.12) !important;
+}
+
+html.dark .bg-indigo-100,
+html.dark .bg-sky-100,
+html.dark .bg-emerald-100 {
+  background-color: rgba(220, 228, 201, 0.2) !important;
+}
+
+html.dark .bg-indigo-600,
+html.dark .bg-sky-600,
+html.dark .bg-emerald-600 {
+  background-color: #256e56 !important;
+}
+
+/* Text colors — warm ivory & sage hierarchy */
+html.dark .text-slate-950,
+html.dark .text-slate-900 {
+  color: #f4f2ec !important;
+}
+
+html.dark .text-slate-800 {
+  color: #e6e3da !important;
+}
+
+html.dark .text-slate-700 {
+  color: #cdd6cf !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #9bb0a5 !important;
+}
+
+html.dark .text-slate-400 {
+  color: #7c9286 !important;
+}
+
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-indigo-800,
+html.dark .text-sky-600,
+html.dark .text-sky-700,
+html.dark .text-sky-800,
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 {
+  color: #dce4c9 !important;
+}
+
+/* Borders */
+html.dark .border-slate-300,
+html.dark .border-slate-300\/90,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-100,
+html.dark .border-indigo-200,
+html.dark .border-indigo-300,
+html.dark .border-sky-200,
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/70,
+html.dark .border-emerald-300 {
+  border-color: rgba(220, 228, 201, 0.16) !important;
+}
+
+html.dark .hover\:bg-indigo-50:hover,
+html.dark .hover\:bg-indigo-50\/70:hover,
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-sky-50:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: rgba(220, 228, 201, 0.12) !important;
+}
+
+/* Form controls */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0b1a14 !important;
+  color: #f4f2ec !important;
+  border-color: rgba(220, 228, 201, 0.2) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7c9286 !important;
+}
+
+/* Sidebars & Footer in dark mode */
+html.dark aside.bg-slate-950,
+html.dark aside[class*="bg-[#eff2e9]"] {
+  background: linear-gradient(180deg, #0c1d17 0%, #07130f 100%) !important;
+  color: #f4f2ec !important;
+  border-color: rgba(220, 228, 201, 0.14) !important;
+}
+
+html.dark .ia-forest-footer {
+  background: linear-gradient(180deg, #0b1b15 0%, #06110d 100%) !important;
+  color: #e6e3da !important;
+  border-top-color: rgba(220, 228, 201, 0.14) !important;
+}
+
+html.dark .ia-forest-footer p.text-\[\#0a2e24\] {
+  color: #f4f2ec !important;
+}
+
+html.dark .ia-forest-footer a,
+html.dark .ia-forest-footer p.text-\[\#445c52\],
+html.dark .ia-forest-footer span {
+  color: #b4c4ba;
+}
+
+html.dark .ia-forest-footer a:hover {
+  color: #dce4c9 !important;
+}
+
+/* Override light inline hex backgrounds used on Client / Consultancy panels */
+html.dark main.bg-\[\#faf8f4\],
+html.dark div.bg-\[\#faf8f4\] {
+  background-color: #081410 !important;
+}
+
+html.dark .bg-\[\#eef1e8\],
+html.dark .bg-\[\#eef1e8\]\/70,
+html.dark .bg-\[\#f5f7f1\] {
+  background-color: #132821 !important;
+  border-color: rgba(220, 228, 201, 0.16) !important;
+}
+
+html.dark .bg-\[\#dce4c9\] {
+  background-color: rgba(220, 228, 201, 0.2) !important;
+  color: #f4f2ec !important;
+}
+
+html.dark .text-\[\#0a2e24\],
+html.dark .text-\[\#123c30\],
+html.dark .text-\[\#2d4c40\],
+html.dark .text-\[\#3f6354\] {
+  color: #dce4c9 !important;
+}
+
+/* Crisp dark-mode 3D icon badges (zero blur rasterization) */
+html.dark .icon-3d-glass,
+html.dark .icon-3d-orb,
+html.dark .icon-3d-emerald,
+html.dark .feature-icon,
+html.dark .feature-icon-2,
+html.dark .feature-icon-3 {
+  --icon-accent: #dce4c9;
+  color: #dce4c9 !important;
+  background: #162e26 !important;
+  border: 1px solid rgba(220, 228, 201, 0.22) !important;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(220, 228, 201, 0.12) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform-style: flat !important;
+}
+
+html.dark .icon-3d-glass > span,
+html.dark .icon-3d-orb > span,
+html.dark .icon-3d-emerald > span {
+  transform: none !important;
+}
+
+html.dark .icon-3d-glass svg,
+html.dark .icon-3d-orb svg,
+html.dark .icon-3d-emerald svg {
+  color: #dce4c9 !important;
+  stroke: #dce4c9 !important;
+  stroke-width: 2 !important;
+  shape-rendering: geometricPrecision;
+  filter: none !important;
+}
+
+html.dark .card-3d-depth,
+html.dark .card-3d-depth-sm {
+  transform: none !important;
+}
+
+html.dark .card-3d-shell {
+  will-change: auto;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+/* ===== END FOREST & IVORY TRIAL THEME ===== */

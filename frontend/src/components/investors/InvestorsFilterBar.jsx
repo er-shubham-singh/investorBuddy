@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import TiltIcon from "@/components/ui/TiltIcon";
-import { INDUSTRIES, LIFECYCLE_STAGES } from "@/lib/config";
-
-const INVESTOR_TYPES = ["Angel Investor", "VC Firm", "Family Office", "Corporate Investor", "Syndicate"];
+import { INDUSTRIES, INVESTOR_TYPE_GROUPS, LIFECYCLE_STAGES } from "@/lib/config";
 
 export default function InvestorsFilterBar({ query = {} }) {
   const router = useRouter();
@@ -124,6 +122,46 @@ export default function InvestorsFilterBar({ query = {} }) {
         </button>
       </form>
 
+      {/* Quick Investor Type Category Bar */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => pushQuery({ search: query.search || "", type: "", industry: query.industry || "", lifecycleStage: query.lifecycleStage || "" })}
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            !query.type
+              ? "border-slate-950 bg-slate-950 text-white"
+              : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+          }`}
+        >
+          All Investor Types
+        </button>
+        {INVESTOR_TYPE_GROUPS.map((grp) => {
+          const groupVal = grp.types.join(",");
+          const active = query.type === groupVal;
+          return (
+            <button
+              key={grp.group}
+              type="button"
+              onClick={() =>
+                pushQuery({
+                  search: query.search || "",
+                  type: active ? "" : groupVal,
+                  industry: query.industry || "",
+                  lifecycleStage: query.lifecycleStage || "",
+                })
+              }
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
+              }`}
+            >
+              {grp.group}
+            </button>
+          );
+        })}
+      </div>
+
       {activeFilters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {activeFilters.map((f) => (
@@ -133,7 +171,11 @@ export default function InvestorsFilterBar({ query = {} }) {
               onClick={() => removeFilter(f.key)}
               className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700"
             >
-              <span>{f.label}</span>
+              <span>
+                {f.key === "type" && f.label.includes(",")
+                  ? INVESTOR_TYPE_GROUPS.find((g) => g.types.join(",") === f.label)?.group || "Multiple Types"
+                  : f.label}
+              </span>
               <span className="text-xs leading-none opacity-75">×</span>
             </button>
           ))}
@@ -198,8 +240,8 @@ export default function InvestorsFilterBar({ query = {} }) {
 
               <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Investor Type</p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Investor Type (All Categories)</p>
+                  <div className="mt-2.5">
                     <button
                       type="button"
                       onClick={() => setType("")}
@@ -209,21 +251,30 @@ export default function InvestorsFilterBar({ query = {} }) {
                           : "border-slate-200 bg-slate-50 text-slate-700"
                       }`}
                     >
-                      All types
+                      All investor types
                     </button>
-                    {INVESTOR_TYPES.map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setType(t)}
-                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
-                          type === t
-                            ? "vuronix-gradient-btn border-transparent text-white"
-                            : "border-slate-200 bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        {t}
-                      </button>
+                  </div>
+                  <div className="mt-3 space-y-3">
+                    {INVESTOR_TYPE_GROUPS.map((grp) => (
+                      <div key={grp.group}>
+                        <p className="mb-1.5 text-[11px] font-bold text-slate-500">{grp.group}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {grp.types.map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => setType(t)}
+                              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                type === t
+                                  ? "vuronix-gradient-btn border-transparent text-white"
+                                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                              }`}
+                            >
+                              {t}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>

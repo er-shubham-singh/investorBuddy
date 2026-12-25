@@ -15,6 +15,8 @@ import {
   Phone,
   Rocket,
   ShieldCheck,
+  Sparkles,
+  User,
 } from "lucide-react";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
@@ -24,18 +26,26 @@ import { API_URL, getPanelRouteForRole, getSafeNextPath } from "@/lib/config";
 function LoginFormInner() {
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next") || searchParams.get("redirect"));
+  const modeParam = searchParams.get("mode");
   const initialMode =
-    searchParams.get("mode") === "investor" || (nextPath && nextPath.includes("investor"))
-      ? "investor"
-      : "user";
+    modeParam === "client" || (nextPath && nextPath.includes("client-panel"))
+      ? "client"
+      : modeParam === "consultant" || (nextPath && nextPath.includes("consultancy-panel"))
+        ? "consultant"
+        : modeParam === "investor" || (nextPath && nextPath.includes("investor"))
+          ? "investor"
+          : "user";
 
-  const [loginMode, setLoginMode] = useState(initialMode); // "user" = Startup Login, "investor" = Investor Login
+  const [loginMode, setLoginMode] = useState(initialMode); // "user" | "investor" | "consultant" | "client"
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const isInvestorMode = loginMode === "investor";
+  const isConsultancyMode = loginMode === "consultant";
+  const isClientMode = loginMode === "client";
+  const isStartupMode = loginMode === "user";
   const trimmedIdentifier = identifier.trim();
   const isPhoneLike =
     trimmedIdentifier.length > 0 &&
@@ -45,6 +55,44 @@ function LoginFormInner() {
 
   function handleSwitchMode(mode) {
     setLoginMode(mode);
+  }
+
+  function getRoleMeta(role) {
+    if (role === "investor") return { label: "Investor", mode: "investor" };
+    if (role === "consultant") return { label: "Consultancy", mode: "consultant" };
+    if (role === "client") return { label: "User (Client)", mode: "client" };
+    return { label: "Startup", mode: "user" };
+  }
+
+  function roleMatchesTab(userRole, tabMode) {
+    if (tabMode === "user") return ["user", "founder", "cofounder"].includes(userRole);
+    return userRole === tabMode;
+  }
+
+  async function enforceStrictRoleLogin(userObj) {
+    const userRole = userObj?.role;
+    // Admin always goes directly to Admin Console
+    if (userRole === "admin") {
+      toast.success("Welcome back, Admin!", { title: "Signed in" });
+      window.location.href = "/admin";
+      return false;
+    }
+
+    if (!roleMatchesTab(userRole, loginMode)) {
+      const actual = getRoleMeta(userRole);
+      await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+      toast.warning(`This account is registered as a ${actual.label} account.`, {
+        title: "Wrong login tab",
+        duration: 6500,
+        action: {
+          label: `Switch to ${actual.label} Login →`,
+          onClick: () => handleSwitchMode(actual.mode),
+        },
+      });
+      return false;
+    }
+
+    return true;
   }
 
   async function submit(event) {
@@ -60,44 +108,11 @@ function LoginFormInner() {
       const payload = await r.json();
       if (!r.ok) throw new Error(payload.message || "Invalid email/mobile number or password");
 
-      const userRole = payload.data?.user?.role;
-
-      // Admin always goes directly to Admin Console
-      if (userRole === "admin") {
-        toast.success("Welcome back, Admin!", { title: "Signed in" });
-        window.location.href = "/admin";
-        return;
-      }
-
-      // Keep Startup & Investor logins strictly separated
-      if (isInvestorMode && userRole !== "investor") {
-        await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-        toast.warning("This account is registered as a Startup account.", {
-          title: "Wrong login tab",
-          duration: 6500,
-          action: {
-            label: "Switch to Startup Login →",
-            onClick: () => handleSwitchMode("user"),
-          },
-        });
-        return;
-      }
-
-      if (!isInvestorMode && userRole === "investor") {
-        await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-        toast.warning("This account is registered as an Investor account.", {
-          title: "Wrong login tab",
-          duration: 6500,
-          action: {
-            label: "Switch to Investor Login →",
-            onClick: () => handleSwitchMode("investor"),
-          },
-        });
-        return;
-      }
+      const allowed = await enforceStrictRoleLogin(payload.data?.user);
+      if (!allowed) return;
 
       toast.success("Signed in successfully!", { title: "Welcome back" });
-      window.location.href = nextPath || getPanelRouteForRole(userRole);
+      window.location.href = nextPath || getPanelRouteForRole(payload.data?.user?.role);
     } catch (error) {
       toast.error(error.message || "Unable to log in. Please try again.", {
         title: "Sign in failed",
@@ -107,9 +122,13 @@ function LoginFormInner() {
     }
   }
 
-  const registerHref = `/register?mode=${isInvestorMode ? "investor" : "user"}${
-    nextPath ? `&next=${encodeURIComponent(nextPath)}` : ""
-  }`;
+  const registerHref = isClientMode
+    ? `/register?mode=client&next=${encodeURIComponent(nextPath || "/client-panel")}`
+    : isConsultancyMode
+      ? `/register?mode=consultant&next=${encodeURIComponent(nextPath || "/consultancy-panel")}`
+      : `/register?mode=${isInvestorMode ? "investor" : "user"}${
+          nextPath ? `&next=${encodeURIComponent(nextPath)}` : ""
+        }`;
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-6 sm:px-5 sm:py-10">
@@ -161,9 +180,11 @@ function LoginFormInner() {
           {/* Dynamic Top Accent Stripe */}
           <div
             className={`h-1 w-full transition-all duration-500 ${
-              isInvestorMode
-                ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
-                : "bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400"
+              isConsultancyMode
+                ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500"
+                : isInvestorMode
+                  ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
+                  : "bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400"
             }`}
           />
 
@@ -174,41 +195,51 @@ function LoginFormInner() {
                   Welcome back
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  {isInvestorMode
-                    ? "Sign in to bid and manage your portfolio."
-                    : "Sign in to add your project and team details."}
+                  {isConsultancyMode
+                    ? "Sign in to manage your consultancy profile & bookings."
+                    : isInvestorMode
+                      ? "Sign in to bid and manage your portfolio."
+                      : "Sign in to add your project and team details."}
                 </p>
               </div>
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-colors ${
-                  isInvestorMode
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-indigo-200 bg-indigo-50 text-indigo-600"
+                  isConsultancyMode
+                    ? "border-sky-200 bg-sky-50 text-sky-600"
+                    : isInvestorMode
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-indigo-200 bg-indigo-50 text-indigo-600"
                 }`}
               >
-                {isInvestorMode ? <CircleDollarSign size={20} /> : <Rocket size={20} />}
+                {isConsultancyMode ? (
+                  <Sparkles size={20} />
+                ) : isInvestorMode ? (
+                  <CircleDollarSign size={20} />
+                ) : (
+                  <Rocket size={20} />
+                )}
               </span>
             </div>
 
-            {/* Compact 2-Way Role Toggle: Startup Login vs Investor Login */}
+            {/* Compact 4-Way Role Toggle: Startup | Investor | Consultancy | User */}
             <div
               role="tablist"
               aria-label="Select login type"
-              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4"
             >
               <button
                 type="button"
                 role="tab"
-                aria-selected={!isInvestorMode}
+                aria-selected={isStartupMode}
                 onClick={() => handleSwitchMode("user")}
-                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
-                  !isInvestorMode
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  isStartupMode
                     ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <Rocket size={14} className={!isInvestorMode ? "shrink-0 text-indigo-600" : "shrink-0 text-slate-400"} />
-                <span>Startup Login</span>
+                <Rocket size={12} />
+                <span>Startup</span>
               </button>
 
               <button
@@ -216,54 +247,65 @@ function LoginFormInner() {
                 role="tab"
                 aria-selected={isInvestorMode}
                 onClick={() => handleSwitchMode("investor")}
-                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
                   isInvestorMode
                     ? "vuronix-gradient-btn text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <CircleDollarSign size={14} className="shrink-0" />
-                <span>Investor Login</span>
+                <CircleDollarSign size={12} />
+                <span>Investor</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isConsultancyMode}
+                onClick={() => handleSwitchMode("consultant")}
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  isConsultancyMode
+                    ? "bg-[#124034] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <Sparkles size={12} />
+                <span>Consult</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isClientMode}
+                onClick={() => handleSwitchMode("client")}
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  isClientMode
+                    ? "bg-slate-950 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <User size={12} />
+                <span>User</span>
               </button>
             </div>
 
             {/* Google Sign-In */}
             <FirebaseAuthButton
               label="Continue with Google"
-              accountType={isInvestorMode ? "investor" : "user"}
-              nextPath={nextPath || (isInvestorMode ? "/investor-panel" : "/user-panel")}
+              accountType={loginMode}
+              nextPath={
+                nextPath ||
+                (isClientMode
+                  ? "/client-panel"
+                  : isConsultancyMode
+                    ? "/consultancy-panel"
+                    : isInvestorMode
+                      ? "/investor-panel"
+                      : "/user-panel")
+              }
               onSuccess={async (googleUser) => {
-                const userRole = googleUser?.role;
-                if (userRole === "admin") {
-                  toast.success("Welcome back, Admin!", { title: "Signed in" });
-                  window.location.href = "/admin";
-                  return;
-                }
-                if (isInvestorMode && userRole !== "investor") {
-                  await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-                  toast.warning("This Google account is registered as a Startup account.", {
-                    title: "Wrong login tab",
-                    duration: 6500,
-                    action: {
-                      label: "Switch to Startup Login →",
-                      onClick: () => handleSwitchMode("user"),
-                    },
-                  });
-                  return;
-                }
-                if (!isInvestorMode && userRole === "investor") {
-                  await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-                  toast.warning("This Google account is registered as an Investor account.", {
-                    title: "Wrong login tab",
-                    duration: 6500,
-                    action: {
-                      label: "Switch to Investor Login →",
-                      onClick: () => handleSwitchMode("investor"),
-                    },
-                  });
-                  return;
-                }
-                window.location.href = nextPath || getPanelRouteForRole(userRole);
+                const allowed = await enforceStrictRoleLogin(googleUser);
+                if (!allowed) return;
+                window.location.href = nextPath || getPanelRouteForRole(googleUser?.role);
               }}
               className="mt-5"
             />
@@ -365,7 +407,13 @@ function LoginFormInner() {
                 ) : (
                   <>
                     <span>
-                      {isInvestorMode ? "Sign In as Investor" : "Sign In as Startup"}
+                      {isClientMode
+                        ? "Sign In to User Panel"
+                        : isConsultancyMode
+                          ? "Sign In to Consultants Dashboard"
+                          : isInvestorMode
+                            ? "Sign In as Investor"
+                            : "Sign In as Startup"}
                     </span>
                     <ArrowRight
                       size={16}
@@ -378,12 +426,12 @@ function LoginFormInner() {
 
             <div className="mt-6 border-t border-slate-100 pt-5 text-center">
               <p className="text-sm text-slate-500">
-                New {isInvestorMode ? "investor" : "startup"}?{" "}
+                New {isConsultancyMode ? "consultant" : isInvestorMode ? "investor" : "startup"}?{" "}
                 <Link
                   href={registerHref}
                   className="font-semibold text-indigo-600 transition hover:text-indigo-700 hover:underline"
                 >
-                  Create {isInvestorMode ? "investor" : "startup"} account
+                  Create {isConsultancyMode ? "consultancy" : isInvestorMode ? "investor" : "startup"} account
                 </Link>
               </p>
             </div>

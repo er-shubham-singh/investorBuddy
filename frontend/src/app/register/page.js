@@ -16,6 +16,7 @@ import {
   Phone,
   Rocket,
   ShieldCheck,
+  Sparkles,
   User,
 } from "lucide-react";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
@@ -27,7 +28,15 @@ import { API_URL, getPanelRouteForRole, getSafeNextPath } from "@/lib/config";
 function RegisterFormInner() {
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next") || searchParams.get("redirect"));
-  const initialMode = searchParams.get("mode") === "investor" ? "investor" : "user";
+  const modeParam = searchParams.get("mode");
+  const initialMode =
+    modeParam === "client"
+      ? "client"
+      : modeParam === "consultant"
+        ? "consultant"
+        : modeParam === "investor"
+          ? "investor"
+          : "user";
 
   const [accountType, setAccountType] = useState(initialMode);
   const [name, setName] = useState("");
@@ -40,6 +49,8 @@ function RegisterFormInner() {
   const [loading, setLoading] = useState(false);
 
   const isInvestorMode = accountType === "investor";
+  const isConsultancyMode = accountType === "consultant";
+  const isClientMode = accountType === "client";
   const trimmedIdentifier = identifier.trim();
   const isPhoneLike =
     trimmedIdentifier.length > 0 &&
@@ -192,9 +203,11 @@ function RegisterFormInner() {
                   Create account
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  {isInvestorMode
-                    ? "Sign up to bid in ₹ INR and track deals."
-                    : "Sign up to add your project and team details."}
+                  {isConsultancyMode
+                    ? "Sign up to list your expertise & hourly fee."
+                    : isInvestorMode
+                      ? "Sign up to bid in ₹ INR and track deals."
+                      : "Sign up to add your project and team details."}
                 </p>
               </div>
               <span
@@ -208,24 +221,24 @@ function RegisterFormInner() {
               </span>
             </div>
 
-            {/* Compact 2-Way Account Selector: Startup vs Investor */}
+            {/* Compact 4-Way Account Selector: Startup | Investor | Consult | User */}
             <div
               role="tablist"
               aria-label="Select account type"
-              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4"
             >
               <button
                 type="button"
                 role="tab"
-                aria-selected={!isInvestorMode}
+                aria-selected={accountType === "user"}
                 onClick={() => setAccountType("user")}
-                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
-                  !isInvestorMode
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  accountType === "user"
                     ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <Rocket size={14} className={!isInvestorMode ? "shrink-0 text-indigo-600" : "shrink-0 text-slate-400"} />
+                <Rocket size={12} />
                 <span>Startup</span>
               </button>
 
@@ -234,14 +247,44 @@ function RegisterFormInner() {
                 role="tab"
                 aria-selected={isInvestorMode}
                 onClick={() => setAccountType("investor")}
-                className={`flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 ${
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
                   isInvestorMode
                     ? "vuronix-gradient-btn text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <CircleDollarSign size={14} className="shrink-0" />
+                <CircleDollarSign size={12} />
                 <span>Investor</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isConsultancyMode}
+                onClick={() => setAccountType("consultant")}
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  isConsultancyMode
+                    ? "bg-[#124034] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <Sparkles size={12} />
+                <span>Consult</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isClientMode}
+                onClick={() => setAccountType("client")}
+                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
+                  isClientMode
+                    ? "bg-slate-950 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <User size={12} />
+                <span>User</span>
               </button>
             </div>
 
@@ -450,7 +493,7 @@ function RegisterFormInner() {
                 ) : (
                   <>
                     <span>
-                      Create {isInvestorMode ? "Investor" : "Startup"} Account
+                      Create {isClientMode ? "User" : isConsultancyMode ? "Consultancy" : isInvestorMode ? "Investor" : "Startup"} Account
                     </span>
                     <ArrowRight
                       size={16}

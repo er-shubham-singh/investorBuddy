@@ -7,6 +7,7 @@ import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
+import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
@@ -220,36 +221,8 @@ export default function UserPanelPage() {
               </Link>
             </div>
           </div>
-        ) : user.role === "investor" ? (
-          <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-            <TiltIcon iconName="Briefcase" variant="emerald" float size={24} className="mx-auto h-14 w-14" />
-            <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-              Signed in as Investor
-            </span>
-            <h2 className="mt-3 text-2xl font-semibold text-slate-950">Startup Account Required</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              You are currently signed in as an <strong>Investor</strong> ({user.email || user.phone}). Startup View and Investor View are kept separate — use your Investor Panel to manage your profile, or sign in with a Startup account to add projects.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/dashboard?tab=thesis"
-                className="vuronix-gradient-btn inline-flex h-11 items-center justify-center rounded-full px-6 text-sm font-semibold text-white"
-              >
-                Complete Investor Profile →
-              </Link>
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOutFirebase();
-                  await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-                  window.location.href = "/login?mode=user&next=/user-panel";
-                }}
-                className="inline-flex h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Log in as Startup
-              </button>
-            </div>
-          </div>
+        ) : !["user", "founder", "cofounder"].includes(user.role) ? (
+          <PanelAccessGate user={user} requiredRole="user" targetPath="/user-panel" />
         ) : (
           <div className="space-y-6">
             {/* Profile Completion Hero Card */}
