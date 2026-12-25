@@ -92,8 +92,4 @@ test -f "$OUTPUT/deploy-manifest.json"
 
 echo "Backend packaged successfully"
 
-echo "Deployment files:"
-find "$OUTPUT" -maxdepth 3 -type f | head -50
 
-echo "Compute package size:"
-du -sh "$COMPUTE"
