@@ -1,4 +1,7 @@
 const Project = require("../models/Project");
+const User = require("../models/User");
+const CreditTransaction = require("../models/CreditTransaction");
+const { emitToUser } = require("../utils/realtime");
 const Investor = require("../models/Investor");
 const InvestmentInterest = require("../models/InvestmentInterest");
 const slugify = require("../utils/slugGenerator");
@@ -505,7 +508,43 @@ exports.create = async (req, res) => {
     payload.slug = `${payload.slug}-${Date.now().toString(36).slice(-4)}`;
   }
 
+  // If non-admin has a prepaid Startup plan project slot (₹3k/₹7k/₹10k), consume 1 slot atomically!
+  let usedProjectSlot = false;
+  let updatedSlotUser = null;
+  if (req.user.role !== "admin") {
+    const slotUser = await User.findOneAndUpdate(
+      { _id: req.user._id, projectCredits: { $gte: 1 } },
+      { $inc: { projectCredits: -1 } },
+      { new: true },
+    );
+    if (slotUser) {
+      usedProjectSlot = true;
+      updatedSlotUser = slotUser;
+      payload.paymentStatus = "paid";
+      payload.paymentMethod = "plan_slot";
+      payload.paidAt = new Date();
+    }
+  }
+
   const project = await Project.create(payload);
+
+  if (usedProjectSlot && updatedSlotUser) {
+    await CreditTransaction.create({
+      user: req.user._id,
+      type: "project_slot",
+      amount: 0,
+      balanceAfter: Number(updatedSlotUser.creditBalance || 0),
+      projectSlotsDelta: -1,
+      description: `Used 1 project listing slot for "${project.name}"`,
+      meta: { projectId: String(project._id) },
+    }).catch(() => {});
+    emitToUser(req.user._id, "credits_updated", {
+      creditBalance: Number(updatedSlotUser.creditBalance || 0),
+      projectCredits: Number(updatedSlotUser.projectCredits || 0),
+      activePlanId: updatedSlotUser.activePlanId || "",
+      activePlanName: updatedSlotUser.activePlanName || "",
+    });
+  }
   logConversion("project_submitted", { user: req.user, path: "/submit-startup", meta: { projectId: String(project._id), stage: project.stage } });
 
   // If admin included individual initial bid records during project creation, insert them and sync totals

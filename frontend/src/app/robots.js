@@ -1,5 +1,5 @@
 export default function robots() {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://investorally.cv").replace(/\/+$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.investorally.cv").replace(/\/+$/, "");
   return {
     rules: [
       {

@@ -28,6 +28,10 @@ const userSchema = new mongoose.Schema({
   lastLoginAt: { type: Date, default: null },
   lastLoginProvider: { type: String, trim: true, default: "" },
   fcmTokens: { type: [String], default: [] },
+  creditBalance: { type: Number, default: 0, min: 0 },
+  projectCredits: { type: Number, default: 0, min: 0 },
+  activePlanId: { type: String, trim: true, default: "" },
+  activePlanName: { type: String, trim: true, default: "" },
   payoutDetails: {
     upiId: { type: String, trim: true, default: "" },
     accountHolder: { type: String, trim: true, default: "" },

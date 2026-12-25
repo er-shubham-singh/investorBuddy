@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Mail, Search, Users } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
 import { API_URL } from "@/lib/config";
 
 async function getFounders(searchParams) {
@@ -9,6 +10,7 @@ async function getFounders(searchParams) {
   if (searchParams.search) params.set("search", searchParams.search);
   if (searchParams.industry) params.set("industry", searchParams.industry);
   if (searchParams.role) params.set("role", searchParams.role);
+  if (searchParams.contact) params.set("contact", searchParams.contact);
   const page = Math.max(Number(searchParams.page) || 1, 1);
   params.set("page", String(page));
   params.set("limit", "24");
@@ -33,6 +35,7 @@ function buildHref(query, overrides = {}) {
   if (merged.search) params.set("search", merged.search);
   if (merged.industry) params.set("industry", merged.industry);
   if (merged.role) params.set("role", merged.role);
+  if (merged.contact) params.set("contact", merged.contact);
   if (merged.page && Number(merged.page) > 1) params.set("page", String(merged.page));
   const qs = params.toString();
   return qs ? `/founders?${qs}` : "/founders";
@@ -79,7 +82,7 @@ export default async function FoundersPage({ searchParams }) {
           <form
             action="/founders"
             method="GET"
-            className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_180px_180px_auto]"
+            className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_150px_170px_170px_auto]"
           >
             <div className="relative flex items-center">
               <Search size={15} className="pointer-events-none absolute left-3.5 text-slate-400" />
@@ -117,6 +120,17 @@ export default async function FoundersPage({ searchParams }) {
               ))}
             </select>
 
+            <select
+              name="contact"
+              defaultValue={query.contact || ""}
+              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-[#1d5744]"
+            >
+              <option value="">All Contacts</option>
+              <option value="email">Mail Available</option>
+              <option value="chat">Chat Available</option>
+              <option value="both">Both Mail &amp; Chat</option>
+            </select>
+
             <button
               type="submit"
               className="vuronix-gradient-btn h-10 rounded-xl px-5 text-xs font-semibold text-white"
@@ -125,13 +139,41 @@ export default async function FoundersPage({ searchParams }) {
             </button>
           </form>
 
+          {/* Quick Contact Mode Filter Pills */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Outreach:
+            </span>
+            {[
+              ["", "All Contacts"],
+              ["email", "Mail Available"],
+              ["chat", "Chat Available"],
+              ["both", "Both Mail & Chat"],
+            ].map(([val, lbl]) => {
+              const active = (query.contact || "") === val;
+              return (
+                <Link
+                  key={lbl}
+                  href={buildHref(query, { contact: val, page: 1 })}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {lbl}
+                </Link>
+              );
+            })}
+          </div>
+
           {total > 0 && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <p>
                 Showing <strong className="text-slate-900">{startIdx}–{endIdx}</strong> of{" "}
                 <strong className="text-slate-900">{total.toLocaleString("en-IN")}</strong> founders
               </p>
-              {(query.search || query.role || query.industry) && (
+              {(query.search || query.role || query.industry || query.contact) && (
                 <Link href="/founders" className="font-semibold text-[#1d5744] hover:underline">
                   Clear filters
                 </Link>
@@ -194,15 +236,12 @@ export default async function FoundersPage({ searchParams }) {
                         <Building2 size={13} className="shrink-0 text-slate-400" />
                         <span className="truncate">{f.company || "YC Startup"}</span>
                       </span>
-                      {f.email && (
-                        <a
-                          href={`mailto:${f.email}`}
-                          title={f.email}
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744] hover:text-[#0a2e24]"
-                        >
-                          <Mail size={12} />
-                        </a>
-                      )}
+                      <CreditOutreachButtons
+                        recipientType="founder"
+                        recipientId={f._id}
+                        recipientName={f.name}
+                        hasEmail={Boolean(f.email)}
+                      />
                     </div>
                   </article>
                 ))}

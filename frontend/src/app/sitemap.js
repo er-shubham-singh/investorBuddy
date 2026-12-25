@@ -1,12 +1,11 @@
 export default function sitemap() {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://investorally.cv").replace(/\/+$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.investorally.cv").replace(/\/+$/, "");
   const now = new Date();
   const routes = [
     "",
     "/startups",
     "/investors",
     "/consultancy",
-    "/pricing",
     "/about",
     "/services",
     "/blog",

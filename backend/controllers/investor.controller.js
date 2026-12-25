@@ -17,6 +17,9 @@ exports.list = async (req, res) => {
   if (req.query.lifecycleStage) filter.focusLifecycleStages = req.query.lifecycleStage;
   if (req.query.region) filter.geographicPreferences = req.query.region;
   if (req.query.verified === "true") filter.isVerified = true;
+  if (req.query.contact === "email" || req.query.contact === "both") {
+    filter.email = { $exists: true, $nin: ["", null] };
+  }
   if (req.query.search) filter.$text = { $search: req.query.search };
 
   const [investors, total] = await Promise.all([

@@ -5,13 +5,17 @@ import Link from "next/link";
 import {
   Globe2,
   LogOut,
+  Mail,
   Menu,
+  MessageCircle,
   Moon,
   Search,
   Sun,
   X,
+  Zap,
 } from "lucide-react";
 import NotificationBell from "@/components/layout/NotificationBell";
+import { getSocket } from "@/lib/socket";
 
 /**
  * Shared Vercel Dashboard-style shell for Startup, Investor, and User panels:
@@ -35,7 +39,28 @@ export default function PanelShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [filterText, setFilterText] = useState("");
   const [dark, setDark] = useState(false);
+  const [liveCredits, setLiveCredits] = useState(
+    typeof user?.creditBalance === "number" ? user.creditBalance : null,
+  );
   const filterRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof user?.creditBalance === "number") {
+      setLiveCredits(user.creditBalance);
+    }
+  }, [user?.creditBalance]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onCredits = (data) => {
+      if (typeof data?.creditBalance === "number") {
+        setLiveCredits(data.creditBalance);
+      }
+    };
+    socket.on("credits_updated", onCredits);
+    return () => socket.off("credits_updated", onCredits);
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem("ib-theme");
@@ -206,6 +231,19 @@ export default function PanelShell({
 
         <div className="flex items-center gap-1.5">
           <Link
+            href="/credits"
+            onClick={() => setMobileOpen(false)}
+            className="flex h-8 flex-1 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-[#124034] hover:bg-emerald-100"
+          >
+            <Zap size={12} />
+            <span className="truncate">
+              {liveCredits !== null ? `Pricing · ${liveCredits} cr` : "Pricing & Credits"}
+            </span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <Link
             href="/"
             onClick={() => setMobileOpen(false)}
             className="flex h-8 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
@@ -287,6 +325,33 @@ export default function PanelShell({
           </p>
 
           <div className="flex shrink-0 items-center gap-2">
+            {liveCredits !== null && (
+              <Link
+                href="/credits"
+                title="View credits & pricing plans"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-bold text-[#124034] transition hover:border-[#1d5744]"
+              >
+                <Zap size={11} />
+                <span className="tabular-nums">{liveCredits}</span>
+                <span className="hidden sm:inline">cr</span>
+              </Link>
+            )}
+            <Link
+              href="/chat"
+              title="Messages / Chat"
+              aria-label="Open chat page"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24]"
+            >
+              <MessageCircle size={15} />
+            </Link>
+            <Link
+              href="/chat?compose=mail"
+              title="Send Email Outreach"
+              aria-label="Compose email"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24]"
+            >
+              <Mail size={15} />
+            </Link>
             {headerActions}
             <NotificationBell />
           </div>

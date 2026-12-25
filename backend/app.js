@@ -61,9 +61,11 @@ app.use("/api/v1/contact", require("./routes/contact.routes"));
 app.use("/api/v1/notifications", require("./routes/notification.routes"));
 app.use("/api/v1/upload", require("./routes/upload.routes"));
 app.use("/api/v1/payments", require("./routes/payment.routes"));
+app.use("/api/v1/credits", require("./routes/credit.routes"));
 app.use("/api/v1/cms", require("./routes/cms.routes"));
 app.use("/api/v1/consultancy", require("./routes/consultancy.routes"));
 app.use("/api/v1/monitoring", require("./routes/monitoring.routes"));
+app.use("/api/v1/email-preferences", require("./routes/emailPreference.routes"));
 app.use("/api/v1/admin", require("./routes/admin.routes"));
 
 app.use(notFound);

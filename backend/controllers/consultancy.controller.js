@@ -1132,6 +1132,34 @@ exports.sendBookingMessage = async (req, res) => {
     }).catch(() => {});
   }
 
+  // Also deliver consultation chat message to receiver's email via Zoho ZeptoMail
+  const receiverEmail =
+    access.senderRole === "consultant"
+      ? access.booking.clientEmail
+      : access.consultant?.email;
+  const receiverName =
+    access.senderRole === "consultant"
+      ? access.booking.clientName
+      : access.consultant?.name;
+  if (receiverEmail && isZohoEmailConfigured()) {
+    const deepLink =
+      access.senderRole === "consultant"
+        ? `https://www.investorally.cv/client-panel?tab=chat&booking=${access.booking._id}`
+        : `https://www.investorally.cv/consultancy-panel?tab=chat&booking=${access.booking._id}`;
+    sendZohoEmail({
+      to: { email: receiverEmail, name: receiverName || "User" },
+      title: `New message from ${msg.senderName} on Investor Ally`,
+      message: [
+        `Hi ${receiverName || "there"},`,
+        "",
+        `${msg.senderName} sent you a consultation message:`,
+        "",
+        text,
+      ].join("\n"),
+      link: deepLink,
+    }).catch(() => {});
+  }
+
   res.status(201).json({ success: true, data: { message: msg } });
 };
 

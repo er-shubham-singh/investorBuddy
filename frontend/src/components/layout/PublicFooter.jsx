@@ -26,7 +26,6 @@ export default function PublicFooter() {
               <Link href="/consultancy-panel" className="transition hover:text-[#0a2e24]">Consultants Dashboard</Link>
               <Link href="/submit-startup" className="transition hover:text-[#0a2e24]">Add Project</Link>
               <Link href="/my-projects" className="transition hover:text-[#0a2e24]">My Projects</Link>
-              <Link href="/pricing" className="transition hover:text-[#0a2e24]">Pricing</Link>
             </div>
           </div>
           <div>

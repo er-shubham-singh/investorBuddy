@@ -8,6 +8,9 @@ exports.list = async (req, res) => {
   if (req.query.industry && String(req.query.industry).trim()) {
     filter.industry = String(req.query.industry).trim();
   }
+  if (req.query.contact === "email" || req.query.contact === "both") {
+    filter.email = { $exists: true, $nin: ["", null] };
+  }
   if (req.query.role && String(req.query.role).trim()) {
     const safeRole = String(req.query.role).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter.jobTitle = new RegExp(safeRole, "i");

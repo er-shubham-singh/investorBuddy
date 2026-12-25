@@ -6,10 +6,59 @@ import PushPermissionPrompt from "@/components/notifications/PushPermissionPromp
 import ToastProvider from "@/components/ui/ToastProvider";
 
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "";
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL && !/localhost|127\.0\.0\.1/i.test(process.env.NEXT_PUBLIC_SITE_URL)
+    ? process.env.NEXT_PUBLIC_SITE_URL
+    : "https://www.investorally.cv"
+).replace(/\/+$/, "");
 
 export const metadata = {
-  title: "Investor Ally",
-  description: "Where startups meet the right investors.",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Investor Ally — Where startups meet the right investors",
+    template: "%s | Investor Ally",
+  },
+  description:
+    "Connect with verified startups, 2,480+ global investors, AI angels, YC founders, and 1-on-1 expert consultants on Investor Ally.",
+  applicationName: "Investor Ally",
+  keywords: [
+    "Investor Ally",
+    "startups",
+    "investors",
+    "venture capital",
+    "angel investors",
+    "YC founders",
+    "startup consultancy",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: siteUrl,
+    siteName: "Investor Ally",
+    title: "Investor Ally — Where startups meet the right investors",
+    description:
+      "Connect with verified startups, 2,480+ global investors, AI angels, YC founders, and 1-on-1 expert consultants.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Investor Ally — Where startups meet the right investors",
+        type: "image/jpeg",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Investor Ally — Where startups meet the right investors",
+    description:
+      "Connect with verified startups, 2,480+ global investors, AI angels, YC founders, and 1-on-1 expert consultants.",
+    images: ["/og-image.jpg"],
+  },
+  icons: {
+    icon: "/investor-ally-icon.svg",
+    shortcut: "/investor-ally-icon.svg",
+  },
   ...(googleVerification ? { verification: { google: googleVerification } } : {}),
 };
 

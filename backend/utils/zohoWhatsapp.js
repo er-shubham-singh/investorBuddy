@@ -38,11 +38,23 @@ function normalizeWhatsappNumber(raw) {
 
 function buildAbsoluteLink(link) {
   const safe = String(link || "/").trim() || "/";
-  if (/^https?:\/\//i.test(safe)) return safe;
-  const base = String(process.env.CLIENT_URL || "http://localhost:3000")
-    .split(",")[0]
-    .trim()
-    .replace(/\/+$/, "");
+  const liveFallback = "https://www.investorally.cv";
+  const candidates = String(process.env.PUBLIC_SITE_URL || process.env.CLIENT_URL || "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const base =
+    candidates.find((u) => /^https?:\/\//i.test(u) && !/localhost|127\.0\.0\.1/i.test(u)) ||
+    liveFallback;
+  if (/^https?:\/\//i.test(safe)) {
+    if (/^https?:\/\/localhost(:\d+)?/i.test(safe)) {
+      return safe.replace(/^https?:\/\/localhost(:\d+)?/i, base);
+    }
+    if (/^https?:\/\/investorally\.cv(?=\/|$)/i.test(safe)) {
+      return safe.replace(/^https?:\/\/investorally\.cv/i, liveFallback);
+    }
+    return safe;
+  }
   return `${base}${safe.startsWith("/") ? safe : `/${safe}`}`;
 }
 

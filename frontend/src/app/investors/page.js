@@ -6,6 +6,7 @@ import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import InvestorOnboardModal from "@/components/investors/InvestorOnboardModal";
 import InvestorsFilterBar from "@/components/investors/InvestorsFilterBar";
+import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
 import { API_URL } from "@/lib/config";
 import { formatCurrency } from "@/lib/format";
 
@@ -16,6 +17,7 @@ async function getInvestors(searchParams) {
   if (searchParams.industry) params.set("industry", searchParams.industry);
   if (searchParams.lifecycleStage) params.set("lifecycleStage", searchParams.lifecycleStage);
   if (searchParams.region) params.set("region", searchParams.region);
+  if (searchParams.contact) params.set("contact", searchParams.contact);
   const page = Math.max(Number(searchParams.page) || 1, 1);
   params.set("page", String(page));
   params.set("limit", "18");
@@ -39,6 +41,7 @@ function buildPageHref(query, targetPage) {
   if (query.industry) params.set("industry", query.industry);
   if (query.lifecycleStage) params.set("lifecycleStage", query.lifecycleStage);
   if (query.region) params.set("region", query.region);
+  if (query.contact) params.set("contact", query.contact);
   params.set("page", String(targetPage));
   return `/investors?${params.toString()}`;
 }
@@ -162,6 +165,12 @@ export default async function InvestorsPage({ searchParams }) {
                       <span className="truncate">{investor.location || "Global"}</span>
                     </span>
                     <div className="flex shrink-0 items-center gap-1.5">
+                      <CreditOutreachButtons
+                        recipientType="investor"
+                        recipientId={investor._id}
+                        recipientName={investor.name}
+                        hasEmail={Boolean(investor.email)}
+                      />
                       {investor.website && (
                         <a
                           href={investor.website}

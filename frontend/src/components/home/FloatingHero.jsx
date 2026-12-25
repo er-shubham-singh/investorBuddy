@@ -13,7 +13,6 @@ const quickActions = [
   { label: "Submit a startup", href: "/submit-startup" },
   { label: "Investor dashboard", href: "/investor-panel" },
   { label: "Book a meeting", href: "/consultancy" },
-  { label: "View pricing", href: "/pricing" },
   { label: "Contact support", href: "/contact" },
 ];
 

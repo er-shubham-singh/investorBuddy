@@ -14,13 +14,15 @@ export default function InvestorsFilterBar({ query = {} }) {
   const [type, setType] = useState(query.type || "");
   const [industry, setIndustry] = useState(query.industry || "");
   const [lifecycleStage, setLifecycleStage] = useState(query.lifecycleStage || "");
+  const [contact, setContact] = useState(query.contact || "");
 
   useEffect(() => {
     setSearch(query.search || "");
     setType(query.type || "");
     setIndustry(query.industry || "");
     setLifecycleStage(query.lifecycleStage || "");
-  }, [query.search, query.type, query.industry, query.lifecycleStage]);
+    setContact(query.contact || "");
+  }, [query.search, query.type, query.industry, query.lifecycleStage, query.contact]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -29,10 +31,17 @@ export default function InvestorsFilterBar({ query = {} }) {
     };
   }, [open]);
 
+  const contactLabelMap = {
+    email: "Has Email",
+    chat: "Has Chat",
+    both: "Mail & Chat",
+  };
+
   const activeFilters = [
     query.type && { key: "type", label: query.type },
     query.industry && { key: "industry", label: query.industry },
     query.lifecycleStage && { key: "lifecycleStage", label: query.lifecycleStage },
+    query.contact && { key: "contact", label: contactLabelMap[query.contact] || query.contact },
   ].filter(Boolean);
 
   function pushQuery(nextValues) {
@@ -51,6 +60,7 @@ export default function InvestorsFilterBar({ query = {} }) {
       type: query.type || "",
       industry: query.industry || "",
       lifecycleStage: query.lifecycleStage || "",
+      contact: query.contact || "",
     });
   }
 
@@ -58,6 +68,7 @@ export default function InvestorsFilterBar({ query = {} }) {
     setType(query.type || "");
     setIndustry(query.industry || "");
     setLifecycleStage(query.lifecycleStage || "");
+    setContact(query.contact || "");
     setOpen(false);
   }
 
@@ -68,6 +79,7 @@ export default function InvestorsFilterBar({ query = {} }) {
       type,
       industry,
       lifecycleStage,
+      contact,
     });
   }
 
@@ -77,6 +89,7 @@ export default function InvestorsFilterBar({ query = {} }) {
       type: query.type || "",
       industry: query.industry || "",
       lifecycleStage: query.lifecycleStage || "",
+      contact: query.contact || "",
     };
     next[key] = "";
     pushQuery(next);
@@ -121,6 +134,43 @@ export default function InvestorsFilterBar({ query = {} }) {
           Search
         </button>
       </form>
+
+      {/* Quick Contact Mode Filter Pills (Mail / Chat / Both) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Outreach:
+        </span>
+        {[
+          ["", "All Contacts"],
+          ["email", "Mail Available"],
+          ["chat", "Chat Available"],
+          ["both", "Both Mail & Chat"],
+        ].map(([val, lbl]) => {
+          const active = (query.contact || "") === val;
+          return (
+            <button
+              key={lbl}
+              type="button"
+              onClick={() =>
+                pushQuery({
+                  search: query.search || "",
+                  type: query.type || "",
+                  industry: query.industry || "",
+                  lifecycleStage: query.lifecycleStage || "",
+                  contact: val,
+                })
+              }
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                active
+                  ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-[#1d5744]"
+              }`}
+            >
+              {lbl}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Quick Investor Type Category Bar */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -221,6 +271,7 @@ export default function InvestorsFilterBar({ query = {} }) {
                         setType("");
                         setIndustry("");
                         setLifecycleStage("");
+                        setContact("");
                       }}
                       className="text-xs font-semibold text-indigo-600 hover:underline"
                     >
@@ -239,6 +290,31 @@ export default function InvestorsFilterBar({ query = {} }) {
               </div>
 
               <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Contact / Outreach Availability</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {[
+                      ["", "All Contacts"],
+                      ["email", "Mail Available"],
+                      ["chat", "Chat Available"],
+                      ["both", "Both Mail & Chat"],
+                    ].map(([val, lbl]) => (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() => setContact(val)}
+                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                          contact === val
+                            ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Investor Type (All Categories)</p>
                   <div className="mt-2.5">

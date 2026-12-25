@@ -1,8 +1,56 @@
 // Optional Zoho Email (ZeptoMail REST API) adapter — zero extra npm packages.
 // Never throws or blocks existing in-app / SSE / Firebase FCM notifications.
 
+const crypto = require("crypto");
 const path = require("path");
 const dotenv = require("dotenv");
+const mongoose = require("mongoose");
+const EmailPreference = require("../models/EmailPreference");
+
+const DEFAULT_PUBLIC_SITE_URL = "https://www.investorally.cv";
+
+function getPublicSiteUrl() {
+  const explicit = String(process.env.PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
+  if (explicit && /^https?:\/\//i.test(explicit) && !/localhost|127\.0\.0\.1/i.test(explicit)) {
+    return explicit;
+  }
+  const candidates = String(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const liveUrl = candidates.find((u) => /^https?:\/\//i.test(u) && !/localhost|127\.0\.0\.1/i.test(u));
+  return liveUrl || DEFAULT_PUBLIC_SITE_URL;
+}
+
+function getUnsubscribeSecret() {
+  return String(
+    process.env.UNSUBSCRIBE_SECRET || process.env.JWT_SECRET || "ia-email-unsubscribe-secret",
+  ).trim();
+}
+
+function createUnsubscribeToken(email) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  return crypto
+    .createHmac("sha256", getUnsubscribeSecret())
+    .update(`unsubscribe:${cleanEmail}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function verifyUnsubscribeToken(email, token) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanToken = String(token || "").trim();
+  if (!cleanEmail || !cleanToken) return false;
+  const expected = createUnsubscribeToken(cleanEmail);
+  if (expected.length !== cleanToken.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(cleanToken));
+}
+
+function buildUnsubscribeUrl(email) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const token = createUnsubscribeToken(cleanEmail);
+  return `${getPublicSiteUrl()}/unsubscribe?email=${encodeURIComponent(cleanEmail)}&token=${encodeURIComponent(token)}`;
+}
 
 function getZohoEmailConfig() {
   dotenv.config({ path: path.resolve(__dirname, "../.env"), override: true });
@@ -25,11 +73,17 @@ function isZohoEmailConfigured() {
 
 function buildAbsoluteLink(link) {
   const safe = String(link || "/").trim() || "/";
-  if (/^https?:\/\//i.test(safe)) return safe;
-  const base = String(process.env.CLIENT_URL || "http://localhost:3000")
-    .split(",")[0]
-    .trim()
-    .replace(/\/+$/, "");
+  const base = getPublicSiteUrl();
+  if (/^https?:\/\//i.test(safe)) {
+    // Always route live emails to www.investorally.cv instead of localhost or bare domain
+    if (/^https?:\/\/localhost(:\d+)?/i.test(safe)) {
+      return safe.replace(/^https?:\/\/localhost(:\d+)?/i, base);
+    }
+    if (/^https?:\/\/investorally\.cv(?=\/|$)/i.test(safe)) {
+      return safe.replace(/^https?:\/\/investorally\.cv/i, DEFAULT_PUBLIC_SITE_URL);
+    }
+    return safe;
+  }
   return `${base}${safe.startsWith("/") ? safe : `/${safe}`}`;
 }
 
@@ -41,20 +95,18 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function renderEmailHtml({ title, message, link }) {
+function renderEmailHtml({ title, message, link, unsubscribeUrl }) {
   const ctaUrl = buildAbsoluteLink(link);
+  const safeUnsubUrl = escapeHtml(unsubscribeUrl || `${getPublicSiteUrl()}/unsubscribe`);
   return `
   <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:32px 16px;">
     <div style="max-width:560px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; overflow:hidden;">
-      <div style="height:5px; background:linear-gradient(90deg,#2563eb,#4f46e5,#10b981);"></div>
+      <div style="height:5px; background:linear-gradient(90deg,#15803d,#0f766e,#0d9488);"></div>
       <div style="padding:28px 28px 24px;">
-        <p style="margin:0; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#4f46e5;">
-          Investor Ally
-        </p>
-        <h1 style="margin:10px 0 0; font-size:20px; line-height:1.3; color:#0f172a;">
+        <h1 style="margin:0; font-size:20px; line-height:1.3; color:#0f172a;">
           ${escapeHtml(title)}
         </h1>
-        <p style="margin:12px 0 0; font-size:14px; line-height:1.65; color:#475569; white-space:pre-line;">
+        <p style="margin:14px 0 0; font-size:14px; line-height:1.65; color:#475569; white-space:pre-line;">
           ${escapeHtml(message)}
         </p>
         <div style="margin-top:24px;">
@@ -63,30 +115,32 @@ function renderEmailHtml({ title, message, link }) {
           </a>
         </div>
       </div>
-      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:14px 28px; font-size:11px; color:#94a3b8;">
-        Sent via Investor Ally notifications · Please do not reply directly to this automated message.
+      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:16px 28px; font-size:11px; color:#64748b; line-height:1.6;">
+        <div>Please do not reply directly to this automated email. Visit <a href="${escapeHtml(getPublicSiteUrl())}" style="color:#0f766e; text-decoration:none;">www.investorally.cv</a>.</div>
+        <div style="margin-top:6px;">
+          Don&apos;t want to receive these emails?
+          <a href="${safeUnsubUrl}" style="color:#0f172a; text-decoration:underline; font-weight:600;">Unsubscribe here</a>
+        </div>
       </div>
     </div>
   </div>`;
 }
 
-function renderVerificationEmailHtml({ name, code, verifyUrl }) {
+function renderVerificationEmailHtml({ name, code, verifyUrl, unsubscribeUrl }) {
   const safeName = escapeHtml(name || "there");
   const safeCode = escapeHtml(code);
-  const safeUrl = escapeHtml(verifyUrl);
+  const safeUrl = escapeHtml(buildAbsoluteLink(verifyUrl));
+  const safeUnsubUrl = escapeHtml(unsubscribeUrl || `${getPublicSiteUrl()}/unsubscribe`);
   return `
   <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:32px 16px;">
     <div style="max-width:560px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; overflow:hidden;">
-      <div style="height:5px; background:linear-gradient(90deg,#2563eb,#4f46e5,#10b981);"></div>
+      <div style="height:5px; background:linear-gradient(90deg,#15803d,#0f766e,#0d9488);"></div>
       <div style="padding:28px 28px 24px;">
-        <p style="margin:0; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#4f46e5;">
-          Investor Ally · Email Verification
-        </p>
-        <h1 style="margin:10px 0 0; font-size:21px; line-height:1.3; color:#0f172a;">
+        <h1 style="margin:0; font-size:21px; line-height:1.3; color:#0f172a;">
           Verify your email address
         </h1>
         <p style="margin:12px 0 0; font-size:14px; line-height:1.65; color:#475569;">
-          Hi ${safeName}, thanks for joining <strong>Investor Ally</strong>. Use the 6-digit verification code below or click the button to confirm your email address.
+          Hi ${safeName}, use the 6-digit verification code below or click the button to confirm your email address.
         </p>
         <div style="margin:22px 0; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:14px; padding:18px;">
           <p style="margin:0 0 6px; font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748b;">
@@ -105,14 +159,26 @@ function renderVerificationEmailHtml({ name, code, verifyUrl }) {
           This code and link expire in <strong>30 minutes</strong>. If you didn&apos;t create an account or request this verification, you can safely ignore this email.
         </p>
       </div>
-      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:14px 28px; font-size:11px; color:#94a3b8;">
-        Sent via Investor Ally · Automated verification message
+      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:16px 28px; font-size:11px; color:#64748b; line-height:1.6;">
+        <div>Automated verification email · <a href="${escapeHtml(getPublicSiteUrl())}" style="color:#0f766e; text-decoration:none;">www.investorally.cv</a></div>
+        <div style="margin-top:6px;">
+          Don&apos;t want to receive emails from us?
+          <a href="${safeUnsubUrl}" style="color:#0f172a; text-decoration:underline; font-weight:600;">Unsubscribe here</a>
+        </div>
       </div>
     </div>
   </div>`;
 }
 
-async function sendZohoEmail({ to, toName = "", title, message, link = "/", htmlbody: customHtml = "" }) {
+async function sendZohoEmail({
+  to,
+  toName = "",
+  title,
+  message,
+  link = "/",
+  htmlbody: customHtml = "",
+  ignoreUnsubscribe = false,
+}) {
   const cfg = getZohoEmailConfig();
   if (!cfg.configured) {
     return { sent: 0, failed: 0, skipped: true, reason: "zoho_email_not_configured" };
@@ -136,6 +202,26 @@ async function sendZohoEmail({ to, toName = "", title, message, link = "/", html
     return { sent: 0, failed: 0, skipped: true, reason: "no_valid_emails" };
   }
 
+  let blockedEmails = new Set();
+  if (!ignoreUnsubscribe && mongoose.connection.readyState === 1) {
+    try {
+      const prefs = await EmailPreference.find({
+        email: { $in: recipients.map((r) => r.email) },
+        unsubscribed: true,
+      })
+        .select("email")
+        .lean();
+      blockedEmails = new Set(prefs.map((p) => String(p.email).toLowerCase()));
+    } catch {
+      // Never block sending if preference lookup transiently fails
+    }
+  }
+
+  const activeRecipients = recipients.filter((r) => !blockedEmails.has(r.email));
+  if (activeRecipients.length === 0) {
+    return { sent: 0, failed: 0, skipped: true, reason: "recipient_unsubscribed" };
+  }
+
   const authHeader = cfg.apiKey.startsWith("Zoho-enczapikey ")
     ? cfg.apiKey
     : `Zoho-enczapikey ${cfg.apiKey}`;
@@ -143,9 +229,16 @@ async function sendZohoEmail({ to, toName = "", title, message, link = "/", html
   let sent = 0;
   let failed = 0;
   let lastError = "";
-  const htmlbody = customHtml || renderEmailHtml({ title, message, link });
+  const cleanSubject = String(title || "Update")
+    .replace(/\s*[×*]\s*Investor Ally\s*$/i, "")
+    .trim();
 
-  for (const recipient of recipients) {
+  for (const recipient of activeRecipients) {
+    const unsubscribeUrl = buildUnsubscribeUrl(recipient.email);
+    const htmlbody = customHtml
+      ? customHtml.replace(/__UNSUBSCRIBE_URL__/g, escapeHtml(unsubscribeUrl))
+      : renderEmailHtml({ title: cleanSubject, message, link, unsubscribeUrl });
+
     try {
       const res = await fetch(cfg.apiUrl, {
         method: "POST",
@@ -164,7 +257,7 @@ async function sendZohoEmail({ to, toName = "", title, message, link = "/", html
               },
             },
           ],
-          subject: String(title || "Investor Ally Update"),
+          subject: cleanSubject || "Update",
           htmlbody,
         }),
       });
@@ -185,17 +278,24 @@ async function sendZohoEmail({ to, toName = "", title, message, link = "/", html
 }
 
 async function sendVerificationEmail({ email, name = "", code, verifyUrl }) {
+  const unsubscribeUrl = buildUnsubscribeUrl(email);
   return sendZohoEmail({
     to: { email, name },
-    title: "Verify your email — Investor Ally",
-    htmlbody: renderVerificationEmailHtml({ name, code, verifyUrl }),
+    title: "Verify your email address",
+    htmlbody: renderVerificationEmailHtml({ name, code, verifyUrl, unsubscribeUrl }),
+    ignoreUnsubscribe: true,
   });
 }
 
 module.exports = {
+  DEFAULT_PUBLIC_SITE_URL,
+  getPublicSiteUrl,
   isZohoEmailConfigured,
   getZohoEmailConfig,
   sendZohoEmail,
   sendVerificationEmail,
   buildAbsoluteLink,
+  createUnsubscribeToken,
+  verifyUnsubscribeToken,
+  buildUnsubscribeUrl,
 };

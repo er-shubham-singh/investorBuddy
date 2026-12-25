@@ -11,7 +11,9 @@ import {
   Gift,
   LogIn,
   LogOut,
+  Mail,
   Menu,
+  MessageCircle,
   Moon,
   Rocket,
   Search,
@@ -36,7 +38,7 @@ const drawerLinks = [
   { href: "/founders", label: "Founders" },
   { href: "/co-founders", label: "Co-Founders" },
   { href: "/submit-startup", label: "Add Project" },
-  { href: "/pricing", label: "Pricing" },
+  { href: "/chat", label: "Messages / Chat" },
   { href: "/services", label: "Services" },
   { href: "/about", label: "About Us" },
   { href: "/blog", label: "Blog / Insights" },
@@ -222,7 +224,7 @@ export default function PublicNav() {
                 <p className="truncate sm:whitespace-normal">
                   Connect with verified startups, active investors &amp; 1-on-1 experts with scheduled Meet &amp; Zoom calls.{" "}
                   <Link
-                    href="/pricing"
+                    href="/about"
                     className="ia-console-check inline-flex items-center gap-0.5 font-medium text-[#124034] underline decoration-[#124034]/40 underline-offset-2 hover:decoration-[#124034]"
                   >
                     Learn more <ExternalLink size={11} />
@@ -323,13 +325,6 @@ export default function PublicNav() {
                     >
                       <User size={14} className="text-[#1d5744]" /> Founders Directory
                     </Link>
-                    <Link
-                      href="/pricing"
-                      onClick={() => setWorkspaceOpen(false)}
-                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
-                    >
-                      <ShieldCheck size={14} className="text-[#1d5744]" /> Pricing &amp; Plans
-                    </Link>
                     {user && myProjectCount > 0 && (
                       <Link
                         href="/my-projects"
@@ -385,6 +380,24 @@ export default function PublicNav() {
                 className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-[#0a2e24] sm:flex"
               >
                 <Sparkles size={17} />
+              </Link>
+
+              <Link
+                href="/chat"
+                title="Messages / Chat"
+                aria-label="Open messages page"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-[#0a2e24]"
+              >
+                <MessageCircle size={17} />
+              </Link>
+
+              <Link
+                href="/chat?compose=mail"
+                title="Send Email Outreach"
+                aria-label="Compose email"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-[#0a2e24]"
+              >
+                <Mail size={17} />
               </Link>
 
               <button

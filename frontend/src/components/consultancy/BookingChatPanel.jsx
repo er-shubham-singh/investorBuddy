@@ -7,6 +7,7 @@ import { ButtonLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 import { getSocket } from "@/lib/socket";
+import { generateFirstChatMessage } from "@/lib/messageTemplates";
 
 export default function BookingChatPanel({ bookingId, title = "Consultation Chat", subtitle = "" }) {
   const [messages, setMessages] = useState([]);
@@ -28,9 +29,22 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
       });
       if (r.ok) {
         const p = await r.json();
-        setMessages(p?.data?.messages || []);
+        const list = p?.data?.messages || [];
+        setMessages(list);
         setBookingInfo(p?.data?.booking || null);
+        const role = p?.data?.myRole || "client";
         if (p?.data?.myRole) setMyRole(p.data.myRole);
+        if (!silent && list.length === 0 && p?.data?.booking) {
+          setText((prev) =>
+            prev.trim()
+              ? prev
+              : generateFirstChatMessage({
+                  sender: { role, name: role === "consultant" ? p.data.booking.consultantName : p.data.booking.clientName },
+                  recipientName: role === "consultant" ? p.data.booking.clientName : p.data.booking.consultantName,
+                  recipientType: role === "consultant" ? "user" : "consultant",
+                }),
+          );
+        }
       }
     } finally {
       if (!silent) setLoading(false);

@@ -4,7 +4,7 @@ const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
 const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
 const { computeProfileCompletion } = require("../utils/notifications");
-const { isZohoEmailConfigured, sendVerificationEmail } = require("../utils/zohoEmail");
+const { isZohoEmailConfigured, sendVerificationEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
 const { logRegistration } = require("../utils/monitoring");
 
 function sha256(value) {
@@ -13,17 +13,10 @@ function sha256(value) {
 
 function resolveClientBaseUrl(req) {
   const origin = String(req?.headers?.origin || "").trim().replace(/\/+$/, "");
-  if (
-    origin &&
-    (/^https?:\/\/(www\.)?investorally\.cv$/i.test(origin) || /^https?:\/\/localhost(:\d+)?$/i.test(origin))
-  ) {
-    return origin;
+  if (origin && /^https?:\/\/(www\.)?investorally\.cv$/i.test(origin)) {
+    return "https://www.investorally.cv";
   }
-  const envBase = String(process.env.CLIENT_URL || "http://localhost:3000")
-    .split(",")[0]
-    .trim()
-    .replace(/\/+$/, "");
-  return envBase || "http://localhost:3000";
+  return getPublicSiteUrl();
 }
 
 async function issueAndSendEmailVerification(user, req) {
@@ -104,6 +97,10 @@ function serializeUser(user) {
     website: user.website || "",
     authProvider: user.authProvider || "local",
     isEmailVerified: Boolean(user.isEmailVerified),
+    creditBalance: Number(user.creditBalance || 0),
+    projectCredits: Number(user.projectCredits || 0),
+    activePlanId: user.activePlanId || "",
+    activePlanName: user.activePlanName || "",
     profileCompletion: completion.percentage,
     missingProfileFields: completion.missingFields,
   };
