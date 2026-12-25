@@ -92,4 +92,12 @@ test -f "$OUTPUT/deploy-manifest.json"
 
 echo "Backend packaged successfully"
 
+echo "Backend packaged successfully"
+echo "Server entrypoint:"
+test -f "$COMPUTE/server.js" && echo "server.js exists"
 
+echo "App entrypoint:"
+test -f "$COMPUTE/app.js" && echo "app.js exists"
+
+echo "Deployment manifest:"
+test -f "$OUTPUT/deploy-manifest.json" && echo "manifest exists"
