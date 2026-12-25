@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, MailX, RotateCcw, ArrowLeft, AlertCircle } from "lucide-react";
-import { API_BASE_URL } from "@/lib/config";
+import { API_URL } from "@/lib/config";
 
 function UnsubscribeContent() {
   const params = useSearchParams();
@@ -24,7 +24,7 @@ function UnsubscribeContent() {
     }
     let active = true;
     fetch(
-      `${API_BASE_URL}/email-preferences/status?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`,
+      `${API_URL}/email-preferences/status?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`,
     )
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
       .then(({ ok, data }) => {
@@ -50,7 +50,7 @@ function UnsubscribeContent() {
     setBusy(true);
     setMessage("");
     try {
-      const res = await fetch(`${API_BASE_URL}/email-preferences/unsubscribe`, {
+      const res = await fetch(`${API_URL}/email-preferences/unsubscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, token, reason }),
@@ -75,7 +75,7 @@ function UnsubscribeContent() {
     setBusy(true);
     setMessage("");
     try {
-      const res = await fetch(`${API_BASE_URL}/email-preferences/resubscribe`, {
+      const res = await fetch(`${API_URL}/email-preferences/resubscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, token }),
