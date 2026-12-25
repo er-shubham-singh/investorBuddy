@@ -2,44 +2,64 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Briefcase,
+  Building2,
   ChevronDown,
+  ExternalLink,
+  Gift,
   LogIn,
   LogOut,
+  Menu,
   Moon,
   Rocket,
+  Search,
   ShieldCheck,
   Sparkles,
   Sun,
   User,
   UserPlus,
+  X,
 } from "lucide-react";
-import TiltIcon from "@/components/ui/TiltIcon";
 import NotificationBell from "@/components/layout/NotificationBell";
 import { API_URL } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
+import { disconnectSocket } from "@/lib/socket";
 
-const navLinks = [
+const drawerLinks = [
   { href: "/", label: "Home" },
   { href: "/startups", label: "Startups" },
   { href: "/consultancy", label: "Explore Consultants" },
+  { href: "/investors", label: "Investors" },
   { href: "/submit-startup", label: "Add Project" },
-  { href: "/pricing", label: "Pricing", hideOnCompact: true },
-  { href: "/investors", label: "Investors", hideOnCompact: true },
-  { href: "/about", label: "About", hideOnCompact: true },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/services", label: "Services" },
+  { href: "/about", label: "About Us" },
+  { href: "/blog", label: "Blog / Insights" },
+  { href: "/careers", label: "Careers" },
+  { href: "/partners", label: "Clients & Partners" },
+  { href: "/testimonials", label: "Testimonials" },
+  { href: "/faqs", label: "FAQs" },
+  { href: "/contact", label: "Contact Us" },
 ];
 
 export default function PublicNav() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const router = useRouter();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [query, setQuery] = useState("");
   const [user, setUser] = useState(null);
   const [myProjectCount, setMyProjectCount] = useState(0);
   const [dark, setDark] = useState(false);
-  const [viewMode, setViewMode] = useState("user");
+
+  const searchRef = useRef(null);
+  const workspaceRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("ib-theme");
@@ -48,21 +68,19 @@ export default function PublicNav() {
       setDark(true);
     }
 
-    if (pathname.startsWith("/user-panel") || pathname.startsWith("/my-projects") || pathname.startsWith("/submit-startup")) {
-      setViewMode("user");
-    } else if (pathname.startsWith("/investor-panel") || pathname.startsWith("/dashboard")) {
-      setViewMode("investor");
+    try {
+      if (window.sessionStorage.getItem("ia_top_banner_dismissed") === "1") {
+        setBannerDismissed(true);
+      }
+    } catch {
+      // ignore
     }
 
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (payload?.data?.user) {
-          const activeUser = payload.data.user;
-          setUser(activeUser);
-          if (!pathname.startsWith("/user-panel") && !pathname.startsWith("/investor-panel") && !pathname.startsWith("/dashboard")) {
-            setViewMode(activeUser.role === "investor" ? "investor" : "user");
-          }
+          setUser(payload.data.user);
           fetch(`${API_URL}/projects/mine`, { credentials: "include" })
             .then((r) => (r.ok ? r.json() : null))
             .then((p) => {
@@ -79,31 +97,47 @@ export default function PublicNav() {
 
   useEffect(() => {
     function handleOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+      if (workspaceRef.current && !workspaceRef.current.contains(e.target)) setWorkspaceOpen(false);
+    }
+    function handleKey(e) {
+      if (e.key === "Escape") {
         setMenuOpen(false);
+        setWorkspaceOpen(false);
+        setDrawerOpen(false);
+        setMobileSearchOpen(false);
+      }
+      // Google-Cloud style "/" shortcut to focus global search
+      if (
+        e.key === "/" &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName) &&
+        !document.activeElement?.isContentEditable
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
       }
     }
-    function handleEsc(e) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
+    document.addEventListener("keydown", handleKey);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
+      document.removeEventListener("keydown", handleKey);
     };
   }, []);
 
   useEffect(() => {
     setMenuOpen(false);
+    setWorkspaceOpen(false);
+    setDrawerOpen(false);
+    setMobileSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    document.body.style.overflow = drawerOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [mobileOpen]);
+  }, [drawerOpen]);
 
   function toggleTheme() {
     const next = !dark;
@@ -112,109 +146,241 @@ export default function PublicNav() {
     localStorage.setItem("ib-theme", next ? "dark" : "light");
   }
 
-  function switchView(mode) {
-    setViewMode(mode);
-    setMobileOpen(false);
-    if (mode === "user") {
-      if (!user) {
-        window.location.href = "/login?mode=user&next=/user-panel";
-      } else {
-        window.location.href = "/user-panel";
-      }
+  function dismissBanner() {
+    setBannerDismissed(true);
+    try {
+      window.sessionStorage.setItem("ia_top_banner_dismissed", "1");
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleSearchSubmit(e) {
+    e.preventDefault();
+    const clean = query.trim();
+    setMobileSearchOpen(false);
+    if (!clean) {
+      router.push("/startups");
+      return;
+    }
+    if (/consult|expert|mentor|advisor|ca\b|tax/i.test(clean)) {
+      router.push(`/consultancy?search=${encodeURIComponent(clean)}`);
+    } else if (/investor|angel|vc\b|fund/i.test(clean)) {
+      router.push(`/investors?search=${encodeURIComponent(clean)}`);
     } else {
-      if (!user || user.role !== "investor") {
-        window.location.href = "/investor-panel";
-      } else {
-        window.location.href = "/investor-panel";
-      }
+      router.push(`/startups?search=${encodeURIComponent(clean)}`);
+    }
+  }
+
+  function switchView(mode) {
+    setDrawerOpen(false);
+    setWorkspaceOpen(false);
+    setMenuOpen(false);
+    if (mode === "user") {
+      window.location.href = user ? "/user-panel" : "/login?mode=user&next=/user-panel";
+    } else {
+      window.location.href = "/investor-panel";
     }
   }
 
   async function handleLogout() {
+    disconnectSocket();
     await signOutFirebase();
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     setUser(null);
     window.location.href = "/";
   }
 
-  const isUserView = viewMode === "user";
+  const workspaceLabel = user
+    ? user.role === "admin"
+      ? "Admin Console"
+      : user.role === "investor"
+        ? "Investor Workspace"
+        : user.role === "consultant"
+          ? "Consultant Panel"
+          : user.role === "client"
+            ? "User Panel"
+            : "Startup Workspace"
+    : "Explore Workspace";
+
+  const showBanner = !bannerDismissed && pathname === "/";
 
   return (
     <>
-    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
-      <div className="mx-auto max-w-7xl">
-        <div className="vuronix-pill-border">
-          <nav className="vuronix-surface flex h-14 items-center justify-between gap-2.5 rounded-full bg-white/92 px-3 backdrop-blur-xl sm:px-4">
-            {/* Brand Crest + Wordmark */}
-            <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-teal-400 p-[2px] shadow-sm">
-                <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-slate-900">
-                  <TiltIcon iconName="Building2" size={16} className="text-indigo-700" />
-                </span>
-              </span>
-              <span className="vuronix-gradient-text whitespace-nowrap text-sm font-extrabold tracking-tight sm:text-[15px]">
-                INVESTOR ALLY
-              </span>
-            </Link>
-
-            {/* Center Nav Links — single crisp line */}
-            <div className="hidden items-center gap-0.5 text-[13px] font-medium text-slate-600 lg:flex xl:gap-1">
-              {navLinks.map((item) => {
-                const active = pathname === item.href;
-                return (
+      <div className="sticky top-0 z-50 w-full">
+        {/* Top Announcement Strip (matching reference top bar) */}
+        {showBanner && (
+          <div className="border-b border-slate-200 bg-white px-3 py-1.5 sm:px-5">
+            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5 text-xs text-slate-700">
+                <Gift size={15} className="ia-console-check shrink-0 text-[#0a2e24]" />
+                <p className="truncate sm:whitespace-normal">
+                  Connect with verified startups, active investors &amp; 1-on-1 experts with scheduled Meet &amp; Zoom calls.{" "}
                   <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 transition ${
-                      item.hideOnCompact ? "hidden xl:inline-flex" : "inline-flex"
-                    } ${
-                      active
-                        ? "bg-indigo-50 font-semibold text-indigo-600"
-                        : "hover:bg-slate-100/70 hover:text-indigo-600"
-                    }`}
+                    href="/pricing"
+                    className="ia-console-check inline-flex items-center gap-0.5 font-medium text-[#124034] underline decoration-[#124034]/40 underline-offset-2 hover:decoration-[#124034]"
                   >
-                    {item.label}
+                    Learn more <ExternalLink size={11} />
                   </Link>
-                );
-              })}
-
-              {user && myProjectCount > 0 && (
-                <Link
-                  href="/my-projects"
-                  className="ml-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                </p>
+              </div>
+              <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                <button
+                  type="button"
+                  onClick={dismissBanner}
+                  className="inline-flex h-7 items-center rounded-full border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                 >
-                  <span>My Projects</span>
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold leading-none text-white">
-                    {myProjectCount}
-                  </span>
+                  Dismiss
+                </button>
+                <Link
+                  href={user ? "/startups" : "/register"}
+                  className="vuronix-gradient-btn inline-flex h-7 items-center rounded-full px-3.5 text-xs font-semibold text-white"
+                >
+                  {user ? "Explore" : "Start free"}
                 </Link>
-              )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Console-Style Header */}
+        <header className="border-b border-slate-200 bg-white/98 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
+            {/* Left: Menu Icon + Brand + Workspace Pill */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100"
+              >
+                <Menu size={20} />
+              </button>
+
+              <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap pr-1">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[#f3f5ef] text-[#0a2e24]">
+                  <Building2 size={15} />
+                </span>
+                <span className="text-[16px] font-semibold tracking-tight text-slate-900">
+                  Investor <span className="ia-console-check text-[#1d5744]">Ally</span>
+                </span>
+              </Link>
+
+              {/* Workspace Selector Pill (matching "My First Project" button) */}
+              <div ref={workspaceRef} className="relative hidden md:block">
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceOpen((p) => !p)}
+                  className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition hover:border-[#1d5744] hover:bg-slate-50"
+                >
+                  <Sparkles size={13} className="text-[#1d5744]" />
+                  <span className="max-w-[140px] truncate">{workspaceLabel}</span>
+                  <ChevronDown size={12} className="opacity-70" />
+                </button>
+
+                {workspaceOpen && (
+                  <div className="vuronix-surface absolute left-0 top-10 z-[80] w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Quick Workspace
+                    </p>
+                    <Link
+                      href="/startups"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <Rocket size={14} className="text-[#1d5744]" /> Browse Startups
+                    </Link>
+                    <Link
+                      href="/consultancy"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <Sparkles size={14} className="text-[#1d5744]" /> Explore Consultants
+                    </Link>
+                    <Link
+                      href="/investors"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <Briefcase size={14} className="text-[#1d5744]" /> Investor Directory
+                    </Link>
+                    <Link
+                      href="/pricing"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <ShieldCheck size={14} className="text-[#1d5744]" /> Pricing &amp; Plans
+                    </Link>
+                    {user && myProjectCount > 0 && (
+                      <Link
+                        href="/my-projects"
+                        onClick={() => setWorkspaceOpen(false)}
+                        className="mt-1 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800"
+                      >
+                        <span>My Projects</span>
+                        <span className="rounded-full bg-[#0a2e24] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {myProjectCount}
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Right Controls: Notification Bell, Theme, and Compact Account/Panels Dropdown Icon */}
-            <div className="hidden shrink-0 items-center gap-2 md:flex">
-              {user && <NotificationBell />}
+            {/* Center: Wide Console Search Bar */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="ia-console-search mx-2 hidden max-w-2xl flex-1 items-center rounded-full border border-slate-300/80 bg-[#f1f3f0] px-3.5 transition focus-within:border-[#1d5744] focus-within:bg-white focus-within:shadow-sm lg:flex"
+            >
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search (/) for startups, consultants, investors and more"
+                className="h-9 flex-1 bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-500"
+              />
+              <button
+                type="submit"
+                className="inline-flex shrink-0 items-center gap-1.5 pl-2 text-xs font-medium text-slate-700 hover:text-[#0a2e24]"
+              >
+                <Search size={15} />
+                <span>Search</span>
+              </button>
+            </form>
+
+            {/* Right: Utility Icons + Account Avatar Dropdown */}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((p) => !p)}
+                aria-label="Toggle search"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden"
+              >
+                <Search size={18} />
+              </button>
+
+              <Link
+                href="/consultancy"
+                title="Explore Consultants"
+                className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-[#0a2e24] sm:flex"
+              >
+                <Sparkles size={17} />
+              </Link>
 
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label="Toggle color theme"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
+                title={dark ? "Switch to light mode" : "Switch to dark mode"}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-[#0a2e24]"
               >
-                {dark ? <Sun size={16} /> : <Moon size={16} />}
+                {dark ? <Sun size={17} /> : <Moon size={17} />}
               </button>
 
-              {!user && (
-                <Link
-                  href="/register"
-                  className="vuronix-gradient-btn inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-white transition hover:-translate-y-0.5"
-                >
-                  <span>Get Started</span>
-                  <TiltIcon iconName="ArrowRight" size={14} />
-                </Link>
-              )}
+              {user && <NotificationBell />}
 
-              {/* Compact Icon Dropdown for Startup View, Investor View, Consultancy & Login */}
+              {/* Compact Account & Panels Dropdown */}
               <div ref={menuRef} className="relative">
                 <button
                   type="button"
@@ -222,31 +388,23 @@ export default function PublicNav() {
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
                   aria-label="Open panels and account menu"
-                  className={`inline-flex h-9 items-center gap-1 rounded-full border pl-1.5 pr-2 transition ${
-                    menuOpen
-                      ? "border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm"
-                      : "border-slate-200 bg-slate-50/90 text-slate-700 hover:border-indigo-300 hover:bg-white"
-                  }`}
+                  className="ml-0.5 inline-flex h-9 items-center gap-1 rounded-full p-0.5 transition hover:bg-slate-100"
                 >
                   {user ? (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-emerald-500 text-[11px] font-bold text-white">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white ring-2 ring-[#dce4c9]">
                       {user.name?.charAt(0)?.toUpperCase() || "U"}
                     </span>
                   ) : (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white">
-                      <User size={13} />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-[#f3f5ef] text-[#0a2e24]">
+                      <User size={15} />
                     </span>
                   )}
-                  <ChevronDown
-                    size={13}
-                    className={`transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
-                  />
                 </button>
 
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="vuronix-surface absolute right-0 top-12 z-[80] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)]"
+                    className="vuronix-surface absolute right-0 top-11 z-[80] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)]"
                   >
                     {user && (
                       <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3">
@@ -265,13 +423,10 @@ export default function PublicNav() {
                           <button
                             type="button"
                             role="menuitem"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              switchView("user");
-                            }}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
+                            onClick={() => switchView("user")}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
                           >
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
                               <Rocket size={14} />
                             </span>
                             <span className="min-w-0 flex-1">
@@ -285,13 +440,10 @@ export default function PublicNav() {
                           <button
                             type="button"
                             role="menuitem"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              switchView("investor");
-                            }}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50 hover:text-emerald-700"
+                            onClick={() => switchView("investor")}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
                           >
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
                               <Briefcase size={14} />
                             </span>
                             <span className="min-w-0 flex-1">
@@ -308,9 +460,9 @@ export default function PublicNav() {
                         href="/consultancy"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-sky-50 hover:text-sky-700"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
                           <Sparkles size={14} />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -325,9 +477,9 @@ export default function PublicNav() {
                         href="/consultancy-panel"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50 hover:text-emerald-700"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
                           <User size={14} />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -342,9 +494,9 @@ export default function PublicNav() {
                         href="/client-panel"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
                           <User size={14} />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -360,9 +512,9 @@ export default function PublicNav() {
                           href="/admin"
                           role="menuitem"
                           onClick={() => setMenuOpen(false)}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-amber-50 hover:text-amber-800"
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-amber-50"
                         >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
                             <ShieldCheck size={14} />
                           </span>
                           <span>Admin Console</span>
@@ -392,14 +544,14 @@ export default function PublicNav() {
                             onClick={() => setMenuOpen(false)}
                             className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-100"
                           >
-                            <LogIn size={14} className="text-indigo-600" />
+                            <LogIn size={14} className="text-[#1d5744]" />
                             <span>Log in</span>
                           </Link>
                           <Link
                             href="/register"
                             role="menuitem"
                             onClick={() => setMenuOpen(false)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50"
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#124034] transition hover:bg-emerald-50"
                           >
                             <UserPlus size={14} />
                             <span>Create Account</span>
@@ -411,159 +563,128 @@ export default function PublicNav() {
                 )}
               </div>
             </div>
+          </div>
 
-            {/* Mobile Controls */}
-            <div className="flex items-center gap-1.5 lg:hidden">
-              {user && <NotificationBell />}
+          {/* Expandable Mobile Search Bar */}
+          {mobileSearchOpen && (
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2 lg:hidden"
+            >
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search startups, consultants, investors..."
+                className="h-9 flex-1 rounded-full border border-slate-300 bg-[#f1f3f0] px-3.5 text-xs outline-none focus:border-[#1d5744]"
+              />
               <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label="Toggle color theme"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 md:hidden"
+                type="submit"
+                className="vuronix-gradient-btn h-9 rounded-full px-4 text-xs font-semibold text-white"
               >
-                {dark ? <Sun size={16} /> : <Moon size={16} />}
+                Go
               </button>
-              <button
-                onClick={() => setMobileOpen((prev) => !prev)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-700"
-                aria-label="Toggle navigation menu"
-              >
-                <TiltIcon iconName={mobileOpen ? "X" : "Menu"} size={17} />
-              </button>
-            </div>
-          </nav>
-        </div>
+            </form>
+          )}
+        </header>
       </div>
-    </header>
 
-    {/* Mobile Drawer (Rendered outside <header> so fixed inset-0 maps to the true viewport) */}
-    {mobileOpen && (
-      <div className="vuronix-surface fixed inset-0 z-[100] flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-white/98 backdrop-blur-2xl lg:hidden">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-5 py-3.5">
-              <Link href="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-teal-400 p-[2px]">
-                  <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-slate-900">
-                    <TiltIcon iconName="Building2" size={16} className="text-indigo-700" />
-                  </span>
-                </span>
-                <span className="vuronix-gradient-text text-sm font-extrabold tracking-tight">
-                  INVESTOR ALLY
+      {/* Left Slide-In Navigation Drawer (Desktop & Mobile, h-dvh with Log out pinned at bottom) */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-[90] bg-slate-950/45 backdrop-blur-xs"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-[100] flex h-dvh w-72 flex-col justify-between border-r border-slate-200 bg-white px-4 py-4 shadow-2xl transition-transform duration-200 ${
+          drawerOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        }`}
+        aria-label="Site navigation"
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <Link href="/" onClick={() => setDrawerOpen(false)} className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-[#f3f5ef] text-[#0a2e24]">
+                <Building2 size={16} />
+              </span>
+              <span className="text-base font-semibold tracking-tight text-slate-900">
+                Investor <span className="text-[#1d5744]">Ally</span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+              aria-label="Close navigation menu"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto pr-1">
+            {drawerLinks.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setDrawerOpen(false)}
+                  className={`flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition ${
+                    active
+                      ? "bg-[#e9eee0] font-semibold text-[#0a2e24]"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+            {user && myProjectCount > 0 && (
+              <Link
+                href="/my-projects"
+                onClick={() => setDrawerOpen(false)}
+                className="mt-1 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800"
+              >
+                <span>My Projects</span>
+                <span className="rounded-full bg-[#0a2e24] px-2 py-0.5 text-[10px] font-bold text-white">
+                  {myProjectCount}
                 </span>
               </Link>
-              <button
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-700"
-                aria-label="Close navigation menu"
+            )}
+          </nav>
+        </div>
+
+        <div className="space-y-2 border-t border-slate-100 pt-3">
+          {user ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-red-50 text-xs font-bold text-red-700 transition hover:bg-red-100"
+            >
+              <LogOut size={14} /> Log out
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/login"
+                onClick={() => setDrawerOpen(false)}
+                className="inline-flex h-10 items-center justify-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-800"
               >
-                <TiltIcon iconName="X" size={17} />
-              </button>
+                Log in
+              </Link>
+              <Link
+                href="/register"
+                onClick={() => setDrawerOpen(false)}
+                className="vuronix-gradient-btn inline-flex h-10 items-center justify-center rounded-full text-xs font-semibold text-white"
+              >
+                Start free
+              </Link>
             </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-              {user?.role !== "admin" && (
-                <div className="mb-4 grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => switchView("user")}
-                    className="flex flex-col items-center gap-1 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-2 py-2.5 text-[11px] font-semibold text-indigo-800"
-                  >
-                    <Rocket size={16} />
-                    <span>Startup</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchView("investor")}
-                    className="flex flex-col items-center gap-1 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-2 py-2.5 text-[11px] font-semibold text-emerald-800"
-                  >
-                    <Briefcase size={16} />
-                    <span>Investor</span>
-                  </button>
-                  <Link
-                    href="/consultancy"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex flex-col items-center gap-1 rounded-2xl border border-sky-200 bg-sky-50/70 px-2 py-2.5 text-[11px] font-semibold text-sky-800"
-                  >
-                    <Sparkles size={16} />
-                    <span>Consult</span>
-                  </Link>
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2 text-base font-medium text-slate-700">
-                {navLinks.map((item) => {
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between rounded-2xl px-4 py-3 transition ${
-                        active
-                          ? "bg-indigo-50 font-semibold text-indigo-600"
-                          : "hover:bg-indigo-50/70 hover:text-indigo-600"
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      <TiltIcon iconName="ArrowRight" size={15} className="opacity-60" />
-                    </Link>
-                  );
-                })}
-                {user && myProjectCount > 0 && (
-                  <Link
-                    href="/my-projects"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-800"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      My Projects
-                      <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">
-                        {myProjectCount}
-                      </span>
-                    </span>
-                    <TiltIcon iconName="FolderKanban" size={16} />
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/90 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-              {user ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    onClick={handleLogout}
-                    className="h-12 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800"
-                  >
-                    Log out
-                  </button>
-                  <Link
-                    href={user.role === "admin" ? "/admin" : isUserView ? "/user-panel" : "/investor-panel"}
-                    onClick={() => setMobileOpen(false)}
-                    className="vuronix-gradient-btn inline-flex h-12 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white"
-                  >
-                    {user.role === "admin" ? "Admin Console" : isUserView ? "Startup Panel" : "Investor Panel"} →
-                  </Link>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="inline-flex h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800"
-                  >
-                    Log in
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => setMobileOpen(false)}
-                    className="vuronix-gradient-btn inline-flex h-12 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white"
-                  >
-                    Get Started →
-                  </Link>
-                </div>
-              )}
-            </div>
-      </div>
-    )}
+          )}
+        </div>
+      </aside>
     </>
   );
 }

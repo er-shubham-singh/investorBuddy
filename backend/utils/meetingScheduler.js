@@ -9,7 +9,7 @@ const {
   addHoursToTime,
 } = require("./meetingGenerator");
 const { createNotification } = require("./notifications");
-const { emitToUser } = require("./realtime");
+const { emitToUser, emitToBooking } = require("./realtime");
 const { isZohoEmailConfigured, sendZohoEmail } = require("./zohoEmail");
 
 const JOIN_LEAD_MS = 5 * 60 * 1000; // Unlock & auto-generate EXACTLY 5 minutes before start
@@ -264,15 +264,18 @@ async function generateAndBroadcastMeeting(booking, consultant, now = new Date()
     canJoin: true,
   };
 
+  emitToBooking(booking._id, "meeting_ready", eventPayload);
+
   if (booking.clientUser) {
     emitToUser(booking.clientUser, "meeting_ready", eventPayload);
     createNotification({
       user: booking.clientUser,
-      type: "system",
+      type: "meeting_reminder",
       audience: "both",
       title: `${platLabel} Ready — Join Now!`,
       message: `Your session with ${consultant?.name || "your consultant"} (${slotText}) opens now. Click to join!`,
       link: "/client-panel?tab=meetings",
+      meta: { bookingId: String(booking._id), tag: `meeting-ready-${booking._id}` },
     }).catch(() => {});
   }
 
@@ -280,11 +283,12 @@ async function generateAndBroadcastMeeting(booking, consultant, now = new Date()
     emitToUser(consultant.user, "meeting_ready", eventPayload);
     createNotification({
       user: consultant.user,
-      type: "system",
+      type: "meeting_reminder",
       audience: "both",
       title: `${platLabel} Ready — Join Now!`,
       message: `Your session with ${booking.clientName || "client"} (${slotText}) opens now. Click to join!`,
       link: "/consultancy-panel?tab=subscribers",
+      meta: { bookingId: String(booking._id), tag: `meeting-ready-${booking._id}` },
     }).catch(() => {});
   }
 
@@ -337,6 +341,8 @@ async function sendMeetingReminder({ booking, consultant, stage, sendEmail = tru
     canJoin: Boolean(booking.meetingUrl),
   };
 
+  emitToBooking(booking._id, "meeting_reminder", basePayload);
+
   if (booking.clientUser) {
     emitToUser(booking.clientUser, "meeting_reminder", {
       ...basePayload,
@@ -344,13 +350,14 @@ async function sendMeetingReminder({ booking, consultant, stage, sendEmail = tru
     });
     createNotification({
       user: booking.clientUser,
-      type: "system",
+      type: "meeting_reminder",
       audience: "both",
       title: isOneMin
         ? `Starting in 1 min! Join ${consultant?.name || "Consultant"}`
         : `Meeting in 5 min: ${consultant?.name || "Consultant"}`,
       message: `Your ${platLabel} session (${slotText}) starts in ${minsLabel}. Open your User Panel to join now.`,
       link: `/client-panel?tab=meetings`,
+      meta: { bookingId: String(booking._id), stage, tag: `meeting-${stage}-${booking._id}` },
     }).catch(() => {});
   }
 
@@ -361,13 +368,14 @@ async function sendMeetingReminder({ booking, consultant, stage, sendEmail = tru
     });
     createNotification({
       user: consultant.user,
-      type: "system",
+      type: "meeting_reminder",
       audience: "both",
       title: isOneMin
         ? `Starting in 1 min! Join ${booking.clientName || "Client"}`
         : `Meeting in 5 min: ${booking.clientName || "Client"}`,
       message: `Your ${platLabel} session (${slotText}) starts in ${minsLabel}. Open Consultants Dashboard to join now.`,
       link: `/consultancy-panel?tab=subscribers`,
+      meta: { bookingId: String(booking._id), stage, tag: `meeting-${stage}-${booking._id}` },
     }).catch(() => {});
   }
 
@@ -438,6 +446,10 @@ async function runMeetingCronTick() {
         booking.meetingStatus = "ended";
         booking.completedAt = now;
         await booking.save();
+        const endedPayload = { bookingId: String(booking._id), meetingStatus: "ended", canJoin: false };
+        emitToBooking(booking._id, "meeting_ended", endedPayload);
+        if (booking.clientUser) emitToUser(booking.clientUser, "meeting_ended", endedPayload);
+        if (booking.consultant?.user) emitToUser(booking.consultant.user, "meeting_ended", endedPayload);
         completed += 1;
         continue;
       }

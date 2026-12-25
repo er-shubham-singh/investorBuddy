@@ -13,6 +13,8 @@ const notificationSchema = new mongoose.Schema({
       "project_rejected",
       "project_updated",
       "payment_success",
+      "chat_message",
+      "meeting_reminder",
       "system",
     ],
     default: "system",

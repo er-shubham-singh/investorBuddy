@@ -57,14 +57,22 @@ async function createNotification(payload) {
       isRead: false,
       createdAt: doc.createdAt,
     });
-    // Background / cross-tab Firebase Cloud Messaging push (unchanged)
+    // Background / mobile (Web Push + React Native Android/iOS) FCM push
+    const pushTag =
+      payload.meta?.tag ||
+      (payload.type === "chat_message" && payload.meta?.bookingId
+        ? `chat-${payload.meta.bookingId}`
+        : `ia-${payload.type || "alert"}-${doc._id}`);
+
     sendPushToUser(payload.user, {
       title: payload.title,
       body: payload.message,
       link: payload.link || "/",
+      tag: pushTag,
       data: {
         notificationId: String(doc._id),
         type: payload.type || "system",
+        bookingId: payload.meta?.bookingId ? String(payload.meta.bookingId) : "",
       },
     }).catch(() => {});
 

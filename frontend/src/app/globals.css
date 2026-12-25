@@ -1463,4 +1463,40 @@ html.dark .card-3d-shell {
   backface-visibility: hidden;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Console-style header search & hero card dark mode polish */
+html.dark .ia-console-hero {
+  background: linear-gradient(135deg, #10241d 0%, #0d1d17 100%) !important;
+  border-color: rgba(220, 228, 201, 0.14) !important;
+}
+
+html.dark .ia-console-divider {
+  border-color: rgba(220, 228, 201, 0.14) !important;
+}
+
+html.dark .ia-console-search {
+  background-color: #132821 !important;
+  border-color: rgba(220, 228, 201, 0.18) !important;
+}
+
+html.dark .ia-console-search input {
+  background-color: transparent !important;
+  border: 0 !important;
+  color: #f4f2ec !important;
+}
+
+html.dark .ia-console-check {
+  color: #9ec8ae !important;
+}
+
+html.dark .ia-console-outline-btn {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(220, 228, 201, 0.24) !important;
+  color: #dce4c9 !important;
+}
+
+html.dark .ia-console-outline-btn:hover {
+  background-color: rgba(220, 228, 201, 0.14) !important;
+  border-color: #dce4c9 !important;
+}
 /* ===== END FOREST & IVORY TRIAL THEME ===== */

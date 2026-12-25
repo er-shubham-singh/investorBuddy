@@ -5,6 +5,7 @@ import { BellRing, Calendar, Clock, MessageCircle, Video, X } from "lucide-react
 import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
+import { getSocket } from "@/lib/socket";
 
 function formatClock(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -71,47 +72,73 @@ export default function UpcomingMeetingPopup({
     return () => clearInterval(t);
   }, []);
 
-  // Real-time SSE listener for cron job reminders & link auto-generation
+  // Real-time Socket.IO (primary) + SSE (fallback) listener for cron reminders & link auto-generation
   useEffect(() => {
-    if (typeof window === "undefined" || typeof EventSource === "undefined") return;
-    let es;
-    try {
-      es = new EventSource(`${API_URL}/notifications/stream`, { withCredentials: true });
-      es.addEventListener("meeting_ready", () => {
-        toast.success("Your scheduled meeting link is now ready! Click Join to connect.", {
-          title: "Meeting Link Ready",
+    if (typeof window === "undefined") return;
+
+    const handleReady = () => {
+      toast.success("Your scheduled meeting link is now ready! Click Join to connect.", {
+        title: "Meeting Link Ready",
+      });
+      if (onRefresh) onRefresh();
+    };
+
+    const handleReminder = (data) => {
+      if (!data) return;
+      setSseOverride(data);
+      const mins = data?.startsInMinutes === 1 ? "1 minute" : "5 minutes";
+      toast.info(`Meeting with ${data?.otherPartyName || "your partner"} starts in ${mins}!`, {
+        title: data?.startsInMinutes === 1 ? "Starting in 1 Minute!" : "Meeting in 5 Minutes",
+      });
+      if (data?.bookingId && data?.stage) {
+        const key = `${data.bookingId}:${data.stage}`;
+        setDismissedKeys((prev) => {
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
         });
-        if (onRefresh) onRefresh();
-      });
-      es.addEventListener("meeting_reminder", (evt) => {
-        try {
-          const data = JSON.parse(evt.data);
-          setSseOverride(data);
-          const mins = data?.startsInMinutes === 1 ? "1 minute" : "5 minutes";
-          toast.info(`Meeting with ${data?.otherPartyName || "your partner"} starts in ${mins}!`, {
-            title: data?.startsInMinutes === 1 ? "Starting in 1 Minute!" : "Meeting in 5 Minutes",
-          });
-          // Re-open popup for this urgent stage even if dismissed earlier
-          if (data?.bookingId && data?.stage) {
-            const key = `${data.bookingId}:${data.stage}`;
-            setDismissedKeys((prev) => {
-              const next = new Set(prev);
-              next.delete(key);
-              return next;
-            });
-          }
-          if (onRefresh) onRefresh();
-        } catch {
-          // ignore malformed event
-        }
-      });
-      es.addEventListener("meeting_updated", () => {
-        if (onRefresh) onRefresh();
-      });
-    } catch {
-      // ignore if SSE unavailable
+      }
+      if (onRefresh) onRefresh();
+    };
+
+    const handleUpdateOrEnd = () => {
+      if (onRefresh) onRefresh();
+    };
+
+    const socket = getSocket();
+    if (socket) {
+      socket.on("meeting_ready", handleReady);
+      socket.on("meeting_reminder", handleReminder);
+      socket.on("meeting_updated", handleUpdateOrEnd);
+      socket.on("meeting_ended", handleUpdateOrEnd);
     }
+
+    let es;
+    if (typeof EventSource !== "undefined" && !socket?.connected) {
+      try {
+        es = new EventSource(`${API_URL}/notifications/stream`, { withCredentials: true });
+        es.addEventListener("meeting_ready", handleReady);
+        es.addEventListener("meeting_reminder", (evt) => {
+          try {
+            handleReminder(JSON.parse(evt.data));
+          } catch {
+            // ignore
+          }
+        });
+        es.addEventListener("meeting_updated", handleUpdateOrEnd);
+        es.addEventListener("meeting_ended", handleUpdateOrEnd);
+      } catch {
+        // ignore if SSE unavailable
+      }
+    }
+
     return () => {
+      if (socket) {
+        socket.off("meeting_ready", handleReady);
+        socket.off("meeting_reminder", handleReminder);
+        socket.off("meeting_updated", handleUpdateOrEnd);
+        socket.off("meeting_ended", handleUpdateOrEnd);
+      }
       if (es) es.close();
     };
   }, [onRefresh]);

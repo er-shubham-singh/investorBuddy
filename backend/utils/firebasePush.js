@@ -116,6 +116,37 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
         body: JSON.stringify({
           message: {
             token,
+            // Native notification payload for React Native (Android & iOS)
+            notification: {
+              title: String(title || "Investor Ally"),
+              body: String(body || ""),
+            },
+            android: {
+              priority: "HIGH",
+              ttl: "86400s",
+              notification: {
+                channel_id: "investor_ally_alerts",
+                sound: "default",
+                tag: notifTag,
+                notification_priority: "PRIORITY_MAX",
+                default_vibrate_timings: true,
+              },
+            },
+            apns: {
+              headers: {
+                "apns-priority": "10",
+              },
+              payload: {
+                aps: {
+                  alert: {
+                    title: String(title || "Investor Ally"),
+                    body: String(body || ""),
+                  },
+                  sound: "default",
+                  badge: 1,
+                },
+              },
+            },
             webpush: {
               headers: {
                 Urgency: "high",

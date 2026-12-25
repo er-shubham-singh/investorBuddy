@@ -13,10 +13,12 @@ import {
   Lock,
   LogOut,
   Mail,
+  Menu,
   MessageCircle,
   Phone,
   User,
   Video,
+  X,
 } from "lucide-react";
 import NotificationBell from "@/components/layout/NotificationBell";
 import BookingChatPanel from "@/components/consultancy/BookingChatPanel";
@@ -29,6 +31,7 @@ import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
+import { disconnectSocket } from "@/lib/socket";
 
 const NAV_ITEMS = [
   { id: "meetings", label: "My Meetings & Links", icon: Calendar },
@@ -46,6 +49,7 @@ export default function ClientPanelPage() {
   const [selectedBookingId, setSelectedBookingId] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [copiedBookingId, setCopiedBookingId] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -102,6 +106,7 @@ export default function ClientPanelPage() {
 
   function switchTab(id, bookingId = "") {
     setActiveTab(id);
+    setMobileMenuOpen(false);
     if (bookingId) setSelectedBookingId(bookingId);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -124,6 +129,7 @@ export default function ClientPanelPage() {
   }
 
   async function handleLogout() {
+    disconnectSocket();
     await signOutFirebase();
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     window.location.href = "/";
@@ -190,28 +196,45 @@ export default function ClientPanelPage() {
 
   return (
     <div className="min-h-screen bg-[#faf8f4] md:grid md:grid-cols-[248px_1fr]">
-      {/* Airy Sage-Linen Fixed Sidebar */}
-      <aside className="border-b border-[#dbe2ce] bg-[#eff2e9] px-4 py-4 text-[#123c30] md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between md:border-b-0 md:border-r">
-        <div>
+      {/* Mobile Left Slide-In Drawer Sidebar (h-dvh with Log out pinned at bottom) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 flex-col justify-between border-r border-[#dbe2ce] bg-[#eff2e9] px-4 py-4 text-[#123c30] shadow-2xl transition-transform duration-200 md:hidden ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        }`}
+        aria-label="User Panel navigation"
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-2">
-            <Link href="/" className="flex items-center gap-2.5">
-              <TiltIcon iconName="Users" variant="glass" float size={18} className="h-9 w-9 rounded-xl border border-[#c8d4b4] bg-white/80 text-[#123c30] backdrop-blur-md" />
+            <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5">
+              <TiltIcon iconName="Users" variant="glass" float size={18} className="h-9 w-9 rounded-xl border border-[#c8d4b4] bg-white/80 text-[#123c30]" />
               <div>
                 <span className="block text-sm font-bold leading-tight text-[#0a2e24]">User Panel</span>
                 <span className="block text-[10px] text-[#3f6354]">My Meetings &amp; Chat</span>
               </div>
             </Link>
-            <button onClick={handleLogout} className="inline-flex items-center gap-1 rounded-lg border border-[#c8d4b4] px-2.5 py-1 text-xs md:hidden">
-              <LogOut size={13} /> Out
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#c8d4b4] bg-white/80 text-[#0a2e24]"
+              aria-label="Close menu"
+            >
+              <X size={18} />
             </button>
           </div>
 
-          <div className="mt-3 hidden rounded-xl border border-[#d8e0cc] bg-white/75 px-3 py-2 md:block">
+          <div className="mt-4 rounded-xl border border-[#d8e0cc] bg-white/80 px-3 py-2.5">
             <p className="truncate text-xs font-semibold text-[#0a2e24]">{user.name}</p>
             <p className="truncate text-[11px] text-[#3f6354]">{user.email || user.phone}</p>
           </div>
 
-          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-4 md:flex-col md:gap-1 md:overflow-visible md:px-0 md:pb-0">
+          <nav className="mt-4 flex-1 space-y-1 overflow-y-auto pr-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -220,7 +243,74 @@ export default function ClientPanelPage() {
                   key={item.id}
                   type="button"
                   onClick={() => switchTab(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium transition md:w-full md:py-2.5 ${
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-[#dce4c9] font-semibold text-[#0a2e24] ring-1 ring-[#c2cfab]"
+                      : "text-[#2d4c40] hover:bg-[#e3ead6]"
+                  }`}
+                >
+                  <Icon size={16} />
+                  <span>{item.label}</span>
+                  {item.id === "meetings" && bookings.length > 0 && (
+                    <span className="ml-auto rounded-full bg-[#0a2e24] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {bookings.length}
+                    </span>
+                  )}
+                  {item.id === "notifications" && unreadNotifs > 0 && (
+                    <span className="ml-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {unreadNotifs}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="space-y-1.5 border-t border-[#d8e0cc] pt-3">
+          <Link
+            href="/consultancy"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#123c30] hover:bg-[#e3ead6]"
+          >
+            <Globe2 size={15} /> Explore Consultants
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-left text-xs font-bold text-red-700 hover:bg-red-100"
+          >
+            <LogOut size={15} /> Log out
+          </button>
+        </div>
+      </aside>
+
+      {/* Desktop Fixed Sidebar (h-screen with Log out pinned at bottom) */}
+      <aside className="hidden border-r border-[#dbe2ce] bg-[#eff2e9] px-4 py-4 text-[#123c30] md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between">
+        <div>
+          <Link href="/" className="flex items-center gap-2.5">
+            <TiltIcon iconName="Users" variant="glass" float size={18} className="h-9 w-9 rounded-xl border border-[#c8d4b4] bg-white/80 text-[#123c30]" />
+            <div>
+              <span className="block text-sm font-bold leading-tight text-[#0a2e24]">User Panel</span>
+              <span className="block text-[10px] text-[#3f6354]">My Meetings &amp; Chat</span>
+            </div>
+          </Link>
+
+          <div className="mt-3 rounded-xl border border-[#d8e0cc] bg-white/75 px-3 py-2">
+            <p className="truncate text-xs font-semibold text-[#0a2e24]">{user.name}</p>
+            <p className="truncate text-[11px] text-[#3f6354]">{user.email || user.phone}</p>
+          </div>
+
+          <nav className="mt-4 flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchTab(item.id)}
+                  className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                     active
                       ? "bg-[#dce4c9] font-semibold text-[#0a2e24] ring-1 ring-[#c2cfab]"
                       : "text-[#2d4c40] hover:bg-[#e3ead6]"
@@ -244,7 +334,7 @@ export default function ClientPanelPage() {
           </nav>
         </div>
 
-        <div className="hidden space-y-1.5 border-t border-[#d8e0cc] pt-3 md:block">
+        <div className="space-y-1.5 border-t border-[#d8e0cc] pt-3">
           <Link href="/consultancy" className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#123c30] hover:bg-[#e3ead6]">
             <Globe2 size={14} /> Explore Consultants
           </Link>
@@ -256,16 +346,26 @@ export default function ClientPanelPage() {
 
       {/* Main Content */}
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur md:px-8">
-          <div>
-            <h1 className="text-lg font-bold text-slate-950 md:text-xl">
-              {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
-            </h1>
-            <p className="text-xs text-slate-500">
-              View booked meeting links, unlocked expert contacts, notifications, and chat messages.
-            </p>
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur md:px-8 md:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[#f5f7f1] text-[#0a2e24] md:hidden"
+              aria-label="Open menu"
+            >
+              <Menu size={20} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold text-slate-950 md:text-xl">
+                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
+              </h1>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                View booked meeting links, unlocked expert contacts, notifications, and chat messages.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Link href="/consultancy" className="vuronix-gradient-btn hidden h-9 items-center rounded-full px-4 text-xs font-semibold text-white sm:inline-flex">
               Book Consultant →
             </Link>

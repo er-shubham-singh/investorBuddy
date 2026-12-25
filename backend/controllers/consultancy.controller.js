@@ -8,7 +8,7 @@ const Coupon = require("../models/Coupon");
 const { evaluateCoupon } = require("./coupon.controller");
 const { createNotification } = require("../utils/notifications");
 const { logConversion } = require("../utils/monitoring");
-const { emitToUser } = require("../utils/realtime");
+const { emitToUser, emitToBooking } = require("../utils/realtime");
 const {
   generateConsultationMeeting,
   buildCustomMeetingDetails,
@@ -1043,15 +1043,17 @@ exports.updateBookingMeeting = async (req, res) => {
     emitToUser(booking.clientUser, "meeting_updated", payload);
     createNotification({
       user: booking.clientUser,
-      type: "system",
+      type: "meeting_reminder",
       audience: "both",
       title: `${platLabel} Link Updated: ${consultant?.name || "Consultant"}`,
       message: isLocked
         ? `Your meeting link has been saved and will unlock automatically 5 minutes before start.`
         : `Your shared meeting link has been updated. Open My Meetings or Chat to join.`,
       link: `/client-panel?tab=meetings`,
+      meta: { bookingId: String(booking._id), tag: `meeting-${booking._id}` },
     }).catch(() => {});
   }
+  emitToBooking(booking._id, "meeting_updated", payload);
 
   if (isZohoEmailConfigured() && !isLocked) {
     const recipients = [
@@ -1106,17 +1108,27 @@ exports.sendBookingMessage = async (req, res) => {
     isRead: false,
   });
 
+  // Live Socket.IO delivery to the open chat room immediately (both sides)
+  emitToBooking(access.booking._id, "consultancy_message", msg);
+
   if (access.recipientUserId && String(access.recipientUserId) !== String(req.user._id)) {
     const recipientLink =
-      access.senderRole === "consultant" ? "/client-panel?tab=chat" : "/consultancy-panel?tab=chat";
+      access.senderRole === "consultant"
+        ? `/client-panel?tab=chat&booking=${access.booking._id}`
+        : `/consultancy-panel?tab=chat&booking=${access.booking._id}`;
     emitToUser(access.recipientUserId, "consultancy_message", msg);
     createNotification({
       user: access.recipientUserId,
-      type: "system",
+      type: "chat_message",
       audience: "both",
       title: `New message from ${msg.senderName}`,
       message: text.slice(0, 140),
       link: recipientLink,
+      meta: {
+        bookingId: String(access.booking._id),
+        senderRole: access.senderRole,
+        tag: `chat-${access.booking._id}`,
+      },
     }).catch(() => {});
   }
 

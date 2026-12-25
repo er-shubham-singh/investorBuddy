@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, ExternalLink, Globe } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
@@ -13,18 +15,42 @@ async function getInvestors(searchParams) {
   if (searchParams.type) params.set("type", searchParams.type);
   if (searchParams.industry) params.set("industry", searchParams.industry);
   if (searchParams.lifecycleStage) params.set("lifecycleStage", searchParams.lifecycleStage);
+  if (searchParams.region) params.set("region", searchParams.region);
+  const page = Math.max(Number(searchParams.page) || 1, 1);
+  params.set("page", String(page));
+  params.set("limit", "18");
   try {
     const r = await fetch(`${API_URL}/investors?${params}`, { cache: "no-store" });
-    if (!r.ok) return [];
-    return (await r.json()).data?.investors || [];
+    if (!r.ok) return { investors: [], pagination: { page: 1, limit: 18, total: 0, pages: 0 } };
+    const data = (await r.json()).data || {};
+    return {
+      investors: data.investors || [],
+      pagination: data.pagination || { page, limit: 18, total: 0, pages: 0 },
+    };
   } catch {
-    return [];
+    return { investors: [], pagination: { page: 1, limit: 18, total: 0, pages: 0 } };
   }
+}
+
+function buildPageHref(query, targetPage) {
+  const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
+  if (query.type) params.set("type", query.type);
+  if (query.industry) params.set("industry", query.industry);
+  if (query.lifecycleStage) params.set("lifecycleStage", query.lifecycleStage);
+  if (query.region) params.set("region", query.region);
+  params.set("page", String(targetPage));
+  return `/investors?${params.toString()}`;
 }
 
 export default async function InvestorsPage({ searchParams }) {
   const query = await searchParams;
-  const investors = await getInvestors(query);
+  const { investors, pagination } = await getInvestors(query);
+  const total = Number(pagination.total || 0);
+  const page = Number(pagination.page || 1);
+  const pages = Number(pagination.pages || 1);
+  const startIdx = total > 0 ? (page - 1) * pagination.limit + 1 : 0;
+  const endIdx = Math.min(page * pagination.limit, total);
 
   return (
     <main>
@@ -39,7 +65,7 @@ export default async function InvestorsPage({ searchParams }) {
               Worldwide capital backing every stage
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Angels, VC firms, family offices, and syndicates actively discovering and bidding on verified projects.
+              Angels, VC firms, family offices, corporate VCs, accelerators, and syndicates actively discovering and backing startups.
             </p>
           </div>
           <InvestorOnboardModal />
@@ -49,74 +75,155 @@ export default async function InvestorsPage({ searchParams }) {
       <section className="mx-auto max-w-7xl px-5 py-8 md:px-8">
         <InvestorsFilterBar query={query} />
 
-        {investors.length ? (
-          <div className="mt-7 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {investors.map((investor) => (
-              <TiltCard3D
-                key={investor._id}
-                as="article"
-                intensity={8}
-                lift={-6}
-                className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10"
-              >
-                <div className="card-3d-depth">
-                  <div className="flex items-center gap-4">
-                    <div className="icon-3d-orb flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-emerald-400">
-                      {investor.name?.charAt(0)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="truncate font-semibold text-slate-950">{investor.name}</p>
-                        {investor.isVerified && <TiltIcon iconName="BadgeCheck" size={16} className="shrink-0 text-emerald-600" />}
-                      </div>
-                      <p className="text-xs font-medium text-slate-500">{investor.type}</p>
-                    </div>
-                  </div>
-
-                  {investor.thesis && (
-                    <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{investor.thesis}</p>
-                  )}
-
-                  {investor.focusLifecycleStages?.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {investor.focusLifecycleStages.map((st) => (
-                        <span key={st} className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                          {st}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs">
-                    <div className="flex justify-between text-slate-600">
-                      <span>Ticket Range</span>
-                      <strong className="text-slate-950">
-                        {investor.ticketSize?.min || investor.ticketSize?.max
-                          ? `${formatCurrency(investor.ticketSize.min || 0)} – ${formatCurrency(investor.ticketSize.max || 0)}`
-                          : "Flexible"}
-                      </strong>
-                    </div>
-                    {investor.industries?.length > 0 && (
-                      <p className="mt-1.5 text-slate-500">
-                        Sectors: <span className="text-slate-800">{investor.industries.join(" · ")}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="card-3d-depth-sm mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <TiltIcon iconName="MapPin" size={13} /> {investor.location || "Global"}
-                  </span>
-                  {investor.geographicPreferences?.length > 0 && (
-                    <span className="truncate pl-2 font-medium text-slate-600">
-                      {investor.geographicPreferences.slice(0, 2).join(", ")}
-                    </span>
-                  )}
-                </div>
-              </TiltCard3D>
-            ))}
+        {total > 0 && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <p>
+              Showing <strong className="text-slate-950">{startIdx}–{endIdx}</strong> of{" "}
+              <strong className="text-slate-950">{total.toLocaleString("en-IN")}</strong> investors
+            </p>
+            {pages > 1 && (
+              <p className="font-medium">
+                Page {page} of {pages}
+              </p>
+            )}
           </div>
+        )}
+
+        {investors.length ? (
+          <>
+            <div className="mt-5 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {investors.map((investor) => (
+                <TiltCard3D
+                  key={investor._id}
+                  as="article"
+                  intensity={8}
+                  lift={-6}
+                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10"
+                >
+                  <div className="card-3d-depth">
+                    <div className="flex items-center gap-4">
+                      <div className="icon-3d-orb flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-emerald-400">
+                        {investor.name?.charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate font-semibold text-slate-950">{investor.name}</p>
+                          {investor.isVerified && <TiltIcon iconName="BadgeCheck" size={16} className="shrink-0 text-emerald-600" />}
+                        </div>
+                        <p className="text-xs font-medium text-slate-500">{investor.type}</p>
+                      </div>
+                    </div>
+
+                    {investor.thesis && (
+                      <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{investor.thesis}</p>
+                    )}
+
+                    {investor.focusLifecycleStages?.length > 0 && (
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {investor.focusLifecycleStages.map((st) => (
+                          <span key={st} className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            {st}
+                          </span>
+                        ))}
+                        {investor.dealsCompleted > 0 && (
+                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                            {investor.dealsCompleted} deals
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Ticket Range</span>
+                        <strong className="text-slate-950">
+                          {investor.ticketSize?.min || investor.ticketSize?.max
+                            ? `${formatCurrency(investor.ticketSize.min || 0)} – ${formatCurrency(investor.ticketSize.max || 0)}`
+                            : "Flexible"}
+                        </strong>
+                      </div>
+                      {investor.industries?.length > 0 && (
+                        <p className="mt-1.5 line-clamp-2 text-slate-500">
+                          Sectors: <span className="text-slate-800">{investor.industries.slice(0, 5).join(" · ")}</span>
+                        </p>
+                      )}
+                      {investor.portfolio?.length > 0 && (
+                        <p className="mt-1 line-clamp-1 text-slate-500">
+                          Portfolio: <span className="text-slate-800">{investor.portfolio.slice(0, 3).join(", ")}</span>
+                          {investor.portfolio.length > 3 && ` +${investor.portfolio.length - 3}`}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="card-3d-depth-sm mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+                    <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                      <TiltIcon iconName="MapPin" size={13} className="shrink-0" />
+                      <span className="truncate">{investor.location || "Global"}</span>
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {investor.website && (
+                        <a
+                          href={investor.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Visit website"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700"
+                        >
+                          <Globe size={13} />
+                        </a>
+                      )}
+                      {investor.linkedin && (
+                        <a
+                          href={investor.linkedin}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Open LinkedIn"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700"
+                        >
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </TiltCard3D>
+              ))}
+            </div>
+
+            {pages > 1 && (
+              <div className="mt-10 flex items-center justify-center gap-3">
+                {page > 1 ? (
+                  <Link
+                    href={buildPageHref(query, page - 1)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 hover:border-[#1d5744]"
+                  >
+                    <ArrowLeft size={14} /> Previous
+                  </Link>
+                ) : (
+                  <span className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-400">
+                    <ArrowLeft size={14} /> Previous
+                  </span>
+                )}
+
+                <span className="text-xs font-semibold text-slate-600">
+                  Page {page} of {pages}
+                </span>
+
+                {page < pages ? (
+                  <Link
+                    href={buildPageHref(query, page + 1)}
+                    className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white"
+                  >
+                    Next <ArrowRight size={14} />
+                  </Link>
+                ) : (
+                  <span className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-400">
+                    Next <ArrowRight size={14} />
+                  </span>
+                )}
+              </div>
+            )}
+          </>
         ) : (
           <div className="mt-9 rounded-3xl border border-dashed border-slate-300 py-16 text-center">
             <p className="font-semibold text-slate-900">No matching global investors yet</p>

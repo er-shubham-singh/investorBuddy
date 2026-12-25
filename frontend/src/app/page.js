@@ -3,7 +3,6 @@ import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import ProjectCard from "@/components/projects/ProjectCard";
 import FloatingHero from "@/components/home/FloatingHero";
-import HeroVisual from "@/components/home/HeroVisual";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import { API_URL, LIFECYCLE_STAGES } from "@/lib/config";
@@ -85,40 +84,6 @@ export default async function Home() {
               </div>
             </TiltCard3D>
           ))}
-        </div>
-      </section>
-
-      {/* Dedicated Ecosystem Panels & 3D Network Showcase (Indigo Wash) */}
-      <section className="section-indigo border-b border-indigo-100/90 py-10 md:py-14">
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-5 md:px-8 lg:grid-cols-[1.08fr_.92fr]">
-          <div>
-            <p className="text-sm font-semibold text-indigo-600">Multi-Panel Platform Architecture</p>
-            <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">
-              Specialized panels for every role in the deal flow.
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Everything you need to discover verified projects, place bids in ₹ INR, submit and track your own projects, and manage approvals.
-            </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {[
-                { title: "Investor Panel", sub: "Track bids & portfolio in ₹ INR", href: "/investor-panel", icon: "CircleDollarSign", variant: "emerald" },
-                { title: "Add Project", sub: "Submit with thumbnail & website", href: "/submit-startup", icon: "Rocket", variant: "orb" },
-                { title: "My Projects", sub: "Manage & edit submitted projects", href: "/my-projects", icon: "FolderKanban", variant: "emerald" },
-                { title: "Admin Panel", sub: "Approvals, stages & bid manager", href: "/admin", icon: "ShieldCheck", variant: "orb" },
-              ].map((panel) => (
-                <TiltCard3D key={panel.title} intensity={7} lift={-4} className="vuronix-surface rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-300">
-                  <Link href={panel.href} className="card-3d-depth flex items-center gap-3">
-                    <TiltIcon iconName={panel.icon} variant={panel.variant} float size={17} className="h-10 w-10 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-950">{panel.title}</p>
-                      <p className="truncate text-xs text-slate-500">{panel.sub}</p>
-                    </div>
-                  </Link>
-                </TiltCard3D>
-              ))}
-            </div>
-          </div>
-          <HeroVisual />
         </div>
       </section>
 
@@ -244,37 +209,37 @@ export default async function Home() {
       {/* Featured Startups (Cool Slate Contrast) */}
       <section className="section-slate border-b border-slate-200 py-10 md:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-5 md:px-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-indigo-600">Curated global deal flow</p>
-            <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">Featured startups</h2>
-          </div>
-          <Link href="/startups" className="hidden items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 sm:flex">
-            View full marketplace <TiltIcon iconName="ArrowRight" size={16} />
-          </Link>
-        </div>
-
-        {projects.length ? (
-          <div className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project._id} project={project} />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-9 rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
-            <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
-            <h3 className="mt-4 font-semibold text-slate-900">Startups loading or awaiting backend connection</h3>
-            <p className="mt-2 text-sm text-slate-500">
-              Start the backend API to display live verified projects, or add a new project right away.
-            </p>
-            <Link
-              href="/submit-startup"
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white"
-            >
-              Register a startup
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-indigo-600">Curated global deal flow</p>
+              <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">Featured startups</h2>
+            </div>
+            <Link href="/startups" className="hidden items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 sm:flex">
+              View full marketplace <TiltIcon iconName="ArrowRight" size={16} />
             </Link>
           </div>
-        )}
+
+          {projects.length ? (
+            <div className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {projects.map((project) => (
+                <ProjectCard key={project._id} project={project} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-9 rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
+              <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
+              <h3 className="mt-4 font-semibold text-slate-900">Startups loading or awaiting backend connection</h3>
+              <p className="mt-2 text-sm text-slate-500">
+                Start the backend API to display live verified projects, or add a new project right away.
+              </p>
+              <Link
+                href="/submit-startup"
+                className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white"
+              >
+                Register a startup
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 

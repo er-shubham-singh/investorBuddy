@@ -6,6 +6,7 @@ import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import { ButtonLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
+import { getSocket } from "@/lib/socket";
 
 export default function BookingChatPanel({ bookingId, title = "Consultation Chat", subtitle = "" }) {
   const [messages, setMessages] = useState([]);
@@ -14,6 +15,8 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [peerTyping, setPeerTyping] = useState("");
+  const typingTimerRef = useRef(null);
   const bottomRef = useRef(null);
 
   async function loadMessages(silent = false) {
@@ -37,9 +40,58 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
   useEffect(() => {
     if (!bookingId) return;
     loadMessages();
-    const interval = setInterval(() => loadMessages(true), 6000);
+
+    // Live Socket.IO room subscription for instant chat & meeting updates
+    const socket = getSocket();
+    if (socket) {
+      socket.emit("join_booking", bookingId);
+
+      const handleNewMsg = (msg) => {
+        if (!msg || String(msg.booking) !== String(bookingId)) return;
+        setMessages((prev) =>
+          prev.some((m) => String(m._id) === String(msg._id)) ? prev : [...prev, msg],
+        );
+      };
+      const handleMeetingUpdate = (payload) => {
+        if (!payload || String(payload.bookingId) !== String(bookingId)) return;
+        setBookingInfo((prev) => (prev ? { ...prev, ...payload } : prev));
+        loadMessages(true);
+      };
+      const handleTyping = (payload) => {
+        if (!payload || String(payload.bookingId) !== String(bookingId)) return;
+        setPeerTyping(payload.isTyping ? payload.name || "Typing..." : "");
+      };
+
+      socket.on("consultancy_message", handleNewMsg);
+      socket.on("meeting_ready", handleMeetingUpdate);
+      socket.on("meeting_updated", handleMeetingUpdate);
+      socket.on("meeting_ended", handleMeetingUpdate);
+      socket.on("booking_typing", handleTyping);
+
+      return () => {
+        socket.emit("leave_booking", bookingId);
+        socket.off("consultancy_message", handleNewMsg);
+        socket.off("meeting_ready", handleMeetingUpdate);
+        socket.off("meeting_updated", handleMeetingUpdate);
+        socket.off("meeting_ended", handleMeetingUpdate);
+        socket.off("booking_typing", handleTyping);
+      };
+    }
+
+    const interval = setInterval(() => loadMessages(true), 8000);
     return () => clearInterval(interval);
   }, [bookingId]);
+
+  function handleTypingChange(value) {
+    setText(value);
+    const socket = getSocket();
+    if (!socket || !bookingId) return;
+    socket.emit("typing_booking", { bookingId, isTyping: Boolean(value.trim()) });
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(() => {
+      socket.emit("typing_booking", { bookingId, isTyping: false });
+    }, 1800);
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -60,8 +112,14 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
       const p = await r.json();
       if (!r.ok) throw new Error(p.message || "Unable to send message.");
       if (p.data?.message) {
-        setMessages((prev) => [...prev, p.data.message]);
+        setMessages((prev) =>
+          prev.some((m) => String(m._id) === String(p.data.message._id))
+            ? prev
+            : [...prev, p.data.message],
+        );
       }
+      const socket = getSocket();
+      if (socket) socket.emit("typing_booking", { bookingId, isTyping: false });
       setText("");
     } catch (err) {
       toast.error(err.message || "Message failed.");
@@ -148,6 +206,9 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
             );
           })
         )}
+        {peerTyping && (
+          <p className="text-[11px] font-medium italic text-[#3f6354]">{peerTyping} is typing...</p>
+        )}
         <div ref={bottomRef} />
       </div>
 
@@ -155,7 +216,7 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
       <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-slate-200 bg-white p-3">
         <input
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => handleTypingChange(e.target.value)}
           placeholder="Type your message or question..."
           className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs outline-none focus:border-emerald-600 focus:bg-white"
         />

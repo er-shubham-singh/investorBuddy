@@ -5,9 +5,11 @@ const env = require("./config/environment");
 const connectDB = require("./config/db");
 const User = require("./models/User");
 const { seed } = require("./seeds/seed");
+const { initSocketServer } = require("./utils/realtime");
 const { startMeetingCron, stopMeetingCron } = require("./utils/meetingScheduler");
 
 const server = http.createServer(app);
+initSocketServer(server);
 
 async function start() {
   try {
