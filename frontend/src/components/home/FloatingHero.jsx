@@ -7,6 +7,8 @@ import { API_URL } from "@/lib/config";
 
 const quickActions = [
   { label: "Browse startups", href: "/startups" },
+  { label: "Browse founders", href: "/founders" },
+  { label: "AI angel investors", href: "/investors?type=Angel+Investor" },
   { label: "Explore consultants", href: "/consultancy" },
   { label: "Submit a startup", href: "/submit-startup" },
   { label: "Investor dashboard", href: "/investor-panel" },

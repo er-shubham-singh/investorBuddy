@@ -54,6 +54,7 @@ app.get("/api/v1/health", healthCheckHandler);
 app.use("/api/v1/auth", require("./routes/auth.routes"));
 app.use("/api/v1/projects", require("./routes/project.routes"));
 app.use("/api/v1/investors", require("./routes/investor.routes"));
+app.use("/api/v1/founders", require("./routes/founder.routes"));
 app.use("/api/v1/interests", require("./routes/interest.routes"));
 app.use("/api/v1/cofounders", require("./routes/cofounder.routes"));
 app.use("/api/v1/contact", require("./routes/contact.routes"));

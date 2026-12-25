@@ -32,6 +32,9 @@ const drawerLinks = [
   { href: "/startups", label: "Startups" },
   { href: "/consultancy", label: "Explore Consultants" },
   { href: "/investors", label: "Investors" },
+  { href: "/investors?type=Angel+Investor", label: "AI Angels" },
+  { href: "/founders", label: "Founders" },
+  { href: "/co-founders", label: "Co-Founders" },
   { href: "/submit-startup", label: "Add Project" },
   { href: "/pricing", label: "Pricing" },
   { href: "/services", label: "Services" },
@@ -165,6 +168,8 @@ export default function PublicNav() {
     }
     if (/consult|expert|mentor|advisor|ca\b|tax/i.test(clean)) {
       router.push(`/consultancy?search=${encodeURIComponent(clean)}`);
+    } else if (/founder|yc\b|ceo\b|cto\b/i.test(clean)) {
+      router.push(`/founders?search=${encodeURIComponent(clean)}`);
     } else if (/investor|angel|vc\b|fund/i.test(clean)) {
       router.push(`/investors?search=${encodeURIComponent(clean)}`);
     } else {
@@ -303,6 +308,20 @@ export default function PublicNav() {
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
                       <Briefcase size={14} className="text-[#1d5744]" /> Investor Directory
+                    </Link>
+                    <Link
+                      href="/investors?type=Angel+Investor"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <Sparkles size={14} className="text-[#1d5744]" /> AI Angel Investors
+                    </Link>
+                    <Link
+                      href="/founders"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <User size={14} className="text-[#1d5744]" /> Founders Directory
                     </Link>
                     <Link
                       href="/pricing"

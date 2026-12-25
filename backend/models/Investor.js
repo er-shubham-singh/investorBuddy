@@ -11,6 +11,8 @@ const INVESTOR_TYPES = [
   "Micro VC",
   "Growth Equity",
   "Private Equity (PE)",
+  "Post-IPO / Public Equity",
+  "Secondary Market Investor",
   "Hedge Fund",
   "Sovereign Wealth Fund",
   // Corporate & Strategic
@@ -27,9 +29,12 @@ const INVESTOR_TYPES = [
   "Venture Studio",
   "Crowdfunding Platform",
   "Venture Debt",
+  "Convertible Note Investor",
+  "Crypto / Web3 Fund",
   "Revenue-Based Financing (RBF)",
   "Impact Investor",
   "Government / Grant Agency",
+  "Non-Equity / Ecosystem Support",
   "Bank / NBFC",
 ];
 
@@ -43,6 +48,8 @@ const investorSchema = new mongoose.Schema({
   thesis: String,
   website: String,
   linkedin: String,
+  email: { type: String, trim: true, lowercase: true },
+  categories: [String],
   interests: [String],
   industries: [String],
   stages: [String],
