@@ -45,6 +45,7 @@ import BookingChatPanel from "@/components/consultancy/BookingChatPanel";
 import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import UpcomingMeetingPopup from "@/components/consultancy/UpcomingMeetingPopup";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
+import PanelShell from "@/components/layout/PanelShell";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
@@ -456,194 +457,35 @@ export default function ConsultancyPanelPage() {
     return <PanelAccessGate user={user} requiredRole="consultant" targetPath="/consultancy-panel" />;
   }
 
+  const consultNavItems = [
+    ...NAV_ITEMS.map((item) => ({
+      id: item.id,
+      label: item.label,
+      icon: item.icon,
+      badge: item.id === "subscribers" ? wallet.totalBookings || 0 : 0,
+    })),
+    { divider: true },
+    ...(consultant?._id
+      ? [{ id: "public-profile", label: "View Public Profile", icon: ArrowUpRight, href: `/consultancy/${consultant._id}` }]
+      : []),
+    { id: "directory", label: "Consultancy Directory", icon: Globe2, href: "/consultancy" },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-100/80 md:grid md:grid-cols-[248px_1fr]">
-      {/* Mobile Left Slide-In Drawer Sidebar (h-dvh with Log out pinned at bottom) */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 flex-col justify-between border-r border-[#dbe2ce] bg-[#eff2e9] px-4 py-4 text-[#123c30] shadow-2xl transition-transform duration-200 md:hidden ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
-        }`}
-        aria-label="Consultants Dashboard navigation"
-      >
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center justify-between gap-2">
-            <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5">
-              <TiltIcon iconName="Sparkles" variant="glass" float size={18} className="h-9 w-9 rounded-xl border border-[#c8d4b4] bg-white/80 text-[#123c30]" />
-              <div>
-                <span className="block text-sm font-bold leading-tight text-[#0a2e24]">Consultants Dashboard</span>
-                <span className="block text-[10px] text-[#3f6354]">Investor Ally</span>
-              </div>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#c8d4b4] bg-white/80 text-[#0a2e24]"
-              aria-label="Close menu"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-[#d8e0cc] bg-white/80 px-3 py-2.5">
-            <p className="truncate text-xs font-semibold text-[#0a2e24]">{consultant?.name || user.name}</p>
-            <p className="truncate text-[11px] text-[#3f6354]">{consultant?.domain || user.email}</p>
-          </div>
-
-          <nav className="mt-4 flex-1 space-y-1 overflow-y-auto pr-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => switchTab(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
-                    active
-                      ? "bg-[#dce4c9] font-semibold text-[#0a2e24] ring-1 ring-[#c2cfab]"
-                      : "text-[#2d4c40] hover:bg-[#e3ead6]"
-                  }`}
-                >
-                  <Icon size={16} />
-                  <span>{item.label}</span>
-                  {item.id === "subscribers" && wallet.totalBookings > 0 && (
-                    <span className="ml-auto rounded-full bg-[#0a2e24] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {wallet.totalBookings}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-1.5 border-t border-[#d8e0cc] pt-3">
-          {consultant?._id && (
-            <Link
-              href={`/consultancy/${consultant._id}`}
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-[#e3ead6]"
-            >
-              <ArrowUpRight size={15} /> View Public Profile
-            </Link>
-          )}
-          <Link
-            href="/consultancy"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#123c30] hover:bg-[#e3ead6]"
-          >
-            <Globe2 size={15} /> Consultancy Directory
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-left text-xs font-bold text-red-700 hover:bg-red-100"
-          >
-            <LogOut size={15} /> Log out
-          </button>
-        </div>
-      </aside>
-
-      {/* Desktop Fixed-Height Sidebar */}
-      <aside className="hidden border-r border-slate-800 bg-slate-950 px-4 py-4 text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between">
-        <div>
-          <Link href="/" className="flex items-center gap-2.5">
-            <TiltIcon iconName="Sparkles" variant="glass" float size={18} className="h-9 w-9 rounded-xl border border-[#c8d4b4] bg-white/80 text-[#123c30]" />
-            <div>
-              <span className="block text-sm font-bold leading-tight text-[#0a2e24]">Consultants Dashboard</span>
-              <span className="block text-[10px] text-[#3f6354]">Investor Ally</span>
-            </div>
-          </Link>
-
-          <div className="mt-3 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2">
-            <p className="truncate text-xs font-semibold text-white">{consultant?.name || user.name}</p>
-            <p className="truncate text-[11px] text-slate-400">{consultant?.domain || user.email}</p>
-          </div>
-
-          <nav className="mt-4 flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => switchTab(item.id)}
-                  className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium transition ${
-                    active
-                      ? "bg-sky-500/20 font-semibold text-sky-300 ring-1 ring-sky-400/30"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon size={15} />
-                  <span>{item.label}</span>
-                  {item.id === "subscribers" && wallet.totalBookings > 0 && (
-                    <span className="ml-auto rounded-full bg-sky-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                      {wallet.totalBookings}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-1.5 border-t border-white/10 pt-3">
-          {consultant?._id && (
-            <Link
-              href={`/consultancy/${consultant._id}`}
-              className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-white/10"
-            >
-              <ArrowUpRight size={14} /> View Public Profile
-            </Link>
-          )}
-          <Link
-            href="/consultancy"
-            className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/10"
-          >
-            <Globe2 size={14} /> Consultancy Directory
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-red-300 hover:bg-red-500/10"
-          >
-            <LogOut size={14} /> Log out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur md:px-8 md:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[#f5f7f1] text-[#0a2e24] md:hidden"
-              aria-label="Open menu"
-            >
-              <Menu size={20} />
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold text-slate-950 md:text-xl">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
-              </h1>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Client payments are collected securely by Admin &amp; settled to you weekly (after {wallet.commissionPercent ?? 10}% platform fee)
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
+    <>
+      <PanelShell
+        user={consultant ? { ...user, name: consultant.name || user.name } : user}
+        roleLabel="Expert"
+        brandSub="Consultants Dashboard"
+        navItems={consultNavItems}
+        activeId={activeTab}
+        onSelect={(id) => switchTab(id)}
+        headerTitle={NAV_ITEMS.find((n) => n.id === activeTab)?.label || "Overview"}
+        headerActions={
+          <div className="flex items-center gap-2">
             {consultant && (
               <span
-                className={`hidden rounded-full px-2.5 py-1 text-[11px] font-bold uppercase sm:inline-block ${
+                className={`hidden rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase sm:inline-block ${
                   consultant.status === "published"
                     ? "bg-emerald-50 text-emerald-700"
                     : "bg-amber-50 text-amber-800"
@@ -652,11 +494,18 @@ export default function ConsultancyPanelPage() {
                 {consultant.status}
               </span>
             )}
-            <NotificationBell />
+            <button
+              type="button"
+              onClick={() => switchTab("slots")}
+              className="vuronix-gradient-btn hidden h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white sm:inline-flex"
+            >
+              <Plus size={13} /> Add Slot
+            </button>
           </div>
-        </header>
-
-        <main className="space-y-6 p-4 sm:p-5 md:p-8">
+        }
+        onLogout={handleLogout}
+      >
+        <div className="space-y-6">
           {/* OVERVIEW & GRAPHS */}
           {activeTab === "overview" && (
             <>
@@ -1515,8 +1364,8 @@ export default function ConsultancyPanelPage() {
               </button>
             </form>
           )}
-        </main>
-      </div>
+        </div>
+      </PanelShell>
 
       {/* Edit / Sync Meeting Link Modal */}
       {editingMeeting && (
@@ -1614,6 +1463,6 @@ export default function ConsultancyPanelPage() {
           switchTab("chat");
         }}
       />
-    </div>
+    </>
   );
 }

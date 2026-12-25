@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronRight, Clock, Plus, Rocket } from "lucide-react";
+import { Bell, Briefcase, ChevronRight, Clock, FolderKanban, Plus, Rocket, Sparkles, User, Users } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
+import PanelShell from "@/components/layout/PanelShell";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
@@ -165,46 +166,21 @@ export default function UserPanelPage() {
   const pendingCount = projects.filter((p) => p.status === "pending").length;
   const unreadNotifs = notifications.filter((n) => !n.isRead).length;
 
-  return (
-    <main className="min-h-screen bg-slate-50/70">
-      <PublicNav />
+  async function handleLogout() {
+    await signOutFirebase();
+    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+    window.location.href = "/";
+  }
 
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-5 py-8 sm:flex-row sm:items-end md:px-8">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600">
-              <TiltIcon iconName="Rocket" size={13} /> Startup View Panel
-            </p>
-            <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-950">
-              {user ? `Welcome, ${user.name.split(" ")[0]}` : "Startup Profile Panel"}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Complete your profile, manage your submitted projects &amp; team details, and track approval updates.
-            </p>
-          </div>
-          {user && (
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <Link
-                href="/submit-startup"
-                className="vuronix-gradient-btn inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:flex-none sm:px-5"
-              >
-                <TiltIcon iconName="Plus" size={14} /> Add New Project
-              </Link>
-              <Link
-                href="/investor-panel"
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:flex-none"
-              >
-                Investor View →
-              </Link>
-            </div>
-          )}
-        </div>
-      </section>
+  if (loading) {
+    return <PageLoader title="Loading Startup Panel" subtitle="Fetching your profile completion & projects..." fullScreen />;
+  }
 
-      <section className="mx-auto max-w-7xl px-5 py-8 md:px-8">
-        {loading ? (
-          <PageLoader title="Loading Startup Panel" subtitle="Fetching your profile completion & projects..." fullScreen={false} />
-        ) : !user ? (
+  if (!user) {
+    return (
+      <main className="min-h-screen bg-slate-50/70">
+        <PublicNav />
+        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8">
           <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
             <TiltIcon iconName="Lock" variant="orb" float size={22} className="mx-auto h-12 w-12 text-emerald-400" />
             <h2 className="mt-4 text-xl font-semibold text-slate-950">Sign in to open Startup View</h2>
@@ -221,10 +197,45 @@ export default function UserPanelPage() {
               </Link>
             </div>
           </div>
-        ) : !["user", "founder", "cofounder"].includes(user.role) ? (
-          <PanelAccessGate user={user} requiredRole="user" targetPath="/user-panel" />
-        ) : (
-          <div className="space-y-6">
+        </section>
+        <PublicFooter />
+      </main>
+    );
+  }
+
+  if (!["user", "founder", "cofounder"].includes(user.role)) {
+    return <PanelAccessGate user={user} requiredRole="user" targetPath="/user-panel" />;
+  }
+
+  const startupNavItems = [
+    { id: "overview", label: "Profile & Overview", icon: User, href: "/user-panel" },
+    { id: "projects", label: "My Projects", icon: FolderKanban, href: "/my-projects", badge: projects.length },
+    { id: "add", label: "Add New Project", icon: Plus, href: "/submit-startup" },
+    { divider: true },
+    { id: "investors", label: "Investors (2,480+)", icon: Briefcase, href: "/investors" },
+    { id: "founders", label: "YC Founders", icon: Users, href: "/founders" },
+    { id: "consultants", label: "Explore Consultants", icon: Sparkles, href: "/consultancy" },
+  ];
+
+  return (
+    <PanelShell
+      user={user}
+      roleLabel="Startup"
+      brandSub="Investor Ally"
+      navItems={startupNavItems}
+      activeId="overview"
+      headerTitle={`Welcome, ${user.name.split(" ")[0]}`}
+      headerActions={
+        <Link
+          href="/submit-startup"
+          className="vuronix-gradient-btn inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white"
+        >
+          <Plus size={14} /> Add Project
+        </Link>
+      }
+      onLogout={handleLogout}
+    >
+      <div className="space-y-6">
             {/* Profile Completion Hero Card */}
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
               <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500" />
@@ -692,11 +703,7 @@ export default function UserPanelPage() {
                 </div>
               </div>
             </div>
-          </div>
-        )}
-      </section>
-
-      <PublicFooter />
-    </main>
+      </div>
+    </PanelShell>
   );
 }

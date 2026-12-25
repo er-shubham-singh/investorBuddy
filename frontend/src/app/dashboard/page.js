@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
+import PanelShell from "@/components/layout/PanelShell";
 import NotificationBell from "@/components/layout/NotificationBell";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
@@ -797,206 +798,56 @@ export default function DashboardPage() {
     : [{ name: "No investments yet", amount: 0 }];
   const hasStageChartData = stageChartData.length > 0 && stageChartData.some((d) => Number(d.amount) > 0);
 
+  const panelNavItems = [
+    ...tabs.map((tab) => ({
+      id: tab.id,
+      label: tab.label,
+      icon: tab.icon,
+      badge: tab.id === "investments" ? unreadAlertCount : 0,
+      badgeTone: "amber",
+    })),
+    { divider: true },
+    { id: "nav-startups", label: "Browse Startups", icon: Compass, href: "/startups" },
+    { id: "nav-investors", label: "Investors (2,480+)", icon: Briefcase, href: "/investors" },
+    { id: "nav-founders", label: "YC Founders", icon: Users, href: "/founders" },
+    { id: "nav-consultancy", label: "Consultants", icon: Sparkles, href: "/consultancy" },
+    { id: "nav-my-projects", label: "My Projects", icon: Rocket, href: "/my-projects", badge: myProjects.length },
+    ...(user.role === "admin"
+      ? [{ id: "nav-admin", label: "Admin Console", icon: ShieldCheck, href: "/admin" }]
+      : []),
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[260px_1fr]">
-      {/* Refined Light Sidebar */}
-      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r">
-        <div>
-          {/* Brand */}
-          <div className="flex items-center justify-between px-5 py-4 lg:border-b lg:border-slate-100 lg:py-5">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 p-[1.5px] shadow-sm">
-                <span className="flex h-full w-full items-center justify-center rounded-[10px] bg-white">
-                  <Building2 size={16} className="text-indigo-600" />
-                </span>
-              </span>
-              <div>
-                <span className="block text-sm font-extrabold tracking-tight text-slate-950">
-                  INVESTOR <span className="text-emerald-600">ALLY</span>
-                </span>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Investor Panel
-                </span>
-              </div>
-            </Link>
-            <div className="lg:hidden">
-              <NotificationBell />
-            </div>
-          </div>
-
-          {/* User Chip */}
-          <div className="mx-4 mt-4 hidden items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 lg:flex">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white shadow-sm">
-              {getInitials(user.name)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-slate-950">{user.name}</p>
-              <p className="truncate text-[11px] text-slate-500">
-                {user.email || user.phone || "Investor"}
-              </p>
-            </div>
-          </div>
-
-          {/* Nav Links */}
-          <nav className="flex gap-1.5 overflow-x-auto px-4 pb-2 pt-2 lg:mt-5 lg:flex-col lg:overflow-visible lg:pb-0">
-            <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
-              Workspace
-            </p>
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => switchTab(tab.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-xs font-semibold transition lg:py-2.5 ${
-                    active
-                      ? "bg-slate-950 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon size={15} className={active ? "text-emerald-300" : "text-slate-400"} />
-                    {tab.label}
-                  </span>
-                  {tab.id === "investments" && unreadAlertCount > 0 && (
-                    <span
-                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-                        active ? "bg-emerald-400 text-slate-950" : "bg-red-50 text-red-600"
-                      }`}
-                    >
-                      {unreadAlertCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            {/* Mobile Quick Links */}
+    <>
+      <PanelShell
+        user={user}
+        roleLabel="Investor"
+        brandSub="Investor Ally"
+        navItems={panelNavItems}
+        activeId={activeTab}
+        onSelect={(id) => switchTab(id)}
+        headerTitle={tabs.find((t) => t.id === activeTab)?.label || "Portfolio"}
+        headerActions={
+          <div className="flex items-center gap-2">
             <Link
               href="/startups"
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
+              className="hidden h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:inline-flex"
             >
-              <Compass size={14} className="text-slate-400" />
-              Startups
+              Browse Deals <ArrowUpRight size={13} />
             </Link>
-            <Link
-              href="/my-projects"
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
-            >
-              <Rocket size={14} className="text-slate-400" />
-              My Projects
-            </Link>
-            <Link
-              href="/user-panel"
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 lg:hidden"
-            >
-              <Users size={14} className="text-slate-400" />
-              Startup View
-            </Link>
-
-            <p className="mb-1 mt-5 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:block">
-              Explore
-            </p>
-            <Link
-              href="/startups"
-              className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
-            >
-              <Compass size={16} className="text-slate-400" />
-              Browse Live Startups
-            </Link>
-            <Link
-              href="/my-projects"
-              className="hidden items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
-            >
-              <span className="flex items-center gap-2.5">
-                <Rocket size={16} className="text-slate-400" />
-                My Projects
-              </span>
-              {myProjects.length > 0 && (
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                  {myProjects.length}
-                </span>
-              )}
-            </Link>
-            <Link
-              href="/user-panel"
-              className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 lg:flex"
-            >
-              <Users size={16} className="text-slate-400" />
-              Startup View
-            </Link>
-            {user.role === "admin" && (
-              <Link
-                href="/admin"
-                className="hidden items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 lg:flex"
-              >
-                <ShieldCheck size={16} />
-                Admin Console
-              </Link>
-            )}
-          </nav>
-        </div>
-
-        {/* Bottom Actions */}
-        <div className="hidden border-t border-slate-100 p-4 lg:block">
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-600"
-          >
-            <LogOut size={15} />
-            Log out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className="min-w-0">
-        {/* Sticky Top Header */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 px-4 py-3.5 backdrop-blur-xl sm:px-5 sm:py-4 md:px-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 sm:text-[11px]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Investor Portfolio &amp; Bidding
-              </div>
-              <h1 className="mt-0.5 text-lg font-bold tracking-tight text-slate-950 sm:text-2xl">
-                {tabs.find((t) => t.id === activeTab)?.label}
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="hidden lg:block">
-                <NotificationBell />
-              </div>
-              <Link
-                href="/startups"
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:h-10 sm:flex-none sm:px-3.5"
-              >
-                Browse Deals
-                <ArrowUpRight size={14} />
-              </Link>
-              {user.role === "investor" && (
-                <button
-                  onClick={() => setCommitModalOpen(true)}
-                  className="vuronix-gradient-btn inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition hover:-translate-y-0.5 sm:h-10 sm:flex-none sm:px-4"
-                >
-                  <Plus size={15} />
-                  Place Bid
-                </button>
-              )}
+            {user.role === "investor" && (
               <button
-                onClick={handleLogout}
-                aria-label="Log out"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:h-10 sm:w-10 lg:hidden"
+                onClick={() => setCommitModalOpen(true)}
+                className="vuronix-gradient-btn inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white"
               >
-                <LogOut size={14} />
+                <Plus size={14} /> Place Bid
               </button>
-            </div>
+            )}
           </div>
-        </header>
-
-        <section className="mx-auto max-w-7xl space-y-5 p-4 sm:space-y-6 sm:p-5 md:p-8">
+        }
+        onLogout={handleLogout}
+      >
+        <section className="space-y-5 sm:space-y-6">
           {/* Compact Profile Completion Banner */}
           {typeof user.profileCompletion === "number" && user.profileCompletion < 100 && (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
@@ -2284,7 +2135,7 @@ export default function DashboardPage() {
             </div>
           )}
         </section>
-      </main>
+      </PanelShell>
 
       {/* Redesigned Place Bid Modal */}
       {commitModalOpen && (
@@ -2434,6 +2285,6 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

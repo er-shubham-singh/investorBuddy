@@ -1,19 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import TiltIcon from "@/components/ui/TiltIcon";
+import { usePathname } from "next/navigation";
+import {
+  BarChart3,
+  Bell,
+  Briefcase,
+  CheckCircle2,
+  CircleDollarSign,
+  FileText,
+  FolderKanban,
+  Globe2,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Moon,
+  Search,
+  Settings,
+  Sparkles,
+  Sun,
+  Ticket,
+  Users,
+  X,
+} from "lucide-react";
 import { PageLoader } from "@/components/ui/Loader";
 import { API_URL, getPanelRouteForRole } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
+import { disconnectSocket } from "@/lib/socket";
+
+const NAV_ITEMS = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/approvals", label: "Approvals", icon: CheckCircle2 },
+  { href: "/admin/projects", label: "Startups", icon: FolderKanban },
+  { href: "/admin/investors", label: "Investors", icon: Briefcase },
+  { href: "/admin/consultants", label: "Consultancy", icon: Sparkles },
+  { href: "/admin/payouts", label: "Payouts", icon: CircleDollarSign },
+  { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/coupons", label: "Coupons", icon: Ticket },
+  { href: "/admin/cms", label: "Site CMS", icon: FileText },
+  { href: "/admin/notifications", label: "Push Broadcast", icon: Bell },
+  { href: "/admin/inquiries", label: "Inquiries", icon: MessageSquare },
+  { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
+];
 
 export default function AdminLayout({ children }) {
+  const pathname = usePathname();
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarFilter, setSidebarFilter] = useState("");
+  const [dark, setDark] = useState(false);
+  const filterRef = useRef(null);
 
   useEffect(() => {
+    const saved = localStorage.getItem("ib-theme");
+    if (saved === "dark") {
+      document.documentElement.classList.add("dark");
+      setDark(true);
+    }
+
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
@@ -30,15 +80,11 @@ export default function AdminLayout({ children }) {
         setChecking(false);
         fetch(`${API_URL}/admin/projects?status=pending&limit=100`, { credentials: "include" })
           .then((r) => (r.ok ? r.json() : null))
-          .then((p) => {
-            setPendingCount((p?.data?.projects || []).length);
-          })
+          .then((p) => setPendingCount((p?.data?.projects || []).length))
           .catch(() => {});
         fetch(`${API_URL}/admin/inquiries?status=new`, { credentials: "include" })
           .then((r) => (r.ok ? r.json() : null))
-          .then((p) => {
-            setNewInquiriesCount(p?.data?.counts?.new ?? (p?.data?.inquiries || []).length);
-          })
+          .then((p) => setNewInquiriesCount(p?.data?.counts?.new ?? (p?.data?.inquiries || []).length))
           .catch(() => {});
       })
       .catch(() => {
@@ -46,103 +92,199 @@ export default function AdminLayout({ children }) {
       });
   }, []);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        filterRef.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("ib-theme", next ? "dark" : "light");
+  }
+
   async function handleLogout() {
+    disconnectSocket();
     await signOutFirebase();
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     window.location.href = "/login";
   }
 
-  const nav = [
-    { href: "/admin", label: "Overview", icon: "LayoutDashboard" },
-    { href: "/admin/approvals", label: "Approvals", icon: "CheckCircle2" },
-    { href: "/admin/projects", label: "Startups", icon: "FolderKanban" },
-    { href: "/admin/investors", label: "Investors", icon: "Briefcase" },
-    { href: "/admin/consultants", label: "Consultancy", icon: "Sparkles" },
-    { href: "/admin/payouts", label: "Payouts", icon: "CircleDollarSign" },
-    { href: "/admin/users", label: "Users", icon: "Users" },
-    { href: "/admin/coupons", label: "Coupons", icon: "Ticket" },
-    { href: "/admin/cms", label: "Site CMS", icon: "FileText" },
-    { href: "/admin/notifications", label: "Push Broadcast", icon: "Bell" },
-    { href: "/admin/inquiries", label: "Inquiries", icon: "MessageSquare" },
-    { href: "/admin/analytics", label: "Analytics", icon: "BarChart3" },
-    { href: "/admin/settings", label: "Settings", icon: "Settings" },
-  ];
+  const filteredNav = useMemo(() => {
+    const q = sidebarFilter.trim().toLowerCase();
+    if (!q) return NAV_ITEMS;
+    return NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
+  }, [sidebarFilter]);
 
   if (checking) {
     return <PageLoader title="Verifying Admin Console" subtitle="Checking administrator permissions..." fullScreen />;
   }
 
-  return (
-    <div className="min-h-screen bg-slate-100 md:grid md:grid-cols-[240px_1fr]">
-      <aside className="border-b border-slate-800 bg-slate-950 px-4 py-4 text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between md:border-b-0 md:px-4 md:py-4">
-        <div>
-          <div className="flex shrink-0 items-center justify-between gap-3">
-            <Link href="/admin" className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 font-bold text-slate-950">
-                IA
-              </span>
-              <div>
-                <span className="block font-semibold leading-tight">Admin Console</span>
-                <span className="block text-[10px] text-emerald-300">Investor Ally</span>
-              </div>
-            </Link>
+  const sidebarInner = (isMobile = false) => (
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* Top Admin Header */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-3">
+          <Link href="/admin" className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-[10px] font-bold text-white">
+              IA
+            </span>
+            <span className="truncate text-[13px] font-semibold text-slate-900">
+              {user?.name || "Admin"}
+            </span>
+            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+              Admin
+            </span>
+          </Link>
+          {isMobile && (
             <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/15 md:hidden"
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600"
+              aria-label="Close admin menu"
             >
-              <TiltIcon iconName="LogOut" size={14} /> Log out
+              <X size={16} />
             </button>
-          </div>
-
-          {user && (
-            <div className="mt-3 hidden shrink-0 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 md:block">
-              <p className="truncate text-xs font-semibold text-white">{user.name}</p>
-              <p className="truncate text-[11px] text-slate-400">{user.email}</p>
-            </div>
           )}
+        </div>
 
-          <nav className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-2.5 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">
-            {nav.map((item) => (
+        {/* Quick Find [F] */}
+        <div className="px-3 pb-2">
+          <div className="ia-console-search flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs">
+            <Search size={13} className="shrink-0 text-slate-400" />
+            <input
+              ref={isMobile ? undefined : filterRef}
+              value={sidebarFilter}
+              onChange={(e) => setSidebarFilter(e.target.value)}
+              placeholder="Find"
+              className="min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+            />
+            <kbd className="hidden rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] font-medium text-slate-400 sm:inline">
+              F
+            </kbd>
+          </div>
+        </div>
+
+        {/* Scroll-free Compact Vertical Nav */}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 md:overflow-visible">
+          {filteredNav.map((item) => {
+            const Icon = item.icon;
+            const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
+            return (
               <Link
                 key={item.href}
-                className="flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white md:gap-2.5 md:py-1 md:text-[12.5px]"
                 href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
+                  active
+                    ? "bg-slate-100 font-semibold text-slate-950"
+                    : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950"
+                }`}
               >
-                <span className="flex items-center gap-2 md:gap-3">
-                  <TiltIcon iconName={item.icon} size={16} />
-                  {item.label}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon size={14} className="shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {item.href === "/admin/approvals" && pendingCount > 0 && (
-                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 tabular-nums">
                     {pendingCount}
                   </span>
                 )}
                 {item.href === "/admin/inquiries" && newInquiriesCount > 0 && (
-                  <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 tabular-nums">
                     {newInquiriesCount}
                   </span>
                 )}
               </Link>
-            ))}
-          </nav>
-        </div>
+            );
+          })}
+        </nav>
+      </div>
 
-        <div className="hidden space-y-1 border-t border-white/10 pt-3 md:block">
+      {/* Bottom Controls pinned cleanly at bottom of h-screen / h-dvh */}
+      <div className="space-y-1.5 border-t border-slate-200 p-2.5">
+        <div className="flex items-center gap-1.5">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-white/10"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex h-8 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
           >
-            <TiltIcon iconName="Globe2" size={15} /> View Public Marketplace
+            <Globe2 size={13} /> Marketplace
           </Link>
           <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
           >
-            <TiltIcon iconName="LogOut" size={15} /> Log out
+            {dark ? <Sun size={13} /> : <Moon size={13} />}
           </button>
         </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+        >
+          <LogOut size={13} /> Log out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="ia-workspace-shell min-h-screen bg-[#fafafa] md:grid md:grid-cols-[240px_1fr]">
+      {/* Mobile Left Slide-In Drawer (h-dvh, Log out pinned at bottom) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 h-dvh w-64 border-r border-slate-200 bg-white shadow-2xl transition-transform duration-200 md:hidden ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        }`}
+        aria-label="Admin navigation"
+      >
+        {sidebarInner(true)}
       </aside>
-      <main className="min-w-0">{children}</main>
+
+      {/* Desktop Fixed Scroll-Free Sidebar (sticky h-screen) */}
+      <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:block md:h-screen">
+        {sidebarInner(false)}
+      </aside>
+
+      <div className="flex min-w-0 flex-col">
+        {/* Compact Mobile Header Bar (only < md so desktop pages keep their own slim header) */}
+        <div className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700"
+            aria-label="Open admin menu"
+          >
+            <Menu size={17} />
+          </button>
+          <span className="text-xs font-semibold text-slate-900">Admin Console</span>
+          <span className="w-8" />
+        </div>
+
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
     </div>
   );
 }
