@@ -4,6 +4,10 @@ const Payment = require("../models/Payment");
 const Payout = require("../models/Payout");
 const User = require("../models/User");
 const { createNotification } = require("../utils/notifications");
+const {
+  serializeBookingWithMeetingGate,
+  serializeSlotWithMeetingGate,
+} = require("../utils/meetingScheduler");
 
 function getCommissionPercent() {
   const n = Number(process.env.CONSULTANCY_COMMISSION_PERCENT ?? 10);
@@ -134,13 +138,21 @@ exports.getMyConsultancyDashboard = async (req, res) => {
     .sort((a, b) => new Date(b.paidAt || b.createdAt) - new Date(a.paidAt || a.createdAt))
     .map((b) => {
       const split = calcBookingSplit(b, wallet.commissionPercent);
+      const gated = serializeBookingWithMeetingGate(b);
       return {
-        ...b,
+        ...gated,
         platformFeeInr: split.fee,
         consultantNetInr: split.net,
         platformFeePercent: split.pct,
       };
     });
+
+  const safeConsultant = consultant
+    ? {
+        ...consultant,
+        timeSlots: (consultant.timeSlots || []).map((s) => serializeSlotWithMeetingGate(s, true)),
+      }
+    : null;
 
   const sortedPayouts = [...wallet.payouts].sort(
     (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
@@ -149,7 +161,7 @@ exports.getMyConsultancyDashboard = async (req, res) => {
   res.json({
     success: true,
     data: {
-      consultant,
+      consultant: safeConsultant,
       payoutDetails: user?.payoutDetails || {},
       currentWeekLabel: getCurrentWeekLabel(),
       wallet: {
@@ -166,7 +178,7 @@ exports.getMyConsultancyDashboard = async (req, res) => {
       },
       chartSeries: Array.from(dayMap.values()),
       incomingBookings: sortedIncoming,
-      myBookings,
+      myBookings: myBookings.map((b) => serializeBookingWithMeetingGate(b)),
       payouts: sortedPayouts,
     },
   });

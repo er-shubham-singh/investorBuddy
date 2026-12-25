@@ -17,8 +17,10 @@ import {
   Banknote,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Globe2,
   Landmark,
@@ -26,6 +28,7 @@ import {
   Lock,
   LogOut,
   MessageCircle,
+  Pencil,
   Plus,
   Search,
   Sparkles,
@@ -34,9 +37,12 @@ import {
   Users,
   Video,
   Wallet,
+  X,
 } from "lucide-react";
 import NotificationBell from "@/components/layout/NotificationBell";
 import BookingChatPanel from "@/components/consultancy/BookingChatPanel";
+import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
+import UpcomingMeetingPopup from "@/components/consultancy/UpcomingMeetingPopup";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
@@ -78,6 +84,9 @@ export default function ConsultancyPanelPage() {
     allowedPlatform: "both",
   });
   const [addingSlot, setAddingSlot] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
+  const [editingMeeting, setEditingMeeting] = useState(null); // { bookingId, clientName, meetingPlatform, meetingUrl }
+  const [savingMeeting, setSavingMeeting] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -118,8 +127,8 @@ export default function ConsultancyPanelPage() {
     bankName: "",
   });
 
-  async function loadAll() {
-    setLoading(true);
+  async function loadAll(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const meRes = await fetch(`${API_URL}/auth/me`, { credentials: "include" });
       if (!meRes.ok) {
@@ -184,7 +193,7 @@ export default function ConsultancyPanelPage() {
         }
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -305,6 +314,45 @@ export default function ConsultancyPanelPage() {
       toast.error(err.message);
     } finally {
       setAddingSlot(false);
+    }
+  }
+
+  async function handleCopyMeetingLink(id, url) {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      toast.success("Meeting link copied!");
+      setTimeout(() => setCopiedId(""), 1800);
+    } catch {
+      toast.error("Could not copy link.");
+    }
+  }
+
+  async function handleSaveMeetingLink(e, regenerate = false) {
+    if (e) e.preventDefault();
+    if (!editingMeeting?.bookingId) return;
+    setSavingMeeting(true);
+    try {
+      const r = await fetch(`${API_URL}/consultancy/bookings/${editingMeeting.bookingId}/meeting`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          meetingPlatform: editingMeeting.meetingPlatform,
+          meetingUrl: editingMeeting.meetingUrl,
+          regenerate,
+        }),
+      });
+      const p = await r.json();
+      if (!r.ok) throw new Error(p.message || "Unable to update meeting link.");
+      toast.success(p.message || "Meeting link synced to both sides!");
+      setEditingMeeting(null);
+      await loadAll();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSavingMeeting(false);
     }
   }
 
@@ -733,25 +781,29 @@ export default function ConsultancyPanelPage() {
                             )}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {slot.isBooked && slot.meetingUrl && (
-                            <a
-                              href={slot.meetingUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-[11px] font-semibold text-white hover:bg-emerald-800"
-                            >
-                              <Video size={12} /> Join
-                            </a>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {slot.isBooked && (
+                            <MeetingJoinControl
+                              booking={{
+                                _id: slot._id,
+                                meetingPlatform: slot.meetingPlatform || "google_meet",
+                                meetingStatus: slot.meetingStatus,
+                                meetingUrl: slot.meetingUrl,
+                                canJoin: slot.canJoin,
+                                joinOpensAt: slot.joinOpensAt,
+                              }}
+                              compact
+                              onUnlockDue={() => loadAll(true)}
+                            />
                           )}
-                          {slot.isBooked && slot.calendarUrl && (
+                          {slot.isBooked && slot.meetingStatus !== "ended" && slot.calendarUrl && (
                             <a
                               href={slot.calendarUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-semibold text-slate-700"
                             >
-                              <ExternalLink size={11} /> Cal
+                              <ExternalLink size={10} /> Cal
                             </a>
                           )}
                           {!slot.isBooked && (
@@ -792,51 +844,101 @@ export default function ConsultancyPanelPage() {
               </div>
 
               <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full min-w-[760px] text-left text-xs">
+                <table className="w-full min-w-[920px] text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Subscriber / Client</th>
-                      <th className="px-4 py-3">Topic</th>
+                      <th className="px-4 py-3">Meeting &amp; Link</th>
                       <th className="px-4 py-3">Hours</th>
                       <th className="px-4 py-3">Gross Paid</th>
-                      <th className="px-4 py-3">Platform Fee</th>
                       <th className="px-4 py-3">Your Net</th>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3 text-right">Chat</th>
+                      <th className="px-4 py-3">Booked On</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredBookings.length === 0 ? (
-                      <tr><td colSpan="8" className="px-4 py-12 text-center text-slate-500">No paid subscribers yet.</td></tr>
+                      <tr><td colSpan="7" className="px-4 py-12 text-center text-slate-500">No paid subscribers yet.</td></tr>
                     ) : (
-                      filteredBookings.map((b) => (
-                        <tr key={b._id}>
-                          <td className="px-4 py-3">
-                            <p className="font-bold text-slate-950">{b.clientName}</p>
-                            <p className="text-[11px] text-slate-500">{b.clientEmail || b.clientPhone || "—"}</p>
-                          </td>
-                          <td className="max-w-xs px-4 py-3 text-slate-700">{b.topic || "General consultation"}</td>
-                          <td className="px-4 py-3 font-semibold">{b.hours} hr</td>
-                          <td className="px-4 py-3 tabular-nums">₹{Number(b.totalAmountInr || 0).toLocaleString("en-IN")}</td>
-                          <td className="px-4 py-3 text-amber-700 tabular-nums">-₹{Number(b.platformFeeInr || 0).toLocaleString("en-IN")}</td>
-                          <td className="px-4 py-3 font-bold text-emerald-700 tabular-nums">₹{Number(b.consultantNetInr || 0).toLocaleString("en-IN")}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-slate-500">
-                            {b.paidAt ? new Date(b.paidAt).toLocaleDateString("en-IN") : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedChatBookingId(b._id);
-                                switchTab("chat");
-                              }}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-800 hover:border-emerald-400 hover:bg-emerald-50"
-                            >
-                              <MessageCircle size={12} /> Chat
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                      filteredBookings.map((b) => {
+                        const platLabel = b.meetingPlatform === "zoom" ? "Zoom" : "Google Meet";
+                        return (
+                          <tr key={b._id}>
+                            <td className="px-4 py-3">
+                              <p className="font-bold text-slate-950">{b.clientName}</p>
+                              <p className="text-[11px] text-slate-500">{b.clientEmail || b.clientPhone || "—"}</p>
+                              {b.topic && <p className="mt-0.5 line-clamp-1 max-w-[200px] text-[10px] text-slate-500">{b.topic}</p>}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  <Video size={10} /> {platLabel}
+                                </span>
+                                {b.slotDate && (
+                                  <p className="text-[10px] font-semibold text-slate-700">
+                                    {b.slotDate} · {b.slotStart}–{b.slotEnd} IST
+                                  </p>
+                                )}
+                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                  <MeetingJoinControl
+                                    booking={b}
+                                    compact
+                                    onUnlockDue={() => loadAll(true)}
+                                  />
+                                  {b.meetingStatus !== "ended" && b.calendarUrl && (
+                                    <a
+                                      href={b.calendarUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-semibold text-slate-700"
+                                    >
+                                      Cal
+                                    </a>
+                                  )}
+                                  {b.meetingStatus !== "ended" && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEditingMeeting({
+                                          bookingId: b._id,
+                                          clientName: b.clientName,
+                                          meetingPlatform: b.meetingPlatform || "google_meet",
+                                          meetingUrl: b.meetingUrl || "",
+                                        })
+                                      }
+                                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-700 hover:border-emerald-400"
+                                      title="Edit or replace Google Meet / Zoom link"
+                                    >
+                                      <Pencil size={10} /> Edit
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-semibold">{b.hours} hr</td>
+                            <td className="px-4 py-3 tabular-nums">
+                              ₹{Number(b.totalAmountInr || 0).toLocaleString("en-IN")}
+                              <p className="text-[10px] text-amber-700">-₹{Number(b.platformFeeInr || 0).toLocaleString("en-IN")} fee</p>
+                            </td>
+                            <td className="px-4 py-3 font-bold text-emerald-700 tabular-nums">₹{Number(b.consultantNetInr || 0).toLocaleString("en-IN")}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-slate-500">
+                              {b.paidAt ? new Date(b.paidAt).toLocaleDateString("en-IN") : "—"}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedChatBookingId(b._id);
+                                  switchTab("chat");
+                                }}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-800 hover:border-emerald-400 hover:bg-emerald-50"
+                              >
+                                <MessageCircle size={12} /> Chat
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1309,6 +1411,103 @@ export default function ConsultancyPanelPage() {
           )}
         </main>
       </div>
+
+      {/* Edit / Sync Meeting Link Modal */}
+      {editingMeeting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={(e) => handleSaveMeetingLink(e, false)}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-950">Update Meeting Link</h3>
+                <p className="text-xs text-slate-500">
+                  Syncs instantly to <strong>{editingMeeting.clientName}</strong>&apos;s User Panel, Chat &amp; email.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingMeeting(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ["google_meet", "Google Meet"],
+                ["zoom", "Zoom"],
+              ].map(([val, lbl]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setEditingMeeting((m) => ({ ...m, meetingPlatform: val }))}
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold ${
+                    editingMeeting.meetingPlatform === val
+                      ? "border-slate-950 bg-slate-950 text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  <Video size={13} /> {lbl}
+                </button>
+              ))}
+            </div>
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Shared Meeting URL
+              <input
+                required
+                value={editingMeeting.meetingUrl}
+                onChange={(e) => setEditingMeeting((m) => ({ ...m, meetingUrl: e.target.value }))}
+                placeholder={
+                  editingMeeting.meetingPlatform === "zoom"
+                    ? "https://zoom.us/j/..."
+                    : "https://meet.google.com/abc-defg-hij"
+                }
+                className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs font-normal outline-none focus:border-emerald-500"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                disabled={savingMeeting}
+                onClick={() => handleSaveMeetingLink(null, true)}
+                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-emerald-400"
+              >
+                Auto-Generate New
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingMeeting(null)}
+                  className="h-9 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={savingMeeting}
+                  className="vuronix-gradient-btn h-9 rounded-xl px-4 text-xs font-semibold text-white"
+                >
+                  {savingMeeting ? <ButtonLoader label="Syncing..." /> : "Save & Sync Both"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Real-time Upcoming Meeting Popup + 5-min / 1-min Reminders */}
+      <UpcomingMeetingPopup
+        bookings={incomingBookings}
+        role="consultant"
+        onRefresh={() => loadAll(true)}
+        onOpenChat={(bookingId) => {
+          setSelectedChatBookingId(bookingId);
+          switchTab("chat");
+        }}
+      />
     </div>
   );
 }

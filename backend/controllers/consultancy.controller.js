@@ -9,7 +9,19 @@ const { evaluateCoupon } = require("./coupon.controller");
 const { createNotification } = require("../utils/notifications");
 const { logConversion } = require("../utils/monitoring");
 const { emitToUser } = require("../utils/realtime");
-const { generateConsultationMeeting } = require("../utils/meetingGenerator");
+const {
+  generateConsultationMeeting,
+  buildCustomMeetingDetails,
+  addHoursToTime,
+  isSafeHttpUrl,
+} = require("../utils/meetingGenerator");
+const {
+  computeSlotWindow,
+  buildPendingCalendarUrl,
+  serializeBookingWithMeetingGate,
+  serializeSlotWithMeetingGate,
+  generateAndBroadcastMeeting,
+} = require("../utils/meetingScheduler");
 const { isZohoEmailConfigured, sendZohoEmail } = require("../utils/zohoEmail");
 
 async function finalizeSlotAndMeeting({ consultant, booking, platform }) {
@@ -17,43 +29,62 @@ async function finalizeSlotAndMeeting({ consultant, booking, platform }) {
     ? (consultant.timeSlots || []).id(booking.slotId)
     : null;
   const chosenPlatform = platform === "zoom" ? "zoom" : "google_meet";
-  const meeting = await generateConsultationMeeting({
-    platform: chosenPlatform,
-    consultant,
-    clientName: booking.clientName || "Client",
-    clientEmail: booking.clientEmail || "",
-    slot: slotDoc || (booking.slotDate ? { date: booking.slotDate, startTime: booking.slotStart, endTime: booking.slotEnd } : null),
-    bookingRef: booking.razorpayPaymentId || booking.razorpayOrderId || String(booking._id),
-  });
+  const now = new Date();
+  const window = booking.slotDate && booking.slotStart
+    ? computeSlotWindow(booking.slotDate, booking.slotStart, booking.slotEnd, booking.hours || 1)
+    : null;
 
-  booking.meetingPlatform = meeting.meetingPlatform;
-  booking.meetingUrl = meeting.meetingUrl;
-  booking.calendarUrl = meeting.calendarUrl;
-  booking.meetingProviderNote = meeting.meetingProviderNote;
-  await booking.save();
+  booking.meetingPlatform = chosenPlatform;
+  if (window) {
+    booking.slotStartAt = window.slotStartAt;
+    booking.slotEndAt = window.slotEndAt;
+    booking.joinOpensAt = window.joinOpensAt;
+  }
 
+  // Reserve the consultant's slot immediately so nobody else can double-book it
   if (slotDoc && !slotDoc.isBooked) {
     slotDoc.isBooked = true;
     slotDoc.bookedByUser = booking.clientUser;
     slotDoc.bookedByName = booking.clientName || "Client";
-    slotDoc.meetingPlatform = meeting.meetingPlatform;
-    slotDoc.meetingUrl = meeting.meetingUrl;
-    slotDoc.calendarUrl = meeting.calendarUrl;
+    slotDoc.meetingPlatform = chosenPlatform;
+    slotDoc.meetingUrl = "";
+    slotDoc.calendarUrl = "";
     await consultant.save();
   }
 
-  // Send real meeting link emails to BOTH client & consultant via Zoho (non-blocking)
+  const shouldGenerateNow =
+    !window || now.getTime() >= window.joinOpensAt.getTime();
+
+  if (shouldGenerateNow) {
+    // Immediate generation (unscheduled OR within 5 minutes of scheduled start)
+    const meeting = await generateAndBroadcastMeeting(booking, consultant, now);
+    return meeting;
+  }
+
+  // Scheduled > 5 minutes away: defer meeting link creation to the cron job at T - 5 min!
+  const calendarUrl = buildPendingCalendarUrl({ consultant, booking, platform: chosenPlatform });
+  booking.meetingStatus = "scheduled";
+  booking.meetingUrl = "";
+  booking.meetingGeneratedAt = null;
+  booking.calendarUrl = calendarUrl;
+  booking.meetingProviderNote =
+    "Meeting link will auto-generate and unlock for both sides 5 minutes before the scheduled start time.";
+  await booking.save();
+
+  if (slotDoc) {
+    slotDoc.calendarUrl = calendarUrl;
+    await consultant.save();
+  }
+
+  // Confirmation email right now (WITHOUT early meeting link — link email fires at T - 5 min!)
   if (isZohoEmailConfigured()) {
-    const platLabel = meeting.meetingPlatform === "zoom" ? "Zoom" : "Google Meet";
-    const slotText = booking.slotDate
-      ? `Scheduled Slot: ${booking.slotDate} (${booking.slotStart} – ${booking.slotEnd} IST)`
-      : `Duration: ${booking.hours} hr`;
+    const platLabel = chosenPlatform === "zoom" ? "Zoom" : "Google Meet";
+    const slotText = `${booking.slotDate} (${booking.slotStart} – ${booking.slotEnd} IST)`;
     const emailMsg = [
-      `Your consultation between ${consultant.name} and ${booking.clientName} is confirmed!`,
-      slotText,
-      `Platform: ${platLabel}`,
-      `Join Meeting: ${meeting.meetingUrl}`,
-      `Add to Google Calendar: ${meeting.calendarUrl}`,
+      `Your ${platLabel} consultation between ${consultant.name} and ${booking.clientName} is confirmed!`,
+      `Scheduled Slot: ${slotText}`,
+      `Your shared ${platLabel} link will auto-generate and unlock on both dashboards exactly 5 minutes before the session starts.`,
+      `Add to Google Calendar: ${calendarUrl}`,
       booking.topic ? `Topic: ${booking.topic}` : "",
     ]
       .filter(Boolean)
@@ -67,14 +98,21 @@ async function finalizeSlotAndMeeting({ consultant, booking, platform }) {
     if (recipients.length) {
       sendZohoEmail({
         to: recipients,
-        title: `${platLabel} Link Ready: ${consultant.name} × ${booking.clientName}`,
+        title: `Booking Confirmed (${platLabel}): ${consultant.name} × ${booking.clientName}`,
         message: emailMsg,
-        link: meeting.meetingUrl,
+        link: calendarUrl,
       }).catch(() => {});
     }
   }
 
-  return meeting;
+  return {
+    meetingPlatform: chosenPlatform,
+    meetingUrl: "",
+    calendarUrl,
+    meetingProviderNote: booking.meetingProviderNote,
+    meetingStatus: "scheduled",
+    joinOpensAt: window.joinOpensAt.toISOString(),
+  };
 }
 
 function getRazorpayCreds() {
@@ -138,18 +176,7 @@ function serializeConsultant(doc, { unlocked = false, isOwner = false } = {}) {
     workExperience: c.workExperience || [],
     education: c.education || [],
     certifications: c.certifications || [],
-    timeSlots: (c.timeSlots || []).map((s) =>
-      isOwner
-        ? s
-        : {
-            _id: s._id,
-            date: s.date,
-            startTime: s.startTime,
-            endTime: s.endTime,
-            allowedPlatform: s.allowedPlatform || "both",
-            isBooked: Boolean(s.isBooked),
-          },
-    ),
+    timeSlots: (c.timeSlots || []).map((s) => serializeSlotWithMeetingGate(s, isOwner)),
     status: c.status,
     isVerified: Boolean(c.isVerified),
     totalBookings: c.totalBookings || 0,
@@ -222,11 +249,14 @@ exports.listPublic = async (req, res) => {
     } else {
       const paid = await ConsultancyBooking.find({
         clientUser: req.user._id,
-        status: { $in: ["paid", "completed"] },
+        status: "paid",
       })
-        .select("consultant")
         .lean();
-      unlockedSet = new Set(paid.map((b) => String(b.consultant)));
+      const activeIds = paid
+        .map((b) => serializeBookingWithMeetingGate(b))
+        .filter((b) => b && b.meetingStatus !== "ended")
+        .map((b) => String(b.consultant));
+      unlockedSet = new Set(activeIds);
     }
   }
 
@@ -252,23 +282,34 @@ exports.getById = async (req, res) => {
     return res.status(404).json({ success: false, message: "Consultant profile is not published yet." });
   }
 
-  let booking = null;
+  let activeBooking = null;
+  let pastBookingCount = 0;
+  let activeBookingCount = 0;
   if (req.user && !isOwner) {
-    booking = await ConsultancyBooking.findOne({
+    const userBookings = await ConsultancyBooking.find({
       consultant: consultant._id,
       clientUser: req.user._id,
       status: { $in: ["paid", "completed"] },
     })
       .sort({ paidAt: -1 })
       .lean();
+
+    const gated = userBookings.map((b) => serializeBookingWithMeetingGate(b));
+    const liveOnes = gated.filter((b) => b.status === "paid" && b.meetingStatus !== "ended");
+    activeBookingCount = liveOnes.length;
+    pastBookingCount = gated.length - liveOnes.length;
+    activeBooking = liveOnes[0] || null;
   }
 
-  const unlocked = Boolean(isAdmin || isOwner || booking);
+  // STRICT ONE-PAYMENT = ONE-SESSION: Once ended, user must book & pay again for a new session
+  const unlocked = Boolean(isAdmin || isOwner || activeBooking);
   res.json({
     success: true,
     data: {
       consultant: serializeConsultant(consultant, { unlocked, isOwner }),
-      booking,
+      booking: activeBooking,
+      activeBookingCount,
+      pastBookingCount,
     },
   });
 };
@@ -291,8 +332,15 @@ exports.getMine = async (req, res) => {
     success: true,
     data: {
       consultant: consultant ? serializeConsultant(consultant, { unlocked: true, isOwner: true }) : null,
-      myBookings,
-      incomingBookings,
+      myBookings: myBookings.map((b) => {
+        const gated = serializeBookingWithMeetingGate(b);
+        if (gated.consultant && gated.meetingStatus === "ended") {
+          // Session ended: hide private meetingUrl & mark session closed so re-booking requires payment
+          gated.consultant = { ...gated.consultant, meetingUrl: "" };
+        }
+        return gated;
+      }),
+      incomingBookings: incomingBookings.map((b) => serializeBookingWithMeetingGate(b)),
     },
   });
 };
@@ -454,9 +502,15 @@ exports.createBookingOrder = async (req, res) => {
   const topic = String(req.body?.topic || "").trim().slice(0, 600);
   const couponCode = String(req.body?.couponCode || "").trim();
   const requestedSlotId = String(req.body?.slotId || "").trim();
-  const requestedPlatform = req.body?.meetingPlatform === "zoom" ? "zoom" : "google_meet";
+  const preferredDate = String(req.body?.preferredDate || "").trim();
+  const preferredStart = String(req.body?.preferredStart || "").trim();
+  let requestedPlatform = req.body?.meetingPlatform === "zoom" ? "zoom" : "google_meet";
 
   let selectedSlot = null;
+  let slotDate = "";
+  let slotStart = "";
+  let slotEnd = "";
+
   if (requestedSlotId) {
     selectedSlot = (consultant.timeSlots || []).id(requestedSlotId);
     if (!selectedSlot) {
@@ -464,6 +518,31 @@ exports.createBookingOrder = async (req, res) => {
     }
     if (selectedSlot.isBooked) {
       return res.status(409).json({ success: false, message: "That time slot was just booked. Please pick another slot." });
+    }
+    slotDate = selectedSlot.date || "";
+    slotStart = selectedSlot.startTime || "";
+    slotEnd = selectedSlot.endTime || "";
+    if (selectedSlot.allowedPlatform === "zoom") requestedPlatform = "zoom";
+    else if (selectedSlot.allowedPlatform === "google_meet") requestedPlatform = "google_meet";
+  } else if (preferredDate && preferredStart) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) || !/^\d{2}:\d{2}$/.test(preferredStart)) {
+      return res.status(400).json({ success: false, message: "Please provide a valid preferred date and start time." });
+    }
+    slotDate = preferredDate;
+    slotStart = preferredStart;
+    slotEnd = addHoursToTime(preferredStart, hours);
+    const sameActiveSlot = await ConsultancyBooking.exists({
+      consultant: consultant._id,
+      clientUser: req.user._id,
+      status: "paid",
+      slotDate,
+      slotStart,
+    });
+    if (sameActiveSlot) {
+      return res.status(409).json({
+        success: false,
+        message: "You already have a paid booking for this date & time. Choose a different time slot to book another session.",
+      });
     }
   }
 
@@ -510,9 +589,9 @@ exports.createBookingOrder = async (req, res) => {
       razorpayPaymentId: ref,
       status: "paid",
       slotId: selectedSlot ? String(selectedSlot._id) : "",
-      slotDate: selectedSlot?.date || "",
-      slotStart: selectedSlot?.startTime || "",
-      slotEnd: selectedSlot?.endTime || "",
+      slotDate,
+      slotStart,
+      slotEnd,
       meetingPlatform: requestedPlatform,
       paidAt: now,
     });
@@ -522,23 +601,46 @@ exports.createBookingOrder = async (req, res) => {
     const meeting = await finalizeSlotAndMeeting({ consultant, booking, platform: requestedPlatform });
     logConversion("consultancy_unlocked", { user: req.user, path: `/consultancy/${consultant._id}`, meta: { hours, amountInr: 0, coupon: appliedCoupon.code } });
 
+    const platLabel = requestedPlatform === "zoom" ? "Zoom" : "Google Meet";
+    const slotText = slotDate ? `${slotDate} (${slotStart}–${slotEnd} IST)` : `${hours} hr`;
+
+    const gatedBooking = serializeBookingWithMeetingGate(booking);
+    const isScheduledLater = gatedBooking?.meetingStatus === "scheduled";
+
     if (consultant.user) {
       createNotification({
         user: consultant.user,
         type: "system",
         audience: "both",
-        title: `New Booking (${requestedPlatform === "zoom" ? "Zoom" : "Google Meet"})`,
-        message: `${req.user.name} booked${selectedSlot ? ` ${selectedSlot.date} ${selectedSlot.startTime}–${selectedSlot.endTime}` : ` ${hours} hr`}. Link sent to both emails.`,
-        link: "/consultancy-panel?tab=slots",
+        title: `New Booking (${platLabel})`,
+        message: isScheduledLater
+          ? `${req.user.name} booked ${slotText}. Join link auto-generates 5 min before start.`
+          : `${req.user.name} booked ${slotText}. Shared meeting link is ready in your dashboard.`,
+        link: "/consultancy-panel?tab=subscribers",
       }).catch(() => {});
     }
 
+    createNotification({
+      user: req.user._id,
+      type: "payment_success",
+      audience: "both",
+      title: isScheduledLater
+        ? `Booked (${platLabel}): ${consultant.name}`
+        : `${platLabel} Ready: ${consultant.name}`,
+      message: isScheduledLater
+        ? `Booked for ${slotText}. Join unlocks automatically 5 min before start on both sides.`
+        : `Booked for ${slotText}. Your shared meeting link, contact details & chat are now unlocked!`,
+      link: "/client-panel?tab=meetings",
+    }).catch(() => {});
+
     return res.json({
       success: true,
-      message: `Booked! ${requestedPlatform === "zoom" ? "Zoom" : "Google Meet"} link generated & sent to both emails.`,
+      message: isScheduledLater
+        ? `Booked! ${platLabel} link will auto-generate & unlock 5 min before start for both sides.`
+        : `Booked! ${platLabel} link generated & shared with both sides.`,
       data: {
         freeUnlock: true,
-        booking,
+        booking: gatedBooking,
         meeting,
         consultant: serializeConsultant(consultant, { unlocked: true }),
       },
@@ -600,9 +702,9 @@ exports.createBookingOrder = async (req, res) => {
     paymentMethod: "razorpay",
     razorpayOrderId: rzpOrder.id,
     slotId: selectedSlot ? String(selectedSlot._id) : "",
-    slotDate: selectedSlot?.date || "",
-    slotStart: selectedSlot?.startTime || "",
-    slotEnd: selectedSlot?.endTime || "",
+    slotDate,
+    slotStart,
+    slotEnd,
     meetingPlatform: requestedPlatform,
     status: "created",
   });
@@ -686,14 +788,21 @@ exports.verifyBookingPayment = async (req, res) => {
     meta: { hours: booking.hours, amountInr: booking.totalAmountInr },
   });
 
+  const platLabel = booking.meetingPlatform === "zoom" ? "Zoom" : "Google Meet";
+  const slotText = booking.slotDate ? `${booking.slotDate} (${booking.slotStart}–${booking.slotEnd} IST)` : `${booking.hours} hr`;
+  const gatedBooking = serializeBookingWithMeetingGate(booking);
+  const isScheduledLater = gatedBooking?.meetingStatus === "scheduled";
+
   if (consultant?.user) {
     createNotification({
       user: consultant.user,
       type: "payment_success",
       audience: "both",
-      title: `Paid Consultancy Booking (₹${booking.totalAmountInr.toLocaleString("en-IN")})`,
-      message: `${booking.clientName} paid for ${booking.hours} hr session${booking.topic ? ` — "${booking.topic.slice(0, 80)}"` : ""}.`,
-      link: "/consultancy/register",
+      title: `Paid ${platLabel} Booking (₹${booking.totalAmountInr.toLocaleString("en-IN")})`,
+      message: isScheduledLater
+        ? `${booking.clientName} booked ${slotText}. Shared link auto-generates 5 min before start.`
+        : `${booking.clientName} booked ${slotText}${booking.topic ? ` — "${booking.topic.slice(0, 80)}"` : ""}. Shared meeting link is ready.`,
+      link: "/consultancy-panel?tab=subscribers",
     }).catch(() => {});
   }
 
@@ -701,16 +810,22 @@ exports.verifyBookingPayment = async (req, res) => {
     user: booking.clientUser,
     type: "payment_success",
     audience: "both",
-    title: `Contact unlocked: ${consultant?.name || "Consultant"}`,
-    message: `Payment of ₹${booking.totalAmountInr.toLocaleString("en-IN")} confirmed for ${booking.hours} hr consultation. Full contact details are now unlocked!`,
-    link: `/consultancy/${booking.consultant}`,
+    title: isScheduledLater
+      ? `Booked (${platLabel}): ${consultant?.name || "Consultant"}`
+      : `${platLabel} Ready: ${consultant?.name || "Consultant"}`,
+    message: isScheduledLater
+      ? `Payment of ₹${booking.totalAmountInr.toLocaleString("en-IN")} confirmed for ${slotText}. Join unlocks automatically 5 min before start.`
+      : `Payment of ₹${booking.totalAmountInr.toLocaleString("en-IN")} confirmed for ${slotText}. Shared meeting link, contact info & chat are unlocked!`,
+    link: "/client-panel?tab=meetings",
   }).catch(() => {});
 
   res.json({
     success: true,
-    message: "Payment verified! Consultant contact details are now unlocked.",
+    message: isScheduledLater
+      ? `Payment verified! ${platLabel} link will auto-generate & unlock 5 min before start for both sides.`
+      : `Payment verified! ${platLabel} link generated & shared with both sides.`,
     data: {
-      booking,
+      booking: gatedBooking,
       consultant: consultant ? serializeConsultant(consultant, { unlocked: true }) : null,
     },
   });
@@ -809,22 +924,161 @@ exports.listBookingMessages = async (req, res) => {
     { $set: { isRead: true } },
   ).catch(() => {});
 
+  const gatedChatBooking = serializeBookingWithMeetingGate(access.booking);
   res.json({
     success: true,
     data: {
       messages,
       myRole: access.senderRole,
       booking: {
-        _id: access.booking._id,
-        clientName: access.booking.clientName,
+        _id: gatedChatBooking._id,
+        clientName: gatedChatBooking.clientName,
         consultantName: access.consultant?.name || "Consultant",
-        slotDate: access.booking.slotDate,
-        slotStart: access.booking.slotStart,
-        slotEnd: access.booking.slotEnd,
-        meetingPlatform: access.booking.meetingPlatform,
-        meetingUrl: access.booking.meetingUrl,
+        consultantId: access.consultant?._id || "",
+        slotDate: gatedChatBooking.slotDate,
+        slotStart: gatedChatBooking.slotStart,
+        slotEnd: gatedChatBooking.slotEnd,
+        slotStartAt: gatedChatBooking.slotStartAt,
+        slotEndAt: gatedChatBooking.slotEndAt,
+        joinOpensAt: gatedChatBooking.joinOpensAt,
+        meetingStatus: gatedChatBooking.meetingStatus,
+        canJoin: gatedChatBooking.canJoin,
+        countdownMs: gatedChatBooking.countdownMs,
+        serverNow: gatedChatBooking.serverNow,
+        meetingPlatform: gatedChatBooking.meetingPlatform,
+        meetingUrl: gatedChatBooking.meetingUrl,
+        calendarUrl: gatedChatBooking.calendarUrl,
+        meetingProviderNote: gatedChatBooking.meetingProviderNote,
       },
     },
+  });
+};
+
+exports.updateBookingMeeting = async (req, res) => {
+  const access = await resolveBookingAccess(req.params.bookingId, req.user);
+  if (access.error) {
+    return res.status(access.status).json({ success: false, message: access.error });
+  }
+  if (access.senderRole !== "consultant" && req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Only the assigned consultant or Admin can update the meeting link.",
+    });
+  }
+
+  const { booking, consultant } = access;
+  const preGate = serializeBookingWithMeetingGate(booking);
+  if (booking.status === "completed" || preGate?.meetingStatus === "ended") {
+    return res.status(400).json({
+      success: false,
+      message: "This session has already ended. A new paid booking is required for another session.",
+    });
+  }
+  const regenerate = Boolean(req.body?.regenerate);
+  const requestedPlatform = req.body?.meetingPlatform === "zoom" ? "zoom" : "google_meet";
+  const slotObj = booking.slotDate
+    ? { date: booking.slotDate, startTime: booking.slotStart, endTime: booking.slotEnd }
+    : null;
+
+  let nextMeeting;
+  if (regenerate) {
+    nextMeeting = await generateConsultationMeeting({
+      platform: requestedPlatform,
+      consultant,
+      clientName: booking.clientName || "Client",
+      clientEmail: booking.clientEmail || "",
+      slot: slotObj,
+      bookingRef: `${booking._id}-${Date.now()}`,
+    });
+  } else {
+    let rawUrl = String(req.body?.meetingUrl || "").trim();
+    if (!rawUrl) {
+      return res.status(400).json({ success: false, message: "Please paste a valid Google Meet or Zoom URL." });
+    }
+    if (!/^https?:\/\//i.test(rawUrl)) rawUrl = `https://${rawUrl}`;
+    if (!isSafeHttpUrl(rawUrl)) {
+      return res.status(400).json({ success: false, message: "Meeting link must be a valid http/https URL." });
+    }
+    nextMeeting = buildCustomMeetingDetails({
+      platform: requestedPlatform,
+      meetingUrl: rawUrl,
+      consultant,
+      clientName: booking.clientName || "Client",
+      clientEmail: booking.clientEmail || "",
+      slot: slotObj,
+    });
+  }
+
+  booking.meetingPlatform = nextMeeting.meetingPlatform;
+  booking.meetingUrl = nextMeeting.meetingUrl;
+  booking.calendarUrl = nextMeeting.calendarUrl;
+  booking.meetingProviderNote = nextMeeting.meetingProviderNote;
+  booking.meetingGeneratedAt = new Date();
+  await booking.save();
+
+  if (booking.slotId && consultant) {
+    const slotDoc = (consultant.timeSlots || []).id(booking.slotId);
+    if (slotDoc) {
+      slotDoc.meetingPlatform = nextMeeting.meetingPlatform;
+      slotDoc.meetingUrl = nextMeeting.meetingUrl;
+      slotDoc.calendarUrl = nextMeeting.calendarUrl;
+      await consultant.save();
+    }
+  }
+
+  const gatedAfter = serializeBookingWithMeetingGate(booking);
+  const platLabel = nextMeeting.meetingPlatform === "zoom" ? "Zoom" : "Google Meet";
+  const isLocked = gatedAfter?.meetingStatus === "scheduled";
+  const payload = {
+    bookingId: booking._id,
+    meetingPlatform: booking.meetingPlatform,
+    meetingUrl: gatedAfter.meetingUrl,
+    calendarUrl: booking.calendarUrl,
+    meetingStatus: gatedAfter.meetingStatus,
+    canJoin: gatedAfter.canJoin,
+    meetingProviderNote: gatedAfter.meetingProviderNote,
+  };
+
+  if (booking.clientUser) {
+    emitToUser(booking.clientUser, "meeting_updated", payload);
+    createNotification({
+      user: booking.clientUser,
+      type: "system",
+      audience: "both",
+      title: `${platLabel} Link Updated: ${consultant?.name || "Consultant"}`,
+      message: isLocked
+        ? `Your meeting link has been saved and will unlock automatically 5 minutes before start.`
+        : `Your shared meeting link has been updated. Open My Meetings or Chat to join.`,
+      link: `/client-panel?tab=meetings`,
+    }).catch(() => {});
+  }
+
+  if (isZohoEmailConfigured() && !isLocked) {
+    const recipients = [
+      booking.clientEmail && { email: booking.clientEmail, name: booking.clientName },
+      consultant?.email && { email: consultant.email, name: consultant.name },
+    ].filter(Boolean);
+    if (recipients.length) {
+      sendZohoEmail({
+        to: recipients,
+        title: `Updated ${platLabel} Link: ${consultant?.name || "Expert"} × ${booking.clientName}`,
+        message: [
+          `Your ${platLabel} link has been updated and synced to both dashboards.`,
+          booking.slotDate ? `Scheduled: ${booking.slotDate} (${booking.slotStart}–${booking.slotEnd} IST)` : "",
+          `Join Meeting: ${booking.meetingUrl}`,
+          `Google Calendar: ${booking.calendarUrl}`,
+        ].filter(Boolean).join("\n\n"),
+        link: booking.meetingUrl,
+      }).catch(() => {});
+    }
+  }
+
+  res.json({
+    success: true,
+    message: isLocked
+      ? `${platLabel} link saved! It stays locked until 5 min before start and then unlocks for both sides.`
+      : `${platLabel} link saved & synced to both sides!`,
+    data: { booking: gatedAfter },
   });
 };
 

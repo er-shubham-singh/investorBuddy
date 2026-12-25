@@ -5,6 +5,7 @@ const env = require("./config/environment");
 const connectDB = require("./config/db");
 const User = require("./models/User");
 const { seed } = require("./seeds/seed");
+const { startMeetingCron, stopMeetingCron } = require("./utils/meetingScheduler");
 
 const server = http.createServer(app);
 
@@ -16,6 +17,7 @@ async function start() {
       if (!hasDemoInvestor) {
         await seed();
       }
+      startMeetingCron(15 * 1000);
     }
     server.listen(env.port, "0.0.0.0", () => console.log(`Investor Ally API listening on port ${env.port}`));
   } catch (error) {
@@ -26,6 +28,7 @@ async function start() {
 
 async function shutdown(signal) {
   console.log(`${signal} received`);
+  stopMeetingCron();
   await mongoose.disconnect();
   server.close(() => process.exit(0));
 }

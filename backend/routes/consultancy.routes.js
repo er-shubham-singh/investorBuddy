@@ -12,6 +12,7 @@ router.post("/slots", protect, consultancy.addTimeSlot);
 router.delete("/slots/:slotId", protect, consultancy.deleteTimeSlot);
 router.get("/bookings/:bookingId/messages", protect, consultancy.listBookingMessages);
 router.post("/bookings/:bookingId/messages", protect, consultancy.sendBookingMessage);
+router.patch("/bookings/:bookingId/meeting", protect, consultancy.updateBookingMeeting);
 router.post("/register", protect, consultancy.registerOrUpdate);
 router.get("/:id", protect.optionalAuth, consultancy.getById);
 router.post("/:id/create-order", protect, consultancy.createBookingOrder);

@@ -7,8 +7,11 @@ import {
   Award,
   BadgeCheck,
   Briefcase,
+  Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Globe,
   GraduationCap,
@@ -23,6 +26,7 @@ import {
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
@@ -48,10 +52,14 @@ export default function ConsultantDetailPage({ params }) {
 
   const [hours, setHours] = useState(1);
   const [selectedSlotId, setSelectedSlotId] = useState("");
+  const [preferredDate, setPreferredDate] = useState("");
+  const [preferredStart, setPreferredStart] = useState("11:00");
   const [meetingPlatform, setMeetingPlatform] = useState("google_meet");
   const [topic, setTopic] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [paying, setPaying] = useState(false);
+  const [showRebookForm, setShowRebookForm] = useState(false);
+  const [pastBookingCount, setPastBookingCount] = useState(0);
 
   async function loadData() {
     setLoading(true);
@@ -66,6 +74,7 @@ export default function ConsultantDetailPage({ params }) {
         const item = p?.data?.consultant || null;
         setConsultant(item);
         setBooking(p?.data?.booking || null);
+        setPastBookingCount(Number(p?.data?.pastBookingCount || 0));
         if (item?.minHours) setHours(item.minHours);
       } else {
         setConsultant(null);
@@ -96,6 +105,8 @@ export default function ConsultantDetailPage({ params }) {
         body: JSON.stringify({
           hours,
           slotId: selectedSlotId,
+          preferredDate: selectedSlotId ? "" : preferredDate,
+          preferredStart: selectedSlotId ? "" : preferredStart,
           meetingPlatform,
           topic: topic.trim(),
           couponCode: couponCode.trim(),
@@ -108,7 +119,9 @@ export default function ConsultantDetailPage({ params }) {
       if (orderPayload.data?.freeUnlock) {
         setConsultant(orderPayload.data.consultant);
         setBooking(orderPayload.data.booking);
-        toast.success(orderPayload.message || "Contact details unlocked!", { title: "Unlocked" });
+        setShowRebookForm(false);
+        setSelectedSlotId("");
+        toast.success(orderPayload.message || "Contact details unlocked!", { title: "Booked" });
         return;
       }
 
@@ -139,8 +152,10 @@ export default function ConsultantDetailPage({ params }) {
             if (!vRes.ok) throw new Error(vPayload.message || "Payment verification failed.");
             setConsultant(vPayload.data.consultant);
             setBooking(vPayload.data.booking);
-            toast.success("Payment confirmed! Full contact details are now unlocked.", {
-              title: "Contact Unlocked",
+            setShowRebookForm(false);
+            setSelectedSlotId("");
+            toast.success(vPayload.message || "Payment confirmed!", {
+              title: "Booking Confirmed",
             });
           } catch (err) {
             toast.error(err.message || "Verification failed.");
@@ -160,6 +175,12 @@ export default function ConsultantDetailPage({ params }) {
 
   const totalFee = Number(consultant?.hourlyFeeInr || 0) * Number(hours || 1);
   const unlocked = Boolean(consultant?.unlocked);
+  const openSlots = (consultant?.timeSlots || []).filter((s) => !s.isBooked);
+  const selectedSlot = openSlots.find((s) => s._id === selectedSlotId) || null;
+  const platformLocked =
+    selectedSlot && selectedSlot.allowedPlatform && selectedSlot.allowedPlatform !== "both"
+      ? selectedSlot.allowedPlatform
+      : "";
   const waHref = consultant?.contact?.whatsappNumber
     ? `https://wa.me/${String(consultant.contact.whatsappNumber).replace(/\D/g, "")}`
     : "";
@@ -405,14 +426,14 @@ export default function ConsultantDetailPage({ params }) {
                   }`}
                 />
                 <div className="p-6">
-                  {unlocked ? (
+                  {unlocked && !showRebookForm ? (
                     <div className="space-y-4">
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                           <CheckCircle2 size={20} />
                         </span>
                         <div>
-                          <h2 className="text-base font-bold text-slate-950">Contact Details Unlocked</h2>
+                          <h2 className="text-base font-bold text-slate-950">Active Session Booked</h2>
                           <p className="text-xs text-emerald-700">
                             {consultant.isOwner
                               ? "Viewing your own profile"
@@ -424,35 +445,44 @@ export default function ConsultantDetailPage({ params }) {
                       </div>
 
                       <div className="space-y-2.5 pt-2">
-                        {booking?.meetingUrl && (
+                        {booking && (
                           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs">
-                            <p className="font-bold text-emerald-900">
-                              {booking.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"} Session Ready
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-bold text-emerald-900">
+                                {booking.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"} Session
+                              </p>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  booking.meetingStatus === "ended"
+                                    ? "bg-slate-200 text-slate-600"
+                                    : booking.meetingStatus === "live"
+                                      ? "bg-emerald-600 text-white"
+                                      : booking.meetingStatus === "ready"
+                                        ? "bg-emerald-100 text-emerald-900"
+                                        : "bg-amber-100 text-amber-900"
+                                }`}
+                              >
+                                {booking.meetingStatus === "ended"
+                                  ? "Ended"
+                                  : booking.meetingStatus === "live"
+                                    ? "Live Now"
+                                    : booking.meetingStatus === "ready"
+                                      ? "Ready to Join"
+                                      : "Locked (5m before)"}
+                              </span>
+                            </div>
                             {booking.slotDate && (
-                              <p className="mt-0.5 text-[11px] text-emerald-800">
+                              <p className="mt-0.5 mb-2.5 text-[11px] text-emerald-800">
                                 {booking.slotDate} · {booking.slotStart} – {booking.slotEnd} IST
                               </p>
                             )}
+                            <MeetingJoinControl
+                              booking={booking}
+                              consultantId={id}
+                              showUrl
+                              onUnlockDue={loadData}
+                            />
                             <div className="mt-2.5 flex flex-wrap gap-2">
-                              <a
-                                href={booking.meetingUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="vuronix-gradient-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white"
-                              >
-                                <Video size={13} /> Join {booking.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"}
-                              </a>
-                              {booking.calendarUrl && (
-                                <a
-                                  href={booking.calendarUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 text-[11px] font-semibold text-emerald-800"
-                                >
-                                  Add to Calendar <ExternalLink size={11} />
-                                </a>
-                              )}
                               <Link
                                 href={`/client-panel?tab=chat&booking=${booking._id}`}
                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-900 hover:border-emerald-600"
@@ -461,6 +491,15 @@ export default function ConsultantDetailPage({ params }) {
                               </Link>
                             </div>
                           </div>
+                        )}
+                        {!consultant.isOwner && booking && (
+                          <button
+                            type="button"
+                            onClick={() => setShowRebookForm(true)}
+                            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900 transition hover:border-emerald-600 hover:bg-emerald-50"
+                          >
+                            Book Another Session (Pay Again) →
+                          </button>
                         )}
                         {consultant.contact?.email && (
                           <a
@@ -532,14 +571,32 @@ export default function ConsultantDetailPage({ params }) {
                     </div>
                   ) : (
                     <form onSubmit={handleUnlockPay} className="space-y-4">
+                      {showRebookForm && (
+                        <button
+                          type="button"
+                          onClick={() => setShowRebookForm(false)}
+                          className="text-xs font-semibold text-emerald-700 hover:underline"
+                        >
+                          ← Back to your active booking
+                        </button>
+                      )}
+                      {pastBookingCount > 0 && !showRebookForm && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                          Your previous session has ended ({pastBookingCount} completed). One payment covers one session — pay again to book a new slot.
+                        </div>
+                      )}
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                           <Lock size={19} />
                         </span>
                         <div>
-                          <h2 className="text-base font-bold text-slate-950">Contact Details Locked</h2>
+                          <h2 className="text-base font-bold text-slate-950">
+                            {showRebookForm ? "Book Another Session" : "Contact Details Locked"}
+                          </h2>
                           <p className="text-xs text-slate-500">
-                            Pay the hourly fee to reveal direct contact info.
+                            {showRebookForm
+                              ? "Each session requires a separate payment & time slot."
+                              : "Pay the hourly fee to reveal direct contact info & schedule."}
                           </p>
                         </div>
                       </div>
@@ -573,66 +630,106 @@ export default function ConsultantDetailPage({ params }) {
                         </div>
                       </div>
 
-                      {/* Select Available Time Slot & Meeting Platform */}
-                      {(consultant.timeSlots || []).some((s) => !s.isBooked) && (
+                      {/* Select Available Time Slot OR Pick Custom Date & Time */}
+                      {openSlots.length > 0 && (
                         <div>
                           <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                             Pick an Available Time Slot
                           </label>
                           <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-                            {(consultant.timeSlots || [])
-                              .filter((s) => !s.isBooked)
-                              .map((slot) => {
-                                const selected = selectedSlotId === slot._id;
-                                return (
-                                  <button
-                                    key={slot._id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedSlotId(selected ? "" : slot._id);
+                            {openSlots.map((slot) => {
+                              const selected = selectedSlotId === slot._id;
+                              return (
+                                <button
+                                  key={slot._id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSlotId(selected ? "" : slot._id);
+                                    if (!selected) {
                                       if (slot.allowedPlatform === "zoom") setMeetingPlatform("zoom");
                                       else if (slot.allowedPlatform === "google_meet") setMeetingPlatform("google_meet");
-                                    }}
-                                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-[11px] font-semibold transition ${
-                                      selected
-                                        ? "border-emerald-600 bg-emerald-50 text-emerald-900"
-                                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                                    }`}
-                                  >
-                                    <span>{slot.date} · {slot.startTime}–{slot.endTime} IST</span>
-                                    <span className="text-[10px] font-medium text-slate-500">
-                                      {slot.allowedPlatform === "both" ? "Meet / Zoom" : slot.allowedPlatform === "zoom" ? "Zoom" : "Meet"}
-                                    </span>
-                                  </button>
-                                );
-                              })}
+                                    }
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-[11px] font-semibold transition ${
+                                    selected
+                                      ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+                                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
+                                  }`}
+                                >
+                                  <span>{slot.date} · {slot.startTime}–{slot.endTime} IST</span>
+                                  <span className="text-[10px] font-medium text-slate-500">
+                                    {slot.allowedPlatform === "both" ? "Google Meet / Zoom" : slot.allowedPlatform === "zoom" ? "Zoom" : "Google Meet"}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
+                        </div>
+                      )}
+
+                      {!selectedSlotId && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-[11px] font-semibold text-slate-700">
+                            {openSlots.length > 0 ? "Or Preferred Date" : "Preferred Date"}
+                            <input
+                              type="date"
+                              value={preferredDate}
+                              onChange={(e) => setPreferredDate(e.target.value)}
+                              className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-normal outline-none focus:border-emerald-500"
+                            />
+                          </label>
+                          <label className="text-[11px] font-semibold text-slate-700">
+                            Start Time (IST)
+                            <input
+                              type="time"
+                              value={preferredStart}
+                              onChange={(e) => setPreferredStart(e.target.value)}
+                              className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-normal outline-none focus:border-emerald-500"
+                            />
+                          </label>
                         </div>
                       )}
 
                       <div>
                         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                          Meeting Platform (Auto-generated link)
+                          Meeting Platform (Auto-generated for both sides)
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           {[
                             ["google_meet", "Google Meet"],
                             ["zoom", "Zoom"],
-                          ].map(([val, lbl]) => (
-                            <button
-                              key={val}
-                              type="button"
-                              onClick={() => setMeetingPlatform(val)}
-                              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
-                                meetingPlatform === val
-                                  ? "border-slate-950 bg-slate-950 text-white"
-                                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                              }`}
-                            >
-                              <Video size={13} /> {lbl}
-                            </button>
-                          ))}
+                          ].map(([val, lbl]) => {
+                            const lockedOut = Boolean(platformLocked && platformLocked !== val);
+                            return (
+                              <button
+                                key={val}
+                                type="button"
+                                disabled={lockedOut}
+                                onClick={() => setMeetingPlatform(val)}
+                                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  meetingPlatform === val
+                                    ? "border-slate-950 bg-slate-950 text-white"
+                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
+                                }`}
+                              >
+                                <Video size={13} /> {lbl}
+                              </button>
+                            );
+                          })}
                         </div>
+                        {(selectedSlot || preferredDate) && (
+                          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
+                            <p className="font-bold">
+                              Cron-Scheduled {meetingPlatform === "zoom" ? "Zoom" : "Google Meet"} Link
+                            </p>
+                            <p className="mt-0.5 text-[10px] text-amber-800">
+                              {selectedSlot
+                                ? `${selectedSlot.date} · ${selectedSlot.startTime}–${selectedSlot.endTime} IST`
+                                : `${preferredDate} · ${preferredStart} IST (${hours} hr)`}
+                              {" — "}Join stays locked until <strong>5 min before start</strong>, when our scheduler auto-generates the link for <strong>both sides</strong>. One payment = one session.
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       <div>

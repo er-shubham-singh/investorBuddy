@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, ExternalLink, MessageCircle, Send, Video } from "lucide-react";
+import { Calendar, MessageCircle, Send } from "lucide-react";
+import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import { ButtonLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
@@ -83,7 +84,7 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
 
   return (
     <div className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* Chat Header */}
+      {/* Chat Header with 5-Min Locked / Live Meeting Control for Both Sides */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#f5f7f1] px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-slate-950">{title}</p>
@@ -94,17 +95,13 @@ export default function BookingChatPanel({ bookingId, title = "Consultation Chat
                 : "Paid consultation thread")}
           </p>
         </div>
-        {bookingInfo?.meetingUrl && (
-          <a
-            href={bookingInfo.meetingUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="vuronix-gradient-btn inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white"
-          >
-            <Video size={12} />
-            Join {bookingInfo.meetingPlatform === "zoom" ? "Zoom" : "Meet"}
-            <ExternalLink size={10} />
-          </a>
+        {bookingInfo && (
+          <MeetingJoinControl
+            booking={bookingInfo}
+            consultantId={bookingInfo.consultantId}
+            compact
+            onUnlockDue={() => loadMessages(true)}
+          />
         )}
       </div>
 

@@ -5,7 +5,9 @@ import Link from "next/link";
 import {
   Bell,
   Calendar,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Globe2,
   Lock,
@@ -18,6 +20,8 @@ import {
 } from "lucide-react";
 import NotificationBell from "@/components/layout/NotificationBell";
 import BookingChatPanel from "@/components/consultancy/BookingChatPanel";
+import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
+import UpcomingMeetingPopup from "@/components/consultancy/UpcomingMeetingPopup";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
@@ -41,6 +45,7 @@ export default function ClientPanelPage() {
   const [notifications, setNotifications] = useState([]);
   const [selectedBookingId, setSelectedBookingId] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [copiedBookingId, setCopiedBookingId] = useState("");
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -50,8 +55,8 @@ export default function ClientPanelPage() {
     location: "",
   });
 
-  async function loadAll() {
-    setLoading(true);
+  async function loadAll(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const meRes = await fetch(`${API_URL}/auth/me`, { credentials: "include" });
       if (!meRes.ok) {
@@ -87,7 +92,7 @@ export default function ClientPanelPage() {
         setNotifications((await nRes.json())?.data?.notifications || []);
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -103,6 +108,18 @@ export default function ClientPanelPage() {
       url.searchParams.set("tab", id);
       if (bookingId) url.searchParams.set("booking", bookingId);
       window.history.replaceState({}, "", url.toString());
+    }
+  }
+
+  async function handleCopyLink(bookingId, url) {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedBookingId(bookingId);
+      toast.success("Shared meeting link copied!");
+      setTimeout(() => setCopiedBookingId(""), 1800);
+    } catch {
+      toast.error("Could not copy link.");
     }
   }
 
@@ -296,37 +313,45 @@ export default function ClientPanelPage() {
                           </div>
                         </div>
 
-                        {/* Meeting Slot & Auto-Generated Link */}
+                        {/* Meeting Slot & 5-Min Locked / Auto-Generated Shared Link */}
                         <div className="rounded-2xl border border-[#c8d4b4] bg-[#eef1e8]/70 p-3.5 text-xs">
-                          <p className="font-bold text-[#0a2e24]">
-                            {b.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"} Session
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[#3f6354]">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-[#0a2e24]">
+                              {b.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"} Session
+                            </p>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                b.meetingStatus === "ended"
+                                  ? "bg-slate-200 text-slate-600"
+                                  : b.meetingStatus === "live"
+                                    ? "bg-emerald-600 text-white"
+                                    : b.meetingStatus === "ready"
+                                      ? "bg-emerald-100 text-emerald-900"
+                                      : "bg-amber-100 text-amber-900"
+                              }`}
+                            >
+                              {b.meetingStatus === "ended"
+                                ? "Ended"
+                                : b.meetingStatus === "live"
+                                  ? "Live Now"
+                                  : b.meetingStatus === "ready"
+                                    ? "Ready to Join"
+                                    : "Locked (5m before)"}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 mb-2.5 text-[11px] text-[#3f6354]">
                             {b.slotDate
                               ? `Scheduled: ${b.slotDate} · ${b.slotStart} – ${b.slotEnd} IST`
                               : "Flexible schedule — coordinate in chat below"}
                           </p>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {b.meetingUrl && (
-                              <a
-                                href={b.meetingUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="vuronix-gradient-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white"
-                              >
-                                <Video size={12} /> Join {b.meetingPlatform === "zoom" ? "Zoom" : "Google Meet"}
-                              </a>
-                            )}
-                            {b.calendarUrl && (
-                              <a
-                                href={b.calendarUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#c8d4b4] bg-white px-2.5 text-[11px] font-semibold text-[#123c30]"
-                              >
-                                Calendar <ExternalLink size={10} />
-                              </a>
-                            )}
+                          <MeetingJoinControl
+                            booking={b}
+                            consultantId={c._id}
+                            showUrl
+                            showBookAgain
+                            onUnlockDue={() => loadAll(true)}
+                          />
+                          <div className="mt-2.5 flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => switchTab("chat", b._id)}
@@ -334,6 +359,14 @@ export default function ClientPanelPage() {
                             >
                               <MessageCircle size={12} /> Open Chat
                             </button>
+                            {b.meetingStatus !== "ended" && c._id && (
+                              <Link
+                                href={`/consultancy/${c._id}`}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#c8d4b4] bg-white px-2.5 text-[11px] font-semibold text-[#123c30]"
+                              >
+                                Book Another (Pay)
+                              </Link>
+                            )}
                           </div>
                         </div>
 
@@ -469,6 +502,14 @@ export default function ClientPanelPage() {
           )}
         </main>
       </div>
+
+      {/* Real-time Upcoming Meeting Popup + 5-min / 1-min Reminders */}
+      <UpcomingMeetingPopup
+        bookings={bookings}
+        role="client"
+        onRefresh={() => loadAll(true)}
+        onOpenChat={(bookingId) => switchTab("chat", bookingId)}
+      />
     </div>
   );
 }
