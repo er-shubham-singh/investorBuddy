@@ -6,12 +6,10 @@ export default function PublicFooter() {
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           <div>
-            <Link href="/" className="inline-flex items-center">
-              <img
-                src="/IALogo.png"
-                alt="Investor Ally"
-                className="h-12 w-auto rounded-lg bg-white/95 object-contain px-2 py-1 shadow-xs"
-              />
+            <Link href="/" className="inline-flex items-center whitespace-nowrap">
+              <span className="text-lg font-semibold tracking-tight text-[#0a2e24]">
+                Investor Ally
+              </span>
             </Link>
             <p className="mt-3 max-w-sm text-sm leading-6 text-[#445c52]">
               Independent venture discovery, investor bidding, and expert consultancy platform connecting startups across every stage with verified capital.
@@ -23,7 +21,7 @@ export default function PublicFooter() {
               <Link href="/startups" className="transition hover:text-[#0a2e24]">Explore Startup</Link>
               <Link href="/investors" className="transition hover:text-[#0a2e24]">Explore Investors</Link>
               <Link href="/founders" className="transition hover:text-[#0a2e24]">Explore Founder</Link>
-              <Link href="/co-founders" className="transition hover:text-[#0a2e24]">My Co-Founder</Link>
+              <Link href="/co-founders" className="transition hover:text-[#0a2e24]">Find My Co-Founder</Link>
               <Link href="/consultancy" className="transition hover:text-[#0a2e24]">Explore Consultants</Link>
               <Link href="/courses" className="transition hover:text-[#0a2e24]">Courses</Link>
               <Link href="/events" className="transition hover:text-[#0a2e24]">Networking Events</Link>

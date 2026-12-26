@@ -10,6 +10,7 @@ const { computeProjectChanges } = require("../utils/projectDiff");
 const { createNotification, computeProfileCompletion } = require("../utils/notifications");
 const { logConversion } = require("../utils/monitoring");
 const { isCloudinaryConfigured, uploadImageToCloudinary } = require("../config/cloudinary");
+const { validateCompanyEmail } = require("../utils/companyEmail");
 
 const ALLOWED_STAGES = ["Idea", "MVP", "Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
 const ALLOWED_BID_STATUSES = ["open", "closing_soon", "closed"];
@@ -500,6 +501,18 @@ exports.create = async (req, res) => {
 
   const initialBids = Array.isArray(req.body.initialBids) ? req.body.initialBids : [];
   const payload = normalizeProjectPayload(req.body, req.user.role, null);
+
+  // Require a company/work email for new Startup project creations (does not affect older existing projects)
+  if (req.user.role !== "admin") {
+    const check = validateCompanyEmail(payload.companyEmail);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, message: check.message });
+    }
+    payload.companyEmail = check.email;
+  } else if (payload.companyEmail) {
+    payload.companyEmail = String(payload.companyEmail).trim().toLowerCase();
+  }
+
   payload.createdBy = req.user._id;
   if (!payload.slug) return res.status(400).json({ success: false, message: "Startup name is required" });
 

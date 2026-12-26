@@ -12,6 +12,7 @@ const projectSchema = new mongoose.Schema({
   category: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
   location: String,
   website: String,
+  companyEmail: { type: String, trim: true, lowercase: true, default: "" },
   foundedYear: Number,
   problemStatement: String,
   proposedSolution: String,

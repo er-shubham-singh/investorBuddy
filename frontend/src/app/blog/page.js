@@ -142,7 +142,7 @@ export default function BlogPage() {
               <Link
                 key={item._id}
                 href={`/blog/${item.slug}`}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
+                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
               >
                 {item.image ? (
                   <img src={item.image} alt={item.title} className="h-48 w-full rounded-none object-cover" />

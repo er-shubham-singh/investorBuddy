@@ -194,8 +194,8 @@ function buildEmailShell({ preheader, badge, title, innerHtml, ctaLabel, ctaUrl,
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td align="left" valign="middle">
-                    <a href="${safeSite}" style="text-decoration:none; display:inline-block;">
-                      <img src="${escapeHtml(logoUrl)}" alt="Investor Ally" height="32" style="display:block; height:32px; width:auto; border:0;" />
+                    <a href="${safeSite}" style="text-decoration:none; display:inline-block; font-size:18px; font-weight:700; letter-spacing:-0.02em; color:#0a2e24;">
+                      Investor Ally
                     </a>
                   </td>
                   <td align="right" valign="middle">

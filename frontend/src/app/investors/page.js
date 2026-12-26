@@ -101,7 +101,7 @@ export default async function InvestorsPage({ searchParams }) {
                   as="article"
                   intensity={8}
                   lift={-6}
-                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10"
                 >
                   <div className="card-3d-depth">
                     <div className="flex items-center gap-4">

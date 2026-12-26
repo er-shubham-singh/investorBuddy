@@ -1,6 +1,13 @@
 const SiteContent = require("../models/SiteContent");
 const CmsItem = require("../models/CmsItem");
 const JobApplication = require("../models/JobApplication");
+const Project = require("../models/Project");
+const Investor = require("../models/Investor");
+const Consultant = require("../models/Consultant");
+const Founder = require("../models/Founder");
+const Cofounder = require("../models/Cofounder");
+const Course = require("../models/Course");
+const Event = require("../models/Event");
 const { ensureCmsDefaults, DEFAULT_PAGES } = require("../config/cmsDefaults");
 const { broadcastToAllUsers } = require("../utils/notifications");
 
@@ -358,4 +365,35 @@ exports.deleteApplication = async (req, res) => {
     return res.status(404).json({ success: false, message: "Application not found" });
   }
   res.json({ success: true, message: "Application deleted." });
+};
+
+let publicCountsCache = { at: 0, data: null };
+exports.getPublicCounts = async (_req, res) => {
+  const now = Date.now();
+  if (publicCountsCache.data && now - publicCountsCache.at < 60 * 1000) {
+    return res.json({ success: true, data: publicCountsCache.data });
+  }
+  const [startups, investors, consultants, ycFounders, founderRoleNonYc, nonFounderNetwork, registeredCofounders, courses, events] =
+    await Promise.all([
+      Project.countDocuments({ status: "published" }),
+      Investor.countDocuments({}),
+      Consultant.countDocuments({ status: "published" }),
+      Founder.countDocuments({ status: "published", badge: "YC Alumni" }),
+      Founder.countDocuments({ status: "published", badge: { $ne: "YC Alumni" }, jobTitle: /founder/i }),
+      Founder.countDocuments({ status: "published", badge: { $ne: "YC Alumni" }, jobTitle: { $not: /founder/i } }),
+      Cofounder.countDocuments({ status: "published" }),
+      Course.countDocuments({ status: "published" }),
+      Event.countDocuments({ status: "published" }),
+    ]);
+  const data = {
+    startups,
+    founders: ycFounders + founderRoleNonYc + startups,
+    investors,
+    consultants,
+    cofounders: registeredCofounders + nonFounderNetwork,
+    courses,
+    events,
+  };
+  publicCountsCache = { at: now, data };
+  res.json({ success: true, data });
 };

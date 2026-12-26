@@ -13,6 +13,7 @@ import ProjectPaymentModal from "@/components/payments/ProjectPaymentModal";
 import AdminReviewCommentBox from "@/components/admin/AdminReviewCommentBox";
 import { ButtonLoader, OverlayLoader, PageLoader } from "@/components/ui/Loader";
 import { API_URL, BID_TYPES, INDUSTRIES, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
+import { validateCompanyEmail } from "@/lib/companyEmail";
 
 function SubmitStartupInner() {
   const searchParams = useSearchParams();
@@ -42,6 +43,7 @@ function SubmitStartupInner() {
   const FIELD_LABELS = {
     name: "Project / Startup Name",
     location: "Location",
+    companyEmail: "Company Email",
     fundingRequired: "Target Raise (₹ INR)",
     founderName: "Project Lead Name",
     website: "Project Website URL",
@@ -153,6 +155,7 @@ function SubmitStartupInner() {
     const nextErrors = {};
     const nameVal = String(form.get("name") || "").trim();
     const locationVal = String(form.get("location") || "").trim();
+    const companyEmailVal = String(form.get("companyEmail") || "").trim().toLowerCase();
     const fundingReqRaw = String(form.get("fundingRequired") || "").trim();
     const fundingReqVal = Number(fundingReqRaw);
     const founderNameVal = String(form.get("founderName") || "").trim();
@@ -160,6 +163,13 @@ function SubmitStartupInner() {
 
     if (!nameVal) nextErrors.name = "Please enter your Project / Startup Name.";
     if (!locationVal) nextErrors.location = "Please enter your Location (e.g., Bangalore, India).";
+    if (!editingProject && user.role !== "admin") {
+      const check = validateCompanyEmail(companyEmailVal);
+      if (!check.valid) nextErrors.companyEmail = check.message;
+    } else if (companyEmailVal) {
+      const check = validateCompanyEmail(companyEmailVal);
+      if (!check.valid) nextErrors.companyEmail = check.message;
+    }
     if (fundingReqRaw === "" || Number.isNaN(fundingReqVal) || fundingReqVal <= 0) {
       nextErrors.fundingRequired = "Please enter a valid Target Raise amount (₹ INR) greater than ₹0.";
     }
@@ -218,6 +228,7 @@ function SubmitStartupInner() {
         bidType,
         industry: form.get("industry"),
         location: form.get("location"),
+        companyEmail: String(form.get("companyEmail") || "").trim().toLowerCase(),
         website: website.trim(),
         coverImage: coverImage.trim(),
         foundedYear: Number(form.get("foundedYear") || new Date().getFullYear()),
@@ -646,6 +657,30 @@ function SubmitStartupInner() {
                   />
                   {fieldErrors.location && (
                     <span className="mt-1 block text-xs font-medium text-red-600">{fieldErrors.location}</span>
+                  )}
+                </label>
+                <label className="text-sm font-medium text-slate-800 sm:col-span-2">
+                  Company Email {!editingProject && user?.role !== "admin" && <span className="text-red-500">*</span>}
+                  <input
+                    type="email"
+                    name="companyEmail"
+                    data-field="companyEmail"
+                    aria-invalid={Boolean(fieldErrors.companyEmail)}
+                    defaultValue={editingProject?.companyEmail || ""}
+                    onChange={() => clearFieldError("companyEmail")}
+                    placeholder="founder@yourcompany.com"
+                    className={`mt-1.5 h-11 w-full rounded-xl border px-3.5 text-sm font-normal outline-none transition ${
+                      fieldErrors.companyEmail
+                        ? "border-red-400 bg-red-50/40 focus:border-red-500"
+                        : "border-slate-200 focus:border-indigo-400"
+                    }`}
+                  />
+                  {fieldErrors.companyEmail ? (
+                    <span className="mt-1 block text-xs font-medium text-red-600">{fieldErrors.companyEmail}</span>
+                  ) : (
+                    <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                      Official company domain email required for new startups (personal emails like gmail.com or yahoo.com are not accepted). Existing older startups are unaffected.
+                    </span>
                   )}
                 </label>
                 <label className="text-sm font-medium text-slate-800">

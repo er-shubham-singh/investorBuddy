@@ -33,14 +33,14 @@ import { disconnectSocket } from "@/lib/socket";
 
 const drawerLinks = [
   { href: "/", label: "Home" },
-  { href: "/startups", label: "Explore Startup" },
-  { href: "/consultancy", label: "Explore Consultants" },
-  { href: "/investors", label: "Explore Investors" },
+  { href: "/startups", label: "Explore Startup", countKey: "startups" },
+  { href: "/consultancy", label: "Explore Consultants", countKey: "consultants" },
+  { href: "/investors", label: "Explore Investors", countKey: "investors" },
   { href: "/investors?type=Angel+Investor", label: "AI Angels" },
-  { href: "/founders", label: "Explore Founder" },
-  { href: "/courses", label: "Courses" },
-  { href: "/events", label: "Networking Events" },
-  { href: "/co-founders", label: "My Co-Founder" },
+  { href: "/founders", label: "Explore Founder", countKey: "founders" },
+  { href: "/courses", label: "Courses", countKey: "courses" },
+  { href: "/events", label: "Networking Events", countKey: "events" },
+  { href: "/co-founders", label: "Find My Co-Founder", countKey: "cofounders" },
   { href: "/submit-startup", label: "Add Project" },
   { href: "/chat", label: "Messages / Chat" },
   { href: "/services", label: "Services" },
@@ -63,6 +63,7 @@ export default function PublicNav() {
   const [query, setQuery] = useState("");
   const [user, setUser] = useState(null);
   const [myProjectCount, setMyProjectCount] = useState(0);
+  const [navCounts, setNavCounts] = useState({});
   const [dark, setDark] = useState(false);
 
   const searchRef = useRef(null);
@@ -83,6 +84,13 @@ export default function PublicNav() {
     } catch {
       // ignore
     }
+
+    fetch(`${API_URL}/cms/public-counts`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.data) setNavCounts(payload.data);
+      })
+      .catch(() => {});
 
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
@@ -253,23 +261,21 @@ export default function PublicNav() {
         {/* Main Console-Style Header */}
         <header className="w-full overflow-x-clip border-b border-slate-200 bg-white/98 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-[1600px] min-w-0 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
-            {/* Left: Menu Icon + Brand + Workspace Pill */}
-            <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {/* Left: Menu Icon + GitHub-style Circular Logo & Wordmark + Workspace Pill */}
+            <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Open navigation menu"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50"
               >
-                <Menu size={20} />
+                <Menu size={16} />
               </button>
 
               <Link href="/" className="flex shrink-0 items-center whitespace-nowrap pr-1">
-                <img
-                  src="/IALogo.png"
-                  alt="Investor Ally"
-                  className="h-8 w-auto max-w-[125px] rounded bg-white/95 object-contain px-1 py-0.5 sm:h-9 sm:max-w-none"
-                />
+                <span className="text-[15px] font-semibold tracking-tight text-slate-900">
+                  Investor Ally
+                </span>
               </Link>
 
               {/* Workspace Selector Pill (matching "My First Project" button) */}
@@ -343,7 +349,7 @@ export default function PublicNav() {
                       onClick={() => setWorkspaceOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
-                      <UserPlus size={14} className="text-[#1d5744]" /> My Co-Founder
+                      <UserPlus size={14} className="text-[#1d5744]" /> Find My Co-Founder
                     </Link>
                     {user && myProjectCount > 0 && (
                       <Link
@@ -652,12 +658,10 @@ export default function PublicNav() {
       >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <Link href="/" onClick={() => setDrawerOpen(false)} className="flex items-center">
-              <img
-                src="/IALogo.png"
-                alt="Investor Ally"
-                className="h-9 w-auto rounded bg-white object-contain px-1 py-0.5"
-              />
+            <Link href="/" onClick={() => setDrawerOpen(false)} className="flex items-center whitespace-nowrap">
+              <span className="text-[15px] font-semibold tracking-tight text-slate-900">
+                Investor Ally
+              </span>
             </Link>
             <button
               type="button"
@@ -672,6 +676,7 @@ export default function PublicNav() {
           <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto pr-1">
             {drawerLinks.map((item) => {
               const active = pathname === item.href;
+              const countVal = item.countKey ? navCounts[item.countKey] : undefined;
               return (
                 <Link
                   key={item.href}
@@ -683,7 +688,14 @@ export default function PublicNav() {
                       : "text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span className="truncate">
+                    {item.label}
+                    {typeof countVal === "number" && (
+                      <span className="ml-1 text-[11px] font-semibold text-slate-500">
+                        ({countVal.toLocaleString("en-IN")})
+                      </span>
+                    )}
+                  </span>
                 </Link>
               );
             })}

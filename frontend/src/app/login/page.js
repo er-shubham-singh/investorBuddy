@@ -155,12 +155,10 @@ function LoginFormInner() {
       <div className="relative z-10 w-full max-w-[460px]">
         {/* Top Minimal Brand Bar */}
         <div className="mb-5 flex items-center justify-between px-1">
-          <Link href="/" className="inline-flex items-center">
-            <img
-              src="/IALogo.png"
-              alt="Investor Ally"
-              className="h-10 w-auto rounded-lg bg-white object-contain px-1.5 py-1 shadow-xs"
-            />
+          <Link href="/" className="inline-flex items-center whitespace-nowrap">
+            <span className="text-lg font-semibold tracking-tight text-slate-900">
+              Investor Ally
+            </span>
           </Link>
 
           <Link

@@ -50,15 +50,9 @@ export function PageLoader({ title = "Loading Investor Ally", subtitle = "Please
         <div className="relative flex h-20 w-20 items-center justify-center">
           <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/15" />
           <span className="absolute inset-1 animate-spin rounded-full border-[3px] border-[#dce4c9] border-t-[#0a2e24] border-r-[#1d6f42]" />
-          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white p-1.5 shadow">
-            <img
-              src="/IAIcon.png"
-              alt="Investor Ally"
-              className="h-full w-full object-contain"
-            />
-          </span>
         </div>
-        <p className="mt-5 text-base font-semibold text-slate-950">{title}</p>
+        <p className="mt-4 text-sm font-semibold tracking-tight text-[#0a2e24]">Investor Ally</p>
+        <p className="mt-1 text-base font-semibold text-slate-950">{title}</p>
         <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
         <div className="mt-4 flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0a2e24] [animation-delay:0ms]" />
@@ -74,13 +68,11 @@ export function OverlayLoader({ title = "Saving changes...", subtitle = "Updatin
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
       <div className="vuronix-surface flex w-full max-w-xs flex-col items-center rounded-3xl border border-slate-200 bg-white px-7 py-7 text-center shadow-2xl">
-        <div className="relative flex h-16 w-16 items-center justify-center">
+        <div className="relative flex h-14 w-14 items-center justify-center">
           <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-[#dce4c9] border-t-[#0a2e24]" />
-          <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white p-1.5 shadow-sm">
-            <img src="/IAIcon.png" alt="Investor Ally" className="h-full w-full object-contain" />
-          </span>
         </div>
-        <p className="mt-4 text-sm font-semibold text-slate-950">{title}</p>
+        <p className="mt-3 text-xs font-semibold tracking-tight text-[#0a2e24]">Investor Ally</p>
+        <p className="mt-1 text-sm font-semibold text-slate-950">{title}</p>
         <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
       </div>
     </div>

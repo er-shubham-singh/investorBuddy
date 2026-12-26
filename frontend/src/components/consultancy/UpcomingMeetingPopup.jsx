@@ -264,11 +264,8 @@ export default function UpcomingMeetingPopup({
         {/* Header Bar */}
         <div className={`flex items-center justify-between gap-2 px-4 py-2.5 ${headerBg}`}>
           <div className="flex items-center gap-2 text-xs font-bold">
-            <img
-              src="/IAIcon.png"
-              alt="Investor Ally"
-              className={`h-5 w-5 rounded bg-white object-contain p-0.5 shadow-xs ${isUrgent ? "animate-bounce" : ""}`}
-            />
+            <span className="font-semibold tracking-tight">Investor Ally</span>
+            <span className="opacity-50">·</span>
             <span>{badgeText}</span>
           </div>
           <button

@@ -24,6 +24,7 @@ import { trackEvent } from "@/components/analytics/AnalyticsTracker";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL, getPanelRouteForRole, getSafeNextPath } from "@/lib/config";
+import { validateCompanyEmail } from "@/lib/companyEmail";
 
 function RegisterFormInner() {
   const searchParams = useSearchParams();
@@ -71,7 +72,13 @@ function RegisterFormInner() {
       return;
     }
     const cleanExtraEmail = extraEmail.trim().toLowerCase();
-    if (isPhoneLike && cleanExtraEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanExtraEmail)) {
+    if (accountType === "user") {
+      const startupEmailCheck = validateCompanyEmail(isEmailLike ? trimmedIdentifier : cleanExtraEmail);
+      if (!startupEmailCheck.valid) {
+        toast.error(startupEmailCheck.message, { title: "Company email required" });
+        return;
+      }
+    } else if (isPhoneLike && cleanExtraEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanExtraEmail)) {
       toast.error("Please enter a valid email address.", { title: "Invalid email" });
       return;
     }
@@ -165,12 +172,10 @@ function RegisterFormInner() {
       <div className="relative z-10 w-full max-w-[460px]">
         {/* Top Minimal Brand Bar */}
         <div className="mb-5 flex items-center justify-between px-1">
-          <Link href="/" className="inline-flex items-center">
-            <img
-              src="/IALogo.png"
-              alt="Investor Ally"
-              className="h-10 w-auto rounded-lg bg-white object-contain px-1.5 py-1 shadow-xs"
-            />
+          <Link href="/" className="inline-flex items-center whitespace-nowrap">
+            <span className="text-lg font-semibold tracking-tight text-slate-900">
+              Investor Ally
+            </span>
           </Link>
 
           <Link
@@ -329,7 +334,7 @@ function RegisterFormInner() {
                     htmlFor="register-identifier"
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    Email or Mobile Number
+                    {accountType === "user" ? "Company Email (Work Domain)" : "Email or Mobile Number"}
                   </label>
                   {(isPhoneLike || isEmailLike) && (
                     <span
@@ -359,18 +364,24 @@ function RegisterFormInner() {
                   <input
                     id="register-identifier"
                     name="identifier"
-                    type="text"
+                    type={accountType === "user" ? "email" : "text"}
                     inputMode={isPhoneLike ? "tel" : "email"}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Email or mobile number"
+                    placeholder={
+                      accountType === "user"
+                        ? "founder@yourcompany.com"
+                        : "Email or mobile number"
+                    }
                     className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:h-12"
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  {isPhoneLike
-                    ? "Add your email and WhatsApp number below for alerts & project updates."
-                    : "Enter either an email address or a mobile number."}
+                  {accountType === "user"
+                    ? "Startup accounts require a company/work domain email (personal emails like gmail.com or yahoo.com are not allowed)."
+                    : isPhoneLike
+                      ? "Add your email and WhatsApp number below for alerts & project updates."
+                      : "Enter either an email address or a mobile number."}
                 </p>
               </div>
 

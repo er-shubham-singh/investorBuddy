@@ -82,16 +82,9 @@ export default function PushPermissionPrompt() {
         {/* Top Row: Emblem + Title + Close */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#dce4c9] bg-white p-1.5 shadow-sm">
-              <img src="/IAIcon.png" alt="Investor Ally" className="h-full w-full object-contain" />
-              <span className="absolute right-0.5 top-0.5 flex h-3 w-3 items-center justify-center">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full border border-white bg-emerald-500" />
-              </span>
-            </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1d5744]">
-                Investor Ally · Real-Time
+              <p className="text-xs font-semibold tracking-tight text-[#0a2e24]">
+                Investor Ally
               </p>
               <h3 className="mt-0.5 text-[15px] font-bold leading-tight text-slate-950">
                 Stay ahead with live alerts

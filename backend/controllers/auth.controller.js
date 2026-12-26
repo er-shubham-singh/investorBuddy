@@ -6,6 +6,7 @@ const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
 const { computeProfileCompletion } = require("../utils/notifications");
 const { isZohoEmailConfigured, sendVerificationEmail, sendZohoEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
 const { logRegistration } = require("../utils/monitoring");
+const { validateCompanyEmail } = require("../utils/companyEmail");
 
 function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -172,6 +173,14 @@ exports.register = async (req, res) => {
         : requested === "client"
           ? "client"
           : "user";
+
+  // Require company/work domain email ONLY for new Startup registrations (do not restrict other roles or existing accounts)
+  if (safeRole === "user") {
+    const check = validateCompanyEmail(cleanEmail);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, message: check.message });
+    }
+  }
   const userData = {
     name: cleanName,
     password,
@@ -300,6 +309,13 @@ exports.firebaseLogin = async (req, res) => {
       user.lastLoginProvider = providerLabel;
       await user.save();
     } else {
+      // Only enforce company email for brand-new Startup accounts (existing accounts always sign in normally)
+      if (safeNewRole === "user") {
+        const check = validateCompanyEmail(email);
+        if (!check.valid) {
+          return res.status(400).json({ success: false, message: check.message });
+        }
+      }
       const displayName = String(decoded.name || email.split("@")[0] || "Member").trim();
       user = await User.create({
         name: displayName,

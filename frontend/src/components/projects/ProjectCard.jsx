@@ -28,7 +28,7 @@ export default function ProjectCard({ project }) {
       as="article"
       intensity={8}
       lift={-6}
-      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-300 hover:shadow-2xl hover:shadow-emerald-950/10"
+      className="group flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm hover:border-emerald-300 hover:shadow-2xl hover:shadow-emerald-950/10"
     >
       <div>
         <div className="project-card-art relative flex h-48 w-full items-center justify-center overflow-hidden rounded-none bg-gradient-to-br from-slate-100 via-white to-emerald-50">

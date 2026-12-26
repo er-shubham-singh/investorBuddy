@@ -41,8 +41,9 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
 
   function pushQuery(next) {
     const params = new URLSearchParams();
+    if (query.tab && query.tab !== "all") params.set("tab", query.tab);
     Object.entries(next).forEach(([k, v]) => {
-      if (v) params.set(k, v);
+      if (v && k !== "tab") params.set(k, v);
     });
     const qs = params.toString();
     router.push(qs ? `/founders?${qs}` : "/founders");

@@ -9,7 +9,7 @@ const quickActions = [
   { label: "Explore startup", href: "/startups" },
   { label: "Explore founder", href: "/founders" },
   { label: "Explore investors", href: "/investors" },
-  { label: "My co-founder", href: "/co-founders" },
+  { label: "Find my co-founder", href: "/co-founders" },
   { label: "AI angel investors", href: "/investors?type=Angel+Investor" },
   { label: "Explore consultants", href: "/consultancy" },
   { label: "Explore courses", href: "/courses" },

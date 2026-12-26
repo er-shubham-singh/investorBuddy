@@ -1,52 +1,184 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Search, UserPlus } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import TiltIcon from "@/components/ui/TiltIcon";
-import TiltCard3D from "@/components/ui/TiltCard3D";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
 import { API_URL, INDUSTRIES } from "@/lib/config";
 
+const ROLE_OPTIONS = ["", "CEO", "CTO", "CFO", "COO", "Owner", "Director"];
+const CONTACT_OPTIONS = [
+  ["", "All Contacts"],
+  ["email", "Mail Available"],
+  ["chat", "Chat Available"],
+  ["both", "Both Mail & Chat"],
+];
+
 export default function CofoundersPage() {
   const [cofounders, setCofounders] = useState([]);
+  const [networkProfiles, setNetworkProfiles] = useState([]);
+  const [badges, setBadges] = useState([]);
+  const [networkIndustries, setNetworkIndustries] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [networkTotal, setNetworkTotal] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("");
+  const [badge, setBadge] = useState("");
+  const [role, setRole] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [contact, setContact] = useState("");
+
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draftAvailability, setDraftAvailability] = useState("");
+  const [draftAvail, setDraftAvail] = useState("");
+  const [draftBadge, setDraftBadge] = useState("");
+  const [draftRole, setDraftRole] = useState("");
+  const [draftIndustry, setDraftIndustry] = useState("");
+  const [draftContact, setDraftContact] = useState("");
+
   const [modalOpen, setModalOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function loadCofounders(q = search, avail = availability) {
+  const activeFilters = [
+    availability && { key: "availability", label: availability },
+    badge && { key: "badge", label: badge },
+    role && { key: "role", label: role },
+    industry && { key: "industry", label: industry },
+    contact && { key: "contact", label: CONTACT_OPTIONS.find(([v]) => v === contact)?.[1] || contact },
+  ].filter(Boolean);
+
+  async function loadAll(opts = {}) {
+    const q = opts.search ?? search;
+    const avail = opts.availability ?? availability;
+    const b = opts.badge ?? badge;
+    const rl = opts.role ?? role;
+    const ind = opts.industry ?? industry;
+    const ct = opts.contact ?? contact;
+    const pg = opts.page ?? 1;
+
     setLoading(true);
-    const params = new URLSearchParams();
-    if (q) params.set("search", q);
-    if (avail) params.set("availability", avail);
     try {
-      const res = await fetch(`${API_URL}/cofounders?${params}`);
-      const payload = res.ok ? await res.json() : null;
-      setCofounders(payload?.data?.cofounders || []);
+      const cfParams = new URLSearchParams();
+      if (q) cfParams.set("search", q);
+      if (avail) cfParams.set("availability", avail);
+
+      const netParams = new URLSearchParams();
+      netParams.set("excludeBadge", "YC Alumni");
+      netParams.set("excludeFounderRole", "1");
+      if (q) netParams.set("search", q);
+      if (b) netParams.set("badge", b);
+      if (rl) netParams.set("role", rl);
+      if (ind) netParams.set("industry", ind);
+      if (ct) netParams.set("contact", ct);
+      netParams.set("page", String(pg));
+      netParams.set("limit", "24");
+
+      const [cfRes, netRes] = await Promise.all([
+        pg === 1 && !b && !rl && !ind && !ct
+          ? fetch(`${API_URL}/cofounders?${cfParams}`)
+          : Promise.resolve(null),
+        fetch(`${API_URL}/founders?${netParams}`),
+      ]);
+
+      if (cfRes && cfRes.ok) {
+        const cfData = (await cfRes.json())?.data || {};
+        setCofounders(cfData.cofounders || []);
+      } else if (b || rl || ind || ct) {
+        setCofounders([]);
+      }
+
+      if (netRes && netRes.ok) {
+        const netData = (await netRes.json())?.data || {};
+        setNetworkProfiles(netData.founders || []);
+        setBadges(netData.badges || []);
+        setNetworkIndustries(netData.industries || []);
+        setPage(netData.pagination?.page || pg);
+        setPages(netData.pagination?.pages || 1);
+        setNetworkTotal(Number(netData.pagination?.total || 0));
+      }
     } catch {
       setCofounders([]);
+      setNetworkProfiles([]);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadCofounders("", "");
+    loadAll({ page: 1 });
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((p) => {
         if (p?.data?.user) setUser(p.data.user);
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function openFilters() {
+    setDraftAvail(availability);
+    setDraftBadge(badge);
+    setDraftRole(role);
+    setDraftIndustry(industry);
+    setDraftContact(contact);
+    setFilterOpen(true);
+  }
+
+  function applyFilters() {
+    setAvailability(draftAvail);
+    setBadge(draftBadge);
+    setRole(draftRole);
+    setIndustry(draftIndustry);
+    setContact(draftContact);
+    setFilterOpen(false);
+    loadAll({
+      availability: draftAvail,
+      badge: draftBadge,
+      role: draftRole,
+      industry: draftIndustry,
+      contact: draftContact,
+      page: 1,
+    });
+  }
+
+  function resetAll() {
+    setDraftAvail("");
+    setDraftBadge("");
+    setDraftRole("");
+    setDraftIndustry("");
+    setDraftContact("");
+    setAvailability("");
+    setBadge("");
+    setRole("");
+    setIndustry("");
+    setContact("");
+    setFilterOpen(false);
+    loadAll({ availability: "", badge: "", role: "", industry: "", contact: "", page: 1 });
+  }
+
+  function removeOne(key) {
+    const next = {
+      availability: key === "availability" ? "" : availability,
+      badge: key === "badge" ? "" : badge,
+      role: key === "role" ? "" : role,
+      industry: key === "industry" ? "" : industry,
+      contact: key === "contact" ? "" : contact,
+      page: 1,
+    };
+    if (key === "availability") setAvailability("");
+    if (key === "badge") setBadge("");
+    if (key === "role") setRole("");
+    if (key === "industry") setIndustry("");
+    if (key === "contact") setContact("");
+    loadAll(next);
+  }
 
   async function handlePublish(event) {
     event.preventDefault();
@@ -89,7 +221,7 @@ export default function CofoundersPage() {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.message || "Unable to save profile");
       setModalOpen(false);
-      loadCofounders();
+      loadAll({ page: 1 });
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -97,70 +229,75 @@ export default function CofoundersPage() {
     }
   }
 
+  const combinedTotal = networkTotal + cofounders.length;
+
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="min-h-screen bg-[#fafafa]">
       <PublicNav />
       <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-5 py-12 md:flex-row md:items-end md:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-5 px-4 py-10 sm:px-6 md:flex-row md:items-end">
           <div>
-            <p className="text-sm font-semibold text-emerald-700">Co-founder Network</p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Find your complementary founding partner
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#1d5744]">
+              Find My Co-Founder &amp; Leadership Network
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+              Find your complementary co-founder
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Connect builders, engineers, and commercial operators with growing projects and startups.
+              Explore {combinedTotal > 0 ? `${combinedTotal.toLocaleString("en-IN")} ` : ""}co-founders, agency owners, CXOs, e-commerce founders, and IT heads. Looking for YC Alumni? Visit Explore Founder.
             </p>
           </div>
           <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="vuronix-gradient-btn inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-xs font-semibold text-white"
           >
-            <TiltIcon iconName="UserPlus" size={16} /> Publish Co-Founder Profile
+            <UserPlus size={15} /> Publish Co-Founder Profile
           </button>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-10 md:px-8">
+      <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            loadCofounders(search, availability);
+            loadAll({ search, page: 1 });
           }}
-          className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs"
+          className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs"
         >
           <div className="relative flex flex-1 items-center">
             <Search size={15} className="pointer-events-none absolute left-3 text-slate-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by skill (e.g., AI, Python, GTM) or city..."
+              placeholder="Search by name, skill, company, role, or city..."
               className="h-10 w-full border-0 bg-transparent pl-9 pr-3 text-sm outline-none focus:ring-0"
             />
           </div>
-          <FilterTriggerButton
-            count={availability ? 1 : 0}
-            onClick={() => {
-              setDraftAvailability(availability);
-              setFilterOpen(true);
-            }}
-          />
-          <button className="vuronix-gradient-btn hidden h-10 shrink-0 rounded-xl px-5 text-xs font-semibold text-white sm:inline-flex sm:items-center">
+          <FilterTriggerButton count={activeFilters.length} onClick={openFilters} />
+          <button className="vuronix-gradient-btn hidden h-10 shrink-0 rounded-lg px-5 text-xs font-semibold text-white sm:inline-flex sm:items-center">
             Search
           </button>
         </form>
 
-        {availability && (
+        {activeFilters.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
+            {activeFilters.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => removeOne(f.key)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
+              >
+                <span>{f.label}</span>
+                <span className="opacity-70">×</span>
+              </button>
+            ))}
             <button
               type="button"
-              onClick={() => {
-                setAvailability("");
-                loadCofounders(search, "");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
+              onClick={resetAll}
+              className="text-xs font-semibold text-slate-500 hover:text-[#0a2e24]"
             >
-              <span>{availability}</span>
-              <span className="opacity-70">×</span>
+              Clear all
             </button>
           </div>
         )}
@@ -168,33 +305,48 @@ export default function CofoundersPage() {
         <FilterDrawer
           open={filterOpen}
           onClose={() => setFilterOpen(false)}
-          title="Filter Co-Founders"
-          subtitle="Narrow by commitment & availability"
-          onReset={() => {
-            setDraftAvailability("");
-            setAvailability("");
-            setFilterOpen(false);
-            loadCofounders(search, "");
-          }}
-          onApply={() => {
-            setAvailability(draftAvailability);
-            setFilterOpen(false);
-            loadCofounders(search, draftAvailability);
-          }}
+          title="Filter Find My Co-Founder"
+          subtitle="Narrow by category, availability, role & industry"
+          onReset={resetAll}
+          onApply={applyFilters}
           resetLabel="Reset All"
         >
+          {badges.length > 0 && (
+            <div>
+              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Category
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {["", ...badges].map((b) => (
+                  <button
+                    key={b || "all"}
+                    type="button"
+                    onClick={() => setDraftBadge(b)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      draftBadge === b
+                        ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                    }`}
+                  >
+                    {b || "All Categories"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Availability
+              Availability (Registered Co-Founders)
             </p>
             <div className="flex flex-wrap gap-2">
               {["", "Full-time", "Part-time", "Advisory"].map((opt) => (
                 <button
                   key={opt || "all"}
                   type="button"
-                  onClick={() => setDraftAvailability(opt)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                    draftAvailability === opt
+                  onClick={() => setDraftAvail(opt)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    draftAvail === opt
                       ? "border-[#0a2e24] bg-[#0a2e24] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
                   }`}
@@ -204,99 +356,286 @@ export default function CofoundersPage() {
               ))}
             </div>
           </div>
+
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Outreach Availability
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {CONTACT_OPTIONS.map(([val, lbl]) => (
+                <button
+                  key={lbl}
+                  type="button"
+                  onClick={() => setDraftContact(val)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    draftContact === val
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Role / Title
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ROLE_OPTIONS.map((r) => (
+                <button
+                  key={r || "all"}
+                  type="button"
+                  onClick={() => setDraftRole(r)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    draftRole === r
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {r || "All Roles"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {networkIndustries.length > 0 && (
+            <div>
+              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Industry
+              </p>
+              <select
+                value={draftIndustry}
+                onChange={(e) => setDraftIndustry(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-[#1d5744]"
+              >
+                <option value="">All Industries</option>
+                {networkIndustries.map((ind) => (
+                  <option key={ind} value={ind}>
+                    {ind}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </FilterDrawer>
 
         {loading ? (
-          <div className="mt-10 text-center text-sm text-slate-500">Loading co-founder profiles...</div>
-        ) : cofounders.length ? (
-          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {cofounders.map((cf) => (
-              <TiltCard3D key={cf._id} as="article" intensity={8} lift={-6} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm hover:border-emerald-300 hover:shadow-xl">
-                <div className="card-3d-depth flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="icon-3d-orb flex h-12 w-12 items-center justify-center rounded-2xl font-bold text-emerald-400">
-                      {cf.name?.charAt(0)}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-slate-950">{cf.name}</h3>
-                      <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
-                        <TiltIcon iconName="Clock" size={12} /> {cf.availability}
-                      </p>
-                    </div>
-                  </div>
-                  <TiltIcon iconName="CheckCircle2" size={17} className="text-emerald-600" />
-                </div>
-                <p className="card-3d-depth-sm mt-4 text-sm leading-6 text-slate-600">{cf.experience}</p>
-                <div className="card-3d-depth-sm mt-4 flex flex-wrap gap-1.5">
-                  {(cf.skills || []).map((skill) => (
-                    <span key={skill} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                      {skill}
-                    </span>
+          <div className="mt-10 text-center text-sm text-slate-500">Loading co-founders &amp; network...</div>
+        ) : (
+          <div className="mt-7 space-y-8">
+            {/* Registered Co-Founder Profiles */}
+            {cofounders.length > 0 && (
+              <div>
+                <h2 className="mb-3 text-sm font-bold text-slate-900">
+                  Registered Co-Founders ({cofounders.length})
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {cofounders.map((cf) => (
+                    <article
+                      key={cf._id}
+                      className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-[#1d5744] hover:shadow-md"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#0a2e24] text-sm font-bold text-[#dce4c9]">
+                              {cf.name?.charAt(0)}
+                            </div>
+                            <div>
+                              <h3 className="text-sm font-semibold text-slate-950">{cf.name}</h3>
+                              <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                                <TiltIcon iconName="Clock" size={12} /> {cf.availability}
+                              </p>
+                            </div>
+                          </div>
+                          <TiltIcon iconName="CheckCircle2" size={16} className="text-emerald-600" />
+                        </div>
+                        <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600">{cf.experience}</p>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {(cf.skills || []).slice(0, 5).map((skill) => (
+                            <span key={skill} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <TiltIcon iconName="MapPin" size={12} /> {cf.location || "Remote"}
+                        </span>
+                        <CreditOutreachButtons
+                          recipientType="cofounder"
+                          recipientId={cf._id}
+                          recipientName={cf.name}
+                          hasEmail={Boolean(cf.hasEmail)}
+                          canChat={Boolean(cf.canChat)}
+                        />
+                      </div>
+                    </article>
                   ))}
                 </div>
-                <div className="card-3d-depth-sm mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <TiltIcon iconName="MapPin" size={13} /> {cf.location || "Remote"}
+              </div>
+            )}
+
+            {/* Seeded Talent & Leadership Network (115,856+ YC Alumni, Agency Owners, CXOs, CTOs, E-Commerce Founders) */}
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Co-Founder &amp; Leadership Network ({networkTotal.toLocaleString("en-IN")})
+                </h2>
+                {pages > 1 && (
+                  <span className="text-xs text-slate-500">
+                    Page {page} of {pages.toLocaleString("en-IN")}
                   </span>
-                  <CreditOutreachButtons
-                    recipientType="cofounder"
-                    recipientId={cf._id}
-                    recipientName={cf.name}
-                    hasEmail={Boolean(cf.hasEmail)}
-                    canChat={Boolean(cf.canChat)}
-                    compact
-                  />
-                </div>
-              </TiltCard3D>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-9 rounded-3xl border border-dashed border-slate-300 bg-white py-16 text-center">
-            <p className="font-semibold text-slate-900">No co-founder profiles match your search</p>
-            <p className="mt-2 text-sm text-slate-500">Be the first to publish your builder profile.</p>
+                )}
+              </div>
+
+              {networkProfiles.length > 0 ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {networkProfiles.map((f) => (
+                      <article
+                        key={f._id}
+                        className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[#1d5744] hover:shadow-md"
+                      >
+                        <div>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[#f0f3ee] text-sm font-bold text-[#0a2e24]">
+                              {f.name?.charAt(0)?.toUpperCase() || "C"}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1">
+                                <h3 className="truncate text-sm font-semibold text-slate-900">
+                                  {f.name}
+                                </h3>
+                                {f.isVerified && (
+                                  <BadgeCheck size={14} className="shrink-0 text-[#1d6f42]" />
+                                )}
+                              </div>
+                              <p className="truncate text-xs text-slate-500">
+                                {f.jobTitle || "Founder"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {f.badge && (
+                              <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                {f.badge}
+                              </span>
+                            )}
+                            {f.industry && (
+                              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                {f.industry}
+                              </span>
+                            )}
+                          </div>
+
+                          {f.description && (
+                            <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                              {f.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+                          <span className="inline-flex min-w-0 items-center gap-1 truncate font-medium">
+                            <Building2 size={12} className="shrink-0 text-slate-400" />
+                            <span className="truncate">{f.company || "Independent"}</span>
+                          </span>
+                          <CreditOutreachButtons
+                            recipientType="founder"
+                            recipientId={f._id}
+                            recipientName={f.name}
+                            hasEmail={Boolean(f.hasEmail ?? f.email)}
+                            canChat={Boolean(f.canChat)}
+                          />
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+                  {pages > 1 && (
+                    <div className="mt-8 flex items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => loadAll({ page: page - 1 })}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 disabled:opacity-40"
+                      >
+                        <ArrowLeft size={14} /> Previous
+                      </button>
+                      <span className="text-xs font-semibold text-slate-600">
+                        Page {page} of {pages.toLocaleString("en-IN")}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={page >= pages}
+                        onClick={() => loadAll({ page: page + 1 })}
+                        className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-white disabled:opacity-40"
+                      >
+                        Next <ArrowRight size={14} />
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                !cofounders.length && (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white py-14 text-center text-sm text-slate-500">
+                    No matching co-founder or leadership profiles found.
+                  </div>
+                )
+              )}
+            </div>
           </div>
         )}
       </section>
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <button onClick={() => setModalOpen(false)} className="absolute right-5 top-5 rounded-full border border-slate-200 p-2 text-slate-500">
-              <TiltIcon iconName="X" size={16} />
-            </button>
-            <h3 className="text-xl font-semibold text-slate-950">Publish Co-Founder Profile</h3>
-            <form onSubmit={handlePublish} className="mt-4 space-y-3">
-              <input name="name" required defaultValue={user?.name || ""} placeholder="Full name *" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-950">Publish Co-Founder Profile</h2>
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-900">
+                <TiltIcon iconName="X" size={18} />
+              </button>
+            </div>
+            <form onSubmit={handlePublish} className="mt-4 space-y-3 text-sm">
+              <input name="name" defaultValue={user?.name || ""} required placeholder="Full name" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
               {!user && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input name="email" type="email" required placeholder="Email *" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                  <input name="password" type="password" required minLength={8} placeholder="Password (8+ chars) *" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                </div>
+                <>
+                  <input name="email" type="email" required placeholder="Email address" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
+                  <input name="password" type="password" minLength={8} required placeholder="Password (min 8 chars)" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
+                </>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <input name="location" placeholder="City & Country" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" />
-                <select name="availability" className="h-11 rounded-xl border border-slate-200 px-3 text-sm">
-                  <option>Full-time</option>
-                  <option>Part-time</option>
-                  <option>Advisory</option>
+                <input name="location" required placeholder="City, Country" className="h-10 rounded-lg border border-slate-200 px-3" />
+                <select name="availability" className="h-10 rounded-lg border border-slate-200 px-3">
+                  <option value="Full-time">Full-time</option>
+                  <option value="Part-time">Part-time</option>
+                  <option value="Advisory">Advisory</option>
                 </select>
               </div>
-              <select name="industry" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm">
-                {INDUSTRIES.map((i) => (
-                  <option key={i} value={i}>{i}</option>
+              <select name="industry" className="h-10 w-full rounded-lg border border-slate-200 px-3">
+                {INDUSTRIES.map((ind) => (
+                  <option key={ind} value={ind}>{ind}</option>
                 ))}
               </select>
-              <input name="skills" required placeholder="Skills (comma separated: AI, React, Sales)" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
-              <input name="startupInterests" placeholder="Interests (e.g., B2B SaaS, CleanTech)" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
-              <textarea name="experience" required rows="3" placeholder="Brief experience & background..." className="w-full rounded-xl border border-slate-200 p-3 text-sm" />
-              {message && <p className="text-sm text-red-600">{message}</p>}
-              <button disabled={saving} className="h-11 w-full rounded-xl bg-slate-950 text-sm font-semibold text-white">
+              <input name="skills" required placeholder="Skills (comma separated, e.g., AI, React, Growth)" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
+              <input name="startupInterests" placeholder="Startup interests (comma separated)" className="h-10 w-full rounded-lg border border-slate-200 px-3" />
+              <textarea name="experience" rows="3" required placeholder="Share your background and what you want to build..." className="w-full rounded-lg border border-slate-200 p-3" />
+              {message && <p className="text-xs text-red-600">{message}</p>}
+              <button disabled={saving} className="vuronix-gradient-btn h-11 w-full rounded-full font-semibold text-white">
                 {saving ? "Publishing..." : "Publish Profile"}
               </button>
             </form>
           </div>
         </div>
       )}
+
       <PublicFooter />
     </main>
   );

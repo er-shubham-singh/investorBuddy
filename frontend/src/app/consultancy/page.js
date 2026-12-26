@@ -369,7 +369,7 @@ export default function ConsultancyDirectoryPage() {
                   as="article"
                   intensity={6}
                   lift={-5}
-                  className="group flex h-full flex-col overflow-hidden rounded-[26px] border border-slate-200/90 bg-white shadow-[0_8px_30px_-18px_rgba(15,23,42,0.18)] transition-colors hover:border-indigo-300 hover:shadow-[0_22px_45px_-20px_rgba(79,70,229,0.22)]"
+                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_8px_30px_-18px_rgba(15,23,42,0.18)] transition-colors hover:border-indigo-300 hover:shadow-[0_22px_45px_-20px_rgba(79,70,229,0.22)]"
                 >
                   {/* Subtle Top Accent Bar */}
                   <div className={`h-1 w-full bg-gradient-to-r ${avail.bar}`} />
@@ -378,7 +378,7 @@ export default function ConsultancyDirectoryPage() {
                     {/* Header: Avatar + Name + Availability */}
                     <div className="flex items-start gap-3.5">
                       <div className="relative shrink-0">
-                        <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-800 text-base font-extrabold tracking-tight text-white shadow-sm">
+                        <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg border border-slate-200/80 bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-800 text-base font-extrabold tracking-tight text-white shadow-sm">
                           {c.photo ? (
                             <img src={c.photo} alt={c.name} className="h-full w-full object-cover" />
                           ) : (

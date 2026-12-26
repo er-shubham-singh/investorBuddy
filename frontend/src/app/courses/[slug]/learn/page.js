@@ -584,12 +584,10 @@ export default function CourseLearnPlayerPage() {
           >
             <ArrowLeft size={16} />
           </Link>
-          <Link href="/" className="hidden shrink-0 items-center sm:flex" title="Investor Ally Home">
-            <img
-              src="/IALogo.png"
-              alt="Investor Ally"
-              className="h-7 w-auto rounded bg-white object-contain px-1 py-0.5"
-            />
+          <Link href="/" className="hidden shrink-0 items-center whitespace-nowrap sm:flex" title="Investor Ally Home">
+            <span className="text-sm font-semibold tracking-tight text-white">
+              Investor Ally
+            </span>
           </Link>
           <span className="hidden h-5 w-px bg-white/20 sm:block" />
           <p className="truncate text-xs font-semibold sm:text-sm">{course.title}</p>
