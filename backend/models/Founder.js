@@ -12,6 +12,7 @@ const founderSchema = new mongoose.Schema(
     industry: { type: String, trim: true, default: "" },
     source: { type: String, trim: true, default: "YC Founders 2024" },
     badge: { type: String, trim: true, default: "YC Alumni" },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     isVerified: { type: Boolean, default: true },
     status: {
       type: String,

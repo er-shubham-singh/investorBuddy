@@ -1,9 +1,128 @@
-// Single source of truth for Role-Based Pricing & Credit Packs (₹ INR)
+// Single source of truth for Role-Based Pricing, Credit Packs (₹ INR) & Tiered Contact Costs
 
 const CREDIT_COSTS = {
-  chatMessage: 5, // One-time unlock per contact for unlimited chat
-  emailOutreach: 10, // One-time unlock per contact for unlimited direct email
+  top: 10, // Top-tier contacts (Institutional VCs, PE, Family Offices, Senior Advisors)
+  mid: 5, // Mid-tier contacts (Micro VCs, Syndicates, Super Angels, Accelerators)
+  low: 2, // Entry/low-tier contacts (Individual Angels, Emerging Founders, Users)
+  // Backward-compatible defaults
+  chatMessage: 2,
+  emailOutreach: 10,
 };
+
+const CREDIT_TIERS = [
+  {
+    id: "top",
+    label: "Top Tier",
+    credits: 10,
+    badgeClass: "bg-[#0a2e24] text-[#dce4c9]",
+    description:
+      "Institutional VCs, Growth / PE, Family Offices, Sovereign Funds, CVC, High-Ticket Investors (₹5 Cr+ or 25+ deals), and Senior Consultants (10+ yrs).",
+  },
+  {
+    id: "mid",
+    label: "Mid Tier",
+    credits: 5,
+    badgeClass: "bg-[#eef3e8] text-[#0a2e24]",
+    description:
+      "Micro VCs, Syndicates, Super Angels, Accelerators, Venture Debt, Crypto/Web3 Funds, Experienced Consultants (4–9 yrs), YC Founders & Full-time Co-Founders.",
+  },
+  {
+    id: "low",
+    label: "Entry Tier",
+    credits: 2,
+    badgeClass: "bg-slate-100 text-slate-700",
+    description:
+      "Individual Angel Investors, Emerging Founders, Co-Founders, Startups, Users/Clients, and Entry Consultants.",
+  },
+];
+
+const TOP_INVESTOR_TYPES = new Set([
+  "VC Firm",
+  "Growth Equity",
+  "Private Equity (PE)",
+  "Post-IPO / Public Equity",
+  "Hedge Fund",
+  "Sovereign Wealth Fund",
+  "Corporate VC (CVC)",
+  "Family Office",
+  "Endowment / Foundation",
+  "Pension Fund",
+  "Fund of Funds",
+  "Bank / NBFC",
+]);
+
+const MID_INVESTOR_TYPES = new Set([
+  "Micro VC",
+  "Super Angel",
+  "Angel Network",
+  "Syndicate",
+  "Corporate Investor",
+  "Strategic Investor",
+  "Secondary Market Investor",
+  "Accelerator / Incubator",
+  "Venture Studio",
+  "Venture Debt",
+  "Convertible Note Investor",
+  "Crypto / Web3 Fund",
+  "Revenue-Based Financing (RBF)",
+  "Impact Investor",
+]);
+
+/**
+ * Classifies any recipient (investor, founder, consultant, user, external) into
+ * Top (10 credits), Mid (5 credits), or Entry/Low (2 credits) — one-time unlock per contact.
+ */
+function getCreditTierForRecipient(recipientType, doc) {
+  if (recipientType === "investor" && doc) {
+    const type = String(doc.type || "").trim();
+    const deals = Number(doc.dealsCompleted || 0);
+    const maxTicket = Number(doc.ticketSize?.max || 0);
+    if (TOP_INVESTOR_TYPES.has(type) || deals >= 25 || maxTicket >= 50000000) {
+      return { tier: "top", tierLabel: "Top Tier", creditCost: CREDIT_COSTS.top };
+    }
+    if (MID_INVESTOR_TYPES.has(type) || deals >= 5 || maxTicket >= 10000000) {
+      return { tier: "mid", tierLabel: "Mid Tier", creditCost: CREDIT_COSTS.mid };
+    }
+    return { tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low };
+  }
+
+  if (recipientType === "consultant" && doc) {
+    const exp = Number(doc.experienceYears || 0);
+    const rate = Number(doc.hourlyRate || doc.feePerHour || 0);
+    if (exp >= 10 || rate >= 5000) {
+      return { tier: "top", tierLabel: "Top Tier", creditCost: CREDIT_COSTS.top };
+    }
+    if (exp >= 4 || rate >= 2000) {
+      return { tier: "mid", tierLabel: "Mid Tier", creditCost: CREDIT_COSTS.mid };
+    }
+    return { tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low };
+  }
+
+  if (recipientType === "founder" && doc) {
+    if (doc.isFeatured) {
+      return { tier: "top", tierLabel: "Top Tier", creditCost: CREDIT_COSTS.top };
+    }
+    if (doc.company || doc.email) {
+      return { tier: "mid", tierLabel: "Mid Tier", creditCost: CREDIT_COSTS.mid };
+    }
+    return { tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low };
+  }
+
+  if (recipientType === "cofounder" && doc) {
+    const skillsCount = Array.isArray(doc.skills) ? doc.skills.length : 0;
+    if (doc.availability === "Full-time" && skillsCount >= 3) {
+      return { tier: "mid", tierLabel: "Mid Tier", creditCost: CREDIT_COSTS.mid };
+    }
+    return { tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low };
+  }
+
+  if (recipientType === "external") {
+    return { tier: "mid", tierLabel: "Direct Email", creditCost: CREDIT_COSTS.mid };
+  }
+
+  // Standard user / startup / client
+  return { tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low };
+}
 
 const CREDIT_PLANS = {
   startup: [
@@ -13,15 +132,15 @@ const CREDIT_PLANS = {
       name: "Starter Launch",
       priceInr: 3000,
       projectSlots: 1,
-      credits: 100,
-      badge: "1 Project + Credits",
+      credits: 500,
+      badge: "1 Project + 500 Credits",
       tagline: "Perfect for early founders launching their first pitch.",
       features: [
         "List 1 verified startup project",
-        "100 outreach credits included",
-        "Unlock up to 20 contacts for unlimited chat (5 cr once each)",
-        "Or unlock up to 10 contacts for direct email (10 cr once each)",
-        "Access Investors (2,480+), AI Angels & YC Founders",
+        "500 outreach credits included",
+        "Unlock up to 50 Top Tier (10 cr) contacts once",
+        "Or up to 250 Entry Tier (2 cr) contacts once",
+        "Pay once per contact — unlimited messages after",
         "Live Socket.IO notifications & mobile alerts",
       ],
     },
@@ -31,15 +150,15 @@ const CREDIT_PLANS = {
       name: "Growth Founder",
       priceInr: 7000,
       projectSlots: 1,
-      credits: 300,
+      credits: 1500,
       recommended: true,
       badge: "Most Popular",
       tagline: "More credits to actively pitch investors & YC founders.",
       features: [
         "List 1 verified startup project",
-        "300 outreach credits included",
-        "Unlock up to 60 contacts for unlimited chat (5 cr once each)",
-        "Or unlock up to 30 contacts for direct email (10 cr once each)",
+        "1,500 outreach credits included",
+        "Unlock up to 150 Top Tier (10 cr) contacts once",
+        "Or up to 750 Entry Tier (2 cr) contacts once",
         "Priority placement in Admin review queue",
         "Full credit ledger & instant top-up",
       ],
@@ -50,14 +169,14 @@ const CREDIT_PLANS = {
       name: "Pro Raise",
       priceInr: 10000,
       projectSlots: 1,
-      credits: 600,
+      credits: 3000,
       badge: "Best Value",
       tagline: "Maximum outreach credits for serious fundraising rounds.",
       features: [
         "List 1 verified startup project",
-        "600 outreach credits included",
-        "Unlock up to 120 contacts for unlimited chat (5 cr once each)",
-        "Or unlock up to 60 contacts for direct email (10 cr once each)",
+        "3,000 outreach credits included",
+        "Unlock up to 300 Top Tier (10 cr) contacts once",
+        "Or up to 1,500 Entry Tier (2 cr) contacts once",
         "Featured deal spotlight badge",
         "Direct outreach to VCs, AI Angels & Founders",
       ],
@@ -70,13 +189,13 @@ const CREDIT_PLANS = {
       name: "Angel Pack",
       priceInr: 2000,
       projectSlots: 0,
-      credits: 100,
+      credits: 350,
       badge: "Starter",
       tagline: "Reach verified founders & startups directly.",
       features: [
-        "100 outreach credits included",
-        "Chat directly with startups & YC founders",
-        "1-click email outreach via verified mail",
+        "350 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
+        "One-time unlock per contact — unlimited after",
         "Instant low-credit & reply alerts",
       ],
     },
@@ -86,13 +205,13 @@ const CREDIT_PLANS = {
       name: "VC Pack",
       priceInr: 5000,
       projectSlots: 0,
-      credits: 300,
+      credits: 1000,
       recommended: true,
       badge: "Most Popular",
       tagline: "Built for active angels, syndicates & micro VCs.",
       features: [
-        "300 outreach credits included",
-        "Up to 60 chat messages or 30 direct emails",
+        "1,000 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Priority founder outreach access",
         "Full transaction & usage history",
       ],
@@ -103,12 +222,12 @@ const CREDIT_PLANS = {
       name: "Institutional",
       priceInr: 10000,
       projectSlots: 0,
-      credits: 750,
+      credits: 2500,
       badge: "Best Value",
       tagline: "High-volume deal sourcing across the platform.",
       features: [
-        "750 outreach credits included",
-        "Up to 150 chat messages or 75 direct emails",
+        "2,500 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Direct founder & co-founder messaging",
         "Dedicated billing receipts in ₹ INR",
       ],
@@ -121,12 +240,12 @@ const CREDIT_PLANS = {
       name: "Advisor Starter",
       priceInr: 1500,
       projectSlots: 0,
-      credits: 75,
+      credits: 250,
       badge: "Starter",
       tagline: "Connect proactively with startups & founders.",
       features: [
-        "75 outreach credits included",
-        "Send direct proposals via chat & email",
+        "250 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Pair with scheduled Google Meet / Zoom calls",
       ],
     },
@@ -136,13 +255,13 @@ const CREDIT_PLANS = {
       name: "Expert Growth",
       priceInr: 3500,
       projectSlots: 0,
-      credits: 200,
+      credits: 700,
       recommended: true,
       badge: "Most Popular",
       tagline: "Ideal for consultants growing recurring clients.",
       features: [
-        "200 outreach credits included",
-        "Up to 40 direct chat messages or 20 emails",
+        "700 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Full credit usage & top-up tracking",
       ],
     },
@@ -152,12 +271,12 @@ const CREDIT_PLANS = {
       name: "Partner Pack",
       priceInr: 7000,
       projectSlots: 0,
-      credits: 500,
+      credits: 1600,
       badge: "Best Value",
       tagline: "High-volume advisory outreach & client follow-ups.",
       features: [
-        "500 outreach credits included",
-        "Up to 100 chat messages or 50 emails",
+        "1,600 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Direct founder & investor outreach access",
       ],
     },
@@ -169,13 +288,13 @@ const CREDIT_PLANS = {
       name: "Basic Credits",
       priceInr: 999,
       projectSlots: 0,
-      credits: 40,
+      credits: 150,
       badge: "Starter",
       tagline: "Quick credits to message experts, founders & VCs.",
       features: [
-        "40 outreach credits included",
-        "Chat directly across directories",
-        "1-click verified email outreach",
+        "150 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
+        "One-time unlock per contact",
       ],
     },
     {
@@ -184,13 +303,13 @@ const CREDIT_PLANS = {
       name: "Standard Credits",
       priceInr: 2500,
       projectSlots: 0,
-      credits: 120,
+      credits: 450,
       recommended: true,
       badge: "Most Popular",
       tagline: "Great for networking & follow-up outreach.",
       features: [
-        "120 outreach credits included",
-        "Up to 24 chat messages or 12 emails",
+        "450 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "No expiry on purchased credits",
       ],
     },
@@ -200,12 +319,12 @@ const CREDIT_PLANS = {
       name: "Premium Credits",
       priceInr: 5000,
       projectSlots: 0,
-      credits: 300,
+      credits: 1000,
       badge: "Best Value",
       tagline: "Maximum networking credits for serious builders.",
       features: [
-        "300 outreach credits included",
-        "Up to 60 chat messages or 30 emails",
+        "1,000 outreach credits included",
+        "Top Tier: 10 cr · Mid: 5 cr · Entry: 2 cr",
         "Instant Razorpay activation",
       ],
     },
@@ -230,7 +349,9 @@ function getRoleGroupForRole(role) {
 
 module.exports = {
   CREDIT_COSTS,
+  CREDIT_TIERS,
   CREDIT_PLANS,
+  getCreditTierForRecipient,
   getAllPlans,
   getPlanById,
   getRoleGroupForRole,

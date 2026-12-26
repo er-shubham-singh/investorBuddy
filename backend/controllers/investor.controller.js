@@ -1,4 +1,5 @@
 const Investor = require("../models/Investor");
+const User = require("../models/User");
 
 exports.list = async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
@@ -20,18 +21,48 @@ exports.list = async (req, res) => {
   if (req.query.contact === "email" || req.query.contact === "both") {
     filter.email = { $exists: true, $nin: ["", null] };
   }
+  if (req.query.contact === "chat" || req.query.contact === "both") {
+    const verifiedUserIds = await User.find({ isEmailVerified: true, status: "active" })
+      .distinct("_id");
+    filter.user = { $in: verifiedUserIds };
+  }
   if (req.query.search) filter.$text = { $search: req.query.search };
 
-  const [investors, total] = await Promise.all([
-    Investor.find(filter).sort({ isVerified: -1, isGlobalPartner: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+  const [rawInvestors, total] = await Promise.all([
+    Investor.find(filter)
+      .populate("user", "isEmailVerified email")
+      .sort({ isVerified: -1, isGlobalPartner: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
     Investor.countDocuments(filter),
   ]);
+
+  const investors = rawInvestors.map((inv) => {
+    const linked = inv.user && typeof inv.user === "object" ? inv.user : null;
+    const canChat = Boolean(linked && linked.isEmailVerified);
+    const hasEmail = Boolean(inv.email || (linked && linked.email));
+    return {
+      ...inv,
+      user: linked ? linked._id : inv.user || null,
+      canChat,
+      hasEmail,
+    };
+  });
+
   res.json({ success: true, data: { investors, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
 };
 
 exports.getById = async (req, res) => {
-  const investor = await Investor.findById(req.params.id);
-  if (!investor) return res.status(404).json({ success: false, message: "Investor not found" });
+  const doc = await Investor.findById(req.params.id).populate("user", "isEmailVerified email").lean();
+  if (!doc) return res.status(404).json({ success: false, message: "Investor not found" });
+  const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
+  const investor = {
+    ...doc,
+    user: linked ? linked._id : doc.user || null,
+    canChat: Boolean(linked && linked.isEmailVerified),
+    hasEmail: Boolean(doc.email || (linked && linked.email)),
+  };
   res.json({ success: true, data: { investor } });
 };
 

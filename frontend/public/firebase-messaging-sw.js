@@ -27,8 +27,8 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
 
     self.registration.showNotification(title, {
       body,
-      icon: "/investor-ally-icon.svg",
-      badge: "/investor-ally-icon.svg",
+      icon: "/IAIcon.png",
+      badge: "/IAIcon.png",
       tag,
       renotify: true,
       vibrate: [180, 90, 180],

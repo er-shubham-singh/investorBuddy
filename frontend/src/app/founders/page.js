@@ -240,7 +240,8 @@ export default async function FoundersPage({ searchParams }) {
                         recipientType="founder"
                         recipientId={f._id}
                         recipientName={f.name}
-                        hasEmail={Boolean(f.email)}
+                        hasEmail={Boolean(f.hasEmail ?? f.email)}
+                        canChat={Boolean(f.canChat)}
                       />
                     </div>
                   </article>

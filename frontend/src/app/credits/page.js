@@ -47,7 +47,8 @@ export default function CreditsPage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [plansByRole, setPlansByRole] = useState({});
-  const [costs, setCosts] = useState({ chatMessage: 5, emailOutreach: 10 });
+  const [tiers, setTiers] = useState([]);
+  const [costs, setCosts] = useState({ top: 10, mid: 5, low: 2 });
   const [wallet, setWallet] = useState(null);
   const [activeGroup, setActiveGroup] = useState("startup");
   const [modalOpen, setModalOpen] = useState(false);
@@ -70,6 +71,7 @@ export default function CreditsPage() {
         const pd = (await plansRes.json())?.data || {};
         setPlansByRole(pd.plansByRole || {});
         if (pd.costs) setCosts(pd.costs);
+        if (Array.isArray(pd.tiers)) setTiers(pd.tiers);
       }
       if (meRes.ok) {
         const wd = (await meRes.json())?.data || null;
@@ -183,9 +185,9 @@ export default function CreditsPage() {
                 {isAdmin ? "Credit pricing across all roles" : `Pricing for your ${panelMeta.subtitle} account`}
               </h1>
               <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-                {ROLE_SUMMARY[roleGroup] || ROLE_SUMMARY.startup} Chat unlocks once at{" "}
-                <strong>{costs.chatMessage} credits</strong> per contact (unlimited free messages after) and direct Email unlocks once at{" "}
-                <strong>{costs.emailOutreach} credits</strong> per contact.
+                {ROLE_SUMMARY[roleGroup] || ROLE_SUMMARY.startup} Contact unlocks are tiered by profile level —{" "}
+                <strong>Top Tier: {costs.top || 10} cr</strong>, <strong>Mid Tier: {costs.mid || 5} cr</strong>,{" "}
+                <strong>Entry Tier: {costs.low || 2} cr</strong> (one-time per contact, unlimited messages after).
               </p>
             </div>
 
@@ -231,15 +233,37 @@ export default function CreditsPage() {
                 Showing {panelMeta.subtitle} Pricing
               </span>
             )}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1 font-medium">
-                <MessageCircle size={13} /> {costs.chatMessage} cr once / chat contact
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#0a2e24] px-2.5 py-1 text-[11px] font-bold text-[#dce4c9]">
+                Top Tier: {costs.top || 10} cr
               </span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                <Mail size={13} /> {costs.emailOutreach} cr once / email contact
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#eef3e8] px-2.5 py-1 text-[11px] font-bold text-[#0a2e24]">
+                Mid Tier: {costs.mid || 5} cr
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                Entry Tier: {costs.low || 2} cr
               </span>
             </div>
           </div>
+
+          {/* Tiered Credit Level Breakdown */}
+          {tiers.length > 0 && (
+            <div className="grid gap-3 md:grid-cols-3">
+              {tiers.map((tier) => (
+                <div key={tier.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tier.badgeClass}`}>
+                      {tier.label}
+                    </span>
+                    <span className="text-sm font-extrabold text-slate-950 tabular-nums">
+                      {tier.credits} credits <span className="text-[10px] font-medium text-slate-500">once</span>
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{tier.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* 3 Pricing Cards */}
           <div className="grid gap-5 md:grid-cols-3">

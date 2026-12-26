@@ -5,6 +5,7 @@ import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
+import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
 import { API_URL, INDUSTRIES } from "@/lib/config";
 
 export default function CofoundersPage() {
@@ -170,11 +171,18 @@ export default function CofoundersPage() {
                     </span>
                   ))}
                 </div>
-                <div className="card-3d-depth-sm mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
+                <div className="card-3d-depth-sm mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 truncate">
                     <TiltIcon iconName="MapPin" size={13} /> {cf.location || "Remote"}
                   </span>
-                  <span>{(cf.industries || []).join(" · ")}</span>
+                  <CreditOutreachButtons
+                    recipientType="cofounder"
+                    recipientId={cf._id}
+                    recipientName={cf.name}
+                    hasEmail={Boolean(cf.hasEmail)}
+                    canChat={Boolean(cf.canChat)}
+                    compact
+                  />
                 </div>
               </TiltCard3D>
             ))}

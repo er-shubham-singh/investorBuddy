@@ -47,7 +47,13 @@ function ChatWorkspaceInner() {
   const [threadSearch, setThreadSearch] = useState("");
   const [threadFilter, setThreadFilter] = useState("all"); // all | both | chat
   const [activeTarget, setActiveTarget] = useState(null); // { threadKey, recipientType, recipientId, name, hasEmail }
-  const [targetUnlock, setTargetUnlock] = useState({ chatUnlocked: false, emailUnlocked: false });
+  const [targetUnlock, setTargetUnlock] = useState({
+    chatUnlocked: false,
+    emailUnlocked: false,
+    canChat: true,
+    tierLabel: "Entry Tier",
+    creditCost: 2,
+  });
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [text, setText] = useState("");
@@ -287,6 +293,9 @@ function ChatWorkspaceInner() {
         setTargetUnlock({
           chatUnlocked: Boolean(json.data.chatUnlocked),
           emailUnlocked: Boolean(json.data.emailUnlocked),
+          canChat: json.data.canChat !== false,
+          tierLabel: json.data.tierLabel || "Entry Tier",
+          creditCost: Number(json.data.creditCost || 2),
         });
       })
       .catch(() => {});
@@ -297,7 +306,8 @@ function ChatWorkspaceInner() {
 
   const isAdmin = user?.role === "admin";
   const balance = Number(wallet?.creditBalance || 0);
-  const chatLocked = !isAdmin && !targetUnlock.chatUnlocked && balance < CHAT_COST;
+  const activeCost = Number(targetUnlock.creditCost || 2);
+  const chatLocked = !isAdmin && !targetUnlock.chatUnlocked && balance < activeCost;
 
   async function handleSend(e) {
     e.preventDefault();
@@ -305,9 +315,9 @@ function ChatWorkspaceInner() {
     if (!clean || !activeTarget) return;
 
     if (chatLocked) {
-      setLockRequired(CHAT_COST);
+      setLockRequired(activeCost);
       setLockReason(
-        `Chat is locked — unlocking chat with ${activeTarget.name} requires ${CHAT_COST} credits (one-time). Future messages to them are free. Balance: ${balance}.`,
+        `Chat is locked — unlocking ${activeTarget.name} (${targetUnlock.tierLabel}) requires ${activeCost} credits once. Future messages are free. Balance: ${balance}.`,
       );
       setCreditsModalOpen(true);
       return;
@@ -632,7 +642,7 @@ function ChatWorkspaceInner() {
                           ? "Admin (Free)"
                           : targetUnlock.chatUnlocked
                             ? "Unlocked · Free unlimited chat"
-                            : `${CHAT_COST} cr one-time unlock`}
+                            : `${targetUnlock.tierLabel} · ${activeCost} cr once`}
                       </p>
                     </div>
                   </div>
@@ -641,10 +651,10 @@ function ChatWorkspaceInner() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!isAdmin && !targetUnlock.emailUnlocked && balance < EMAIL_COST) {
-                          setLockRequired(EMAIL_COST);
+                        if (!isAdmin && !targetUnlock.emailUnlocked && balance < activeCost) {
+                          setLockRequired(activeCost);
                           setLockReason(
-                            `Unlocking email outreach for ${activeTarget.name} requires ${EMAIL_COST} credits once (Balance: ${balance}).`,
+                            `Unlocking email for ${activeTarget.name} (${targetUnlock.tierLabel}) requires ${activeCost} credits once (Balance: ${balance}).`,
                           );
                           setCreditsModalOpen(true);
                           return;
@@ -662,7 +672,7 @@ function ChatWorkspaceInner() {
                     >
                       <Mail size={13} />
                       <span className="hidden sm:inline">
-                        {isAdmin || targetUnlock.emailUnlocked ? "Email (Free)" : `Email (${EMAIL_COST} cr once)`}
+                        {isAdmin || targetUnlock.emailUnlocked ? "Email (Free)" : `Email (${activeCost} cr once)`}
                       </span>
                     </button>
                   )}
@@ -711,8 +721,36 @@ function ChatWorkspaceInner() {
                   <div ref={bottomRef} />
                 </div>
 
-                {/* Locked Low-Credit Composer OR Live Composer */}
-                {chatLocked ? (
+                {/* Unverified / Seeded Profile Notice OR Locked Low-Credit Composer OR Live Composer */}
+                {!isAdmin && targetUnlock.canChat === false ? (
+                  <div className="border-t border-slate-200 bg-slate-50 p-4 text-center">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <Lock size={13} /> Chat unavailable for unverified / seeded profile
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Chat unlocks only after {activeTarget.name} creates an account and verifies their email.
+                      {activeTarget.hasEmail ? " You can reach them via Email below." : ""}
+                    </p>
+                    {activeTarget.hasEmail && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tpl = generateFirstEmailTemplate({
+                            sender: user,
+                            recipientName: activeTarget.name,
+                            recipientType: activeTarget.recipientType,
+                          });
+                          setEmailSubject(tpl.subject);
+                          setEmailBody((prev) => prev || tpl.body);
+                          setEmailModalOpen(true);
+                        }}
+                        className="vuronix-gradient-btn mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white"
+                      >
+                        <Mail size={13} /> Send Email Instead
+                      </button>
+                    )}
+                  </div>
+                ) : chatLocked ? (
                   <div className="border-t border-amber-200 bg-amber-50 p-4 text-center">
                     <p className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
                       <Lock size={13} /> Chat Locked — Low Credits ({balance} left)

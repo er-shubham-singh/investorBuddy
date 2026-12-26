@@ -5,6 +5,7 @@ import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import ExpressInterestModal from "@/components/projects/ExpressInterestModal";
+import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
 import { API_URL } from "@/lib/config";
 import {
   formatBidderCount,
@@ -247,6 +248,16 @@ export default async function ProjectDetail({ params }) {
                 >
                   <TiltIcon iconName="Users" size={15} className="text-emerald-600" /> {formatBidderCount(bidCount)}
                 </a>
+                {project.ownerUserId && (project.ownerCanChat || project.ownerHasEmail) && (
+                  <CreditOutreachButtons
+                    recipientType="user"
+                    recipientId={project.ownerUserId}
+                    recipientName={project.ownerName || project.name}
+                    canChat={Boolean(project.ownerCanChat)}
+                    hasEmail={Boolean(project.ownerHasEmail)}
+                    compact={false}
+                  />
+                )}
               </div>
             </div>
 

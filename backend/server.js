@@ -7,6 +7,7 @@ const User = require("./models/User");
 const { seed } = require("./seeds/seed");
 const { initSocketServer } = require("./utils/realtime");
 const { startMeetingCron, stopMeetingCron } = require("./utils/meetingScheduler");
+const { startBlogCron, stopBlogCron } = require("./utils/blogScheduler");
 
 const server = http.createServer(app);
 initSocketServer(server);
@@ -20,6 +21,7 @@ async function start() {
         await seed();
       }
       startMeetingCron(15 * 1000);
+      startBlogCron(60 * 1000);
     }
     server.listen(env.port, "0.0.0.0", () => console.log(`Investor Ally API listening on port ${env.port}`));
   } catch (error) {
@@ -31,6 +33,7 @@ async function start() {
 async function shutdown(signal) {
   console.log(`${signal} received`);
   stopMeetingCron();
+  stopBlogCron();
   await mongoose.disconnect();
   server.close(() => process.exit(0));
 }

@@ -33,14 +33,14 @@ import { disconnectSocket } from "@/lib/socket";
 
 const drawerLinks = [
   { href: "/", label: "Home" },
-  { href: "/startups", label: "Startups" },
+  { href: "/startups", label: "Explore Startup" },
   { href: "/consultancy", label: "Explore Consultants" },
-  { href: "/investors", label: "Investors" },
+  { href: "/investors", label: "Explore Investors" },
   { href: "/investors?type=Angel+Investor", label: "AI Angels" },
-  { href: "/founders", label: "Founders" },
+  { href: "/founders", label: "Explore Founder" },
   { href: "/courses", label: "Courses" },
-  { href: "/events", label: "Events" },
-  { href: "/co-founders", label: "Co-Founders" },
+  { href: "/events", label: "Networking Events" },
+  { href: "/co-founders", label: "My Co-Founder" },
   { href: "/submit-startup", label: "Add Project" },
   { href: "/chat", label: "Messages / Chat" },
   { href: "/services", label: "Services" },
@@ -298,7 +298,7 @@ export default function PublicNav() {
                       onClick={() => setWorkspaceOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
-                      <Rocket size={14} className="text-[#1d5744]" /> Browse Startups
+                      <Rocket size={14} className="text-[#1d5744]" /> Explore Startup
                     </Link>
                     <Link
                       href="/consultancy"
@@ -312,7 +312,7 @@ export default function PublicNav() {
                       onClick={() => setWorkspaceOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
-                      <Briefcase size={14} className="text-[#1d5744]" /> Investor Directory
+                      <Briefcase size={14} className="text-[#1d5744]" /> Explore Investors
                     </Link>
                     <Link
                       href="/investors?type=Angel+Investor"
@@ -326,7 +326,7 @@ export default function PublicNav() {
                       onClick={() => setWorkspaceOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
-                      <User size={14} className="text-[#1d5744]" /> Founders Directory
+                      <User size={14} className="text-[#1d5744]" /> Explore Founder
                     </Link>
                     <Link
                       href="/courses"
@@ -340,7 +340,14 @@ export default function PublicNav() {
                       onClick={() => setWorkspaceOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
-                      <CalendarDays size={14} className="text-[#1d5744]" /> Events &amp; Meetups
+                      <CalendarDays size={14} className="text-[#1d5744]" /> Networking Events
+                    </Link>
+                    <Link
+                      href="/co-founders"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <UserPlus size={14} className="text-[#1d5744]" /> My Co-Founder
                     </Link>
                     {user && myProjectCount > 0 && (
                       <Link

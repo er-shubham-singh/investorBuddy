@@ -8,7 +8,21 @@ exports.list = async (req, res) => {
     const regex = new RegExp(req.query.search, "i");
     filter.$or = [{ name: regex }, { skills: regex }, { experience: regex }, { location: regex }];
   }
-  const cofounders = await Cofounder.find(filter).sort({ createdAt: -1 }).limit(50);
+  const rows = await Cofounder.find(filter)
+    .populate("user", "email isEmailVerified")
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .lean();
+  const cofounders = rows.map((cf) => {
+    const linked = cf.user && typeof cf.user === "object" ? cf.user : null;
+    const isEmailVerified = Boolean(linked && linked.isEmailVerified);
+    return {
+      ...cf,
+      user: linked ? linked._id : cf.user || null,
+      canChat: isEmailVerified,
+      hasEmail: Boolean(linked?.email),
+    };
+  });
   res.json({ success: true, data: { cofounders } });
 };
 

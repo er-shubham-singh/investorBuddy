@@ -22,6 +22,22 @@ import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 
+const NOTIFY_CATEGORY_OPTIONS = [
+  { id: "all", label: "All Users" },
+  { id: "startup", label: "Startups / Founders" },
+  { id: "investor", label: "Investors" },
+  { id: "consultant", label: "Consultants" },
+  { id: "client", label: "Users / Clients" },
+  { id: "none", label: "Don't Notify" },
+];
+
+function presetDatetime(daysAhead, hour = 9, minute = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  d.setHours(hour, minute, 0, 0);
+  return toLocalDatetimeValue(d);
+}
+
 const EMPTY_BLOG = {
   title: "",
   slug: "",
@@ -29,8 +45,10 @@ const EMPTY_BLOG = {
   description: "",
   content: "",
   image: "",
+  publishMode: "schedule", // now | schedule | draft
   isPublished: true,
   publishAt: "",
+  notifyCategories: ["all"],
   author: "Investor Ally Editorial",
   readTime: "5 min read",
   focusKeyword: "",
@@ -117,11 +135,12 @@ export default function AdminBlogsPage() {
 
   function openCreate() {
     setEditingId(null);
-    setForm(EMPTY_BLOG);
+    setForm({ ...EMPTY_BLOG, publishMode: "schedule", publishAt: presetDatetime(1, 9, 0) });
     setEditorOpen(true);
   }
 
   function openEdit(post) {
+    const st = getPostStatus(post);
     setEditingId(post._id);
     setForm({
       title: post.title || "",
@@ -130,8 +149,15 @@ export default function AdminBlogsPage() {
       description: post.description || "",
       content: post.content || "",
       image: post.image || "",
+      publishMode: st === "draft" ? "draft" : st === "scheduled" ? "schedule" : "now",
       isPublished: post.isPublished !== false,
       publishAt: toLocalDatetimeValue(post.publishAt),
+      notifyCategories:
+        Array.isArray(post.notifyCategories) && post.notifyCategories.length
+          ? post.notifyCategories
+          : post.notifyOnPublish
+            ? ["all"]
+            : ["none"],
       author: post.metadata?.author || "Investor Ally Editorial",
       readTime: post.metadata?.readTime || "5 min read",
       focusKeyword: post.metadata?.focusKeyword || "",
@@ -139,6 +165,17 @@ export default function AdminBlogsPage() {
       metaDescription: post.metadata?.metaDescription || "",
     });
     setEditorOpen(true);
+  }
+
+  function toggleNotifyCategory(catId) {
+    setForm((prev) => {
+      const current = Array.isArray(prev.notifyCategories) ? prev.notifyCategories : ["none"];
+      if (catId === "all") return { ...prev, notifyCategories: ["all"] };
+      if (catId === "none") return { ...prev, notifyCategories: ["none"] };
+      const cleaned = current.filter((c) => c !== "all" && c !== "none");
+      const next = cleaned.includes(catId) ? cleaned.filter((c) => c !== catId) : [...cleaned, catId];
+      return { ...prev, notifyCategories: next.length ? next : ["none"] };
+    });
   }
 
   async function handleUploadImage(file) {
@@ -168,7 +205,24 @@ export default function AdminBlogsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const publishDate = form.publishAt ? new Date(form.publishAt) : new Date();
+      let isPublished = true;
+      let publishDate = new Date();
+      if (form.publishMode === "draft") {
+        isPublished = false;
+        publishDate = form.publishAt ? new Date(form.publishAt) : new Date();
+      } else if (form.publishMode === "schedule") {
+        if (!form.publishAt) {
+          toast.error("Please pick a scheduled date & time.");
+          setSaving(false);
+          return;
+        }
+        publishDate = new Date(form.publishAt);
+      } else {
+        publishDate = new Date(Date.now() - 1000);
+      }
+      const cats = Array.isArray(form.notifyCategories) ? form.notifyCategories : ["none"];
+      const notifyOnPublish = isPublished && !cats.includes("none") && cats.length > 0;
+
       const payload = {
         title: form.title.trim(),
         slug: form.slug.trim(),
@@ -176,8 +230,10 @@ export default function AdminBlogsPage() {
         description: form.description.trim(),
         content: form.content,
         image: form.image.trim(),
-        isPublished: Boolean(form.isPublished),
-        publishAt: form.publishAt ? publishDate.toISOString() : null,
+        isPublished,
+        publishAt: form.publishMode === "draft" && !form.publishAt ? null : publishDate.toISOString(),
+        notifyOnPublish,
+        notifyCategories: cats,
         metadata: {
           author: form.author.trim(),
           readTime: form.readTime.trim(),
@@ -458,7 +514,7 @@ export default function AdminBlogsPage() {
                 placeholder="Article title *"
                 className="h-10 w-full rounded-lg border border-slate-200 px-3 outline-none focus:border-[#1d5744]"
               />
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   value={form.slug}
                   onChange={(e) => setForm({ ...form, slug: e.target.value })}
@@ -471,13 +527,100 @@ export default function AdminBlogsPage() {
                   placeholder="Category"
                   className="h-9 rounded-lg border border-slate-200 px-3 outline-none"
                 />
-                <input
-                  type="datetime-local"
-                  value={form.publishAt}
-                  onChange={(e) => setForm({ ...form, publishAt: e.target.value })}
-                  title="Schedule publish date/time"
-                  className="h-9 rounded-lg border border-slate-200 px-3 outline-none"
-                />
+              </div>
+
+              {/* Explicit Publish & Push Scheduler */}
+              <div className="rounded-xl border border-[#0a2e24]/20 bg-[#f4f7f1] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-[#0a2e24]">Publish &amp; Push Schedule</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: "now", label: "Publish Now" },
+                      { id: "schedule", label: "Schedule Date & Time" },
+                      { id: "draft", label: "Save as Draft" },
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            publishMode: m.id,
+                            publishAt:
+                              m.id === "schedule" && !prev.publishAt
+                                ? presetDatetime(1, 9, 0)
+                                : prev.publishAt,
+                          }))
+                        }
+                        className={`h-7 rounded-full border px-3 text-[11px] font-semibold transition ${
+                          form.publishMode === m.id
+                            ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                            : "border-slate-300 bg-white text-slate-700"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {form.publishMode === "schedule" && (
+                  <div className="space-y-2">
+                    <input
+                      required
+                      type="datetime-local"
+                      value={form.publishAt}
+                      onChange={(e) => setForm({ ...form, publishAt: e.target.value })}
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium outline-none focus:border-[#0a2e24] sm:w-64"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: "Tomorrow 9 AM", val: presetDatetime(1, 9, 0) },
+                        { label: "+3 Days 9 AM", val: presetDatetime(3, 9, 0) },
+                        { label: "Next Week 9 AM", val: presetDatetime(7, 9, 0) },
+                      ].map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setForm({ ...form, publishAt: p.val })}
+                          className="h-7 rounded-lg border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-slate-700 hover:border-[#0a2e24]"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {form.publishMode !== "draft" && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-700">
+                      Auto-send email &amp; push notification when blog goes live:
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {NOTIFY_CATEGORY_OPTIONS.map((opt) => {
+                        const selected = (form.notifyCategories || ["none"]).includes(opt.id);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => toggleNotifyCategory(opt.id)}
+                            className={`h-7 rounded-full border px-2.5 text-[10px] font-semibold transition ${
+                              selected
+                                ? opt.id === "none"
+                                  ? "border-slate-700 bg-slate-700 text-white"
+                                  : "border-[#0a2e24] bg-[#0a2e24] text-white"
+                                : "border-slate-300 bg-white text-slate-700 hover:border-[#0a2e24]"
+                            }`}
+                          >
+                            {selected ? "✓ " : ""}
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-lg border border-slate-200 p-3">
@@ -541,14 +684,6 @@ export default function AdminBlogsPage() {
                 />
               </div>
 
-              <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={form.isPublished}
-                  onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                />
-                Enable publishing (auto-publishes at scheduled date/time)
-              </label>
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
@@ -556,7 +691,17 @@ export default function AdminBlogsPage() {
                 Cancel
               </button>
               <button disabled={saving} className="vuronix-gradient-btn h-9 rounded-lg px-5 text-xs font-bold text-white">
-                {saving ? <ButtonLoader label="Saving..." /> : editingId ? "Save Changes" : "Save Article"}
+                {saving ? (
+                  <ButtonLoader label="Saving..." />
+                ) : form.publishMode === "schedule" ? (
+                  "Schedule Article"
+                ) : form.publishMode === "draft" ? (
+                  "Save Draft"
+                ) : editingId ? (
+                  "Update & Publish"
+                ) : (
+                  "Publish Now"
+                )}
               </button>
             </div>
           </form>

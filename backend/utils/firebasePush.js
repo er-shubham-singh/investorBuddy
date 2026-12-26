@@ -99,6 +99,9 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
   const endpoint = `https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`;
   const absoluteLink = buildAbsoluteLink(link);
   const notifTag = tag || `ia-alert-${Date.now()}`;
+  const logoIconUrl =
+    String(process.env.NOTIFICATION_ICON_URL || "").trim() ||
+    "https://res.cloudinary.com/da1ugn0cq/image/upload/f_png,w_256,q_auto/v1798263203/investors-buddy/brand/zenm8erlk7xs8mpahgzs.png";
 
   let sent = 0;
   let failed = 0;
@@ -116,10 +119,11 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
         body: JSON.stringify({
           message: {
             token,
-            // Native notification payload for React Native (Android & iOS)
+            // Native notification payload for React Native (Android & iOS) with real Investor Ally logo
             notification: {
               title: String(title || "Investor Ally"),
               body: String(body || ""),
+              image: logoIconUrl,
             },
             android: {
               priority: "HIGH",
@@ -128,6 +132,8 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
                 channel_id: "investor_ally_alerts",
                 sound: "default",
                 tag: notifTag,
+                color: "#0a2e24",
+                image: logoIconUrl,
                 notification_priority: "PRIORITY_MAX",
                 default_vibrate_timings: true,
               },
@@ -144,7 +150,11 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
                   },
                   sound: "default",
                   badge: 1,
+                  "mutable-content": 1,
                 },
+              },
+              fcm_options: {
+                image: logoIconUrl,
               },
             },
             webpush: {
@@ -155,8 +165,8 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
               notification: {
                 title: String(title || "Investor Ally"),
                 body: String(body || ""),
-                icon: `${String(process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "")}/investor-ally-icon.svg`,
-                badge: `${String(process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "")}/investor-ally-icon.svg`,
+                icon: logoIconUrl,
+                badge: logoIconUrl,
                 tag: notifTag,
                 renotify: true,
                 vibrate: [180, 90, 180],
@@ -165,7 +175,14 @@ async function sendPushToTokens(tokens, { title, body, link = "/", data = {}, ta
                 link: absoluteLink,
               },
             },
-            data: Object.entries({ ...data, title: String(title || "Investor Ally"), body: String(body || ""), link }).reduce((acc, [k, v]) => {
+            data: Object.entries({
+              ...data,
+              title: String(title || "Investor Ally"),
+              body: String(body || ""),
+              link,
+              icon: logoIconUrl,
+              logo: logoIconUrl,
+            }).reduce((acc, [k, v]) => {
               acc[k] = String(v ?? "");
               return acc;
             }, {}),

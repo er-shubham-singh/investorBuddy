@@ -60,6 +60,9 @@ export function generateFirstChatMessage({ sender, recipientName = "there", reci
   if (recipientType === "investor") {
     return `Hi ${firstName}, I'm ${intro}. I'm building ${company || "an exciting venture"} and raising capital through Investor Ally. Your investment thesis really stood out — I'd love to share our pitch deck, traction metrics, and explore a quick intro call.`;
   }
+  if (recipientType === "cofounder") {
+    return `Hi ${firstName}, I'm ${intro}. I came across your co-founder profile on Investor Ally and love your background! I'm building ${company || "an early-stage startup"} and would love to explore partnering up.`;
+  }
   if (recipientType === "founder") {
     return `Hi ${firstName}, I'm ${intro}. Really admire what you're building! I'm working on ${company || "a startup"} on Investor Ally and would love to connect, swap insights, and learn from your founder journey.`;
   }

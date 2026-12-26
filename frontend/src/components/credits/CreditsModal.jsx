@@ -223,8 +223,18 @@ export default function CreditsModal({
             />
           </div>
 
+          {/* Compact Tiered Credit Cost Legend */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#f6f8f4] px-3.5 py-2.5 text-[11px]">
+            <span className="font-semibold text-slate-700">One-time unlock per contact:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-[#0a2e24] px-2.5 py-0.5 font-bold text-[#dce4c9]">Top: 10 cr</span>
+              <span className="rounded-full bg-[#dce4c9] px-2.5 py-0.5 font-bold text-[#0a2e24]">Mid: 5 cr</span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-slate-700 border border-slate-200">Entry: 2 cr</span>
+            </div>
+          </div>
+
           {/* 3 Plan Cards */}
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
             {plans.map((plan) => (
               <div
                 key={plan.id}

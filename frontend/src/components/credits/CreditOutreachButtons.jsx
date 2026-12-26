@@ -25,6 +25,7 @@ export default function CreditOutreachButtons({
   recipientId,
   recipientName = "Contact",
   hasEmail = false,
+  canChat = false,
   compact = true,
 }) {
   const [wallet, setWallet] = useState(null);
@@ -37,6 +38,7 @@ export default function CreditOutreachButtons({
   const [subject, setSubject] = useState("Connecting via Investor Ally");
   const [emailBody, setEmailBody] = useState("");
   const [emailUnlocked, setEmailUnlocked] = useState(false);
+  const [tierInfo, setTierInfo] = useState({ tierLabel: "Contact", creditCost: EMAIL_COST });
   const [sendingEmail, setSendingEmail] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -87,6 +89,8 @@ export default function CreditOutreachButtons({
       return;
     }
     let alreadyUnlocked = w.roleGroup === "admin";
+    let dynamicCost = EMAIL_COST;
+    let tierLabel = "Contact";
     try {
       const unlockRes = await fetch(
         `${API_URL}/credits/unlock-status?recipientType=${encodeURIComponent(recipientType)}&recipientId=${encodeURIComponent(recipientId || "")}`,
@@ -95,16 +99,19 @@ export default function CreditOutreachButtons({
       if (unlockRes.ok) {
         const ud = (await unlockRes.json())?.data;
         alreadyUnlocked = Boolean(ud?.emailUnlocked || ud?.isAdmin);
+        if (ud?.creditCost) dynamicCost = Number(ud.creditCost);
+        if (ud?.tierLabel) tierLabel = ud.tierLabel;
       }
     } catch {
       // fall through to balance check
     }
     setEmailUnlocked(alreadyUnlocked);
+    setTierInfo({ tierLabel, creditCost: dynamicCost });
 
-    if (!alreadyUnlocked && Number(w.creditBalance || 0) < EMAIL_COST) {
-      setLockRequired(EMAIL_COST);
+    if (!alreadyUnlocked && Number(w.creditBalance || 0) < dynamicCost) {
+      setLockRequired(dynamicCost);
       setLockReason(
-        `Unlocking email outreach for ${recipientName} requires ${EMAIL_COST} credits (one-time). Future emails to them are free. Balance: ${w.creditBalance || 0}.`,
+        `Unlocking ${recipientName} (${tierLabel}) requires ${dynamicCost} credits once. Future emails to them are free. Balance: ${w.creditBalance || 0}.`,
       );
       setCreditsModalOpen(true);
       return;
@@ -165,16 +172,18 @@ export default function CreditOutreachButtons({
   return (
     <>
       <div className="flex items-center gap-1.5">
-        <Link
-          href={chatHref}
-          title={`Open chat (${CHAT_COST} credits once · unlimited after)`}
-          className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 transition hover:border-[#1d5744] hover:text-[#0a2e24] ${
-            compact ? "h-7 px-2 text-[10px]" : "h-9 px-3 text-xs"
-          }`}
-        >
-          <MessageCircle size={compact ? 11 : 13} />
-          <span>Chat</span>
-        </Link>
+        {canChat && (
+          <Link
+            href={chatHref}
+            title={`Open chat (${CHAT_COST} credits once · unlimited after)`}
+            className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 transition hover:border-[#1d5744] hover:text-[#0a2e24] ${
+              compact ? "h-7 px-2 text-[10px]" : "h-9 px-3 text-xs"
+            }`}
+          >
+            <MessageCircle size={compact ? 11 : 13} />
+            <span>Chat</span>
+          </Link>
+        )}
 
         {hasEmail && (
           <button
@@ -209,7 +218,7 @@ export default function CreditOutreachButtons({
                   {emailUnlocked ? (
                     <>Already unlocked · <strong className="text-emerald-700">Free unlimited emails</strong></>
                   ) : (
-                    <>One-time unlock: <strong>{EMAIL_COST} credits</strong> (free after · Balance: {Number(wallet?.creditBalance || 0)})</>
+                    <><strong>{tierInfo.tierLabel}</strong> · One-time unlock: <strong>{tierInfo.creditCost} credits</strong> (free after · Balance: {Number(wallet?.creditBalance || 0)})</>
                   )}
                 </p>
               </div>
@@ -254,7 +263,7 @@ export default function CreditOutreachButtons({
                 {sendingEmail ? (
                   <ButtonLoader label="Sending..." />
                 ) : (
-                  <><Mail size={13} /> {emailUnlocked ? "Send Email (Free)" : `Send Email (-${EMAIL_COST} cr once)`}</>
+                  <><Mail size={13} /> {emailUnlocked ? "Send Email (Free)" : `Send Email (-${tierInfo.creditCost} cr once)`}</>
                 )}
               </button>
             </div>

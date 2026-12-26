@@ -10,7 +10,7 @@ const directMessageSchema = new mongoose.Schema(
     recipientUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     recipientType: {
       type: String,
-      enum: ["user", "investor", "founder", "consultant"],
+      enum: ["user", "investor", "founder", "cofounder", "consultant"],
       required: true,
     },
     recipientRefId: { type: String, required: true, trim: true },

@@ -4,6 +4,7 @@ const dotenv = require("dotenv");
 const User = require("../models/User");
 const Investor = require("../models/Investor");
 const Founder = require("../models/Founder");
+const Cofounder = require("../models/Cofounder");
 const Consultant = require("../models/Consultant");
 const Coupon = require("../models/Coupon");
 const CreditTransaction = require("../models/CreditTransaction");
@@ -11,7 +12,9 @@ const DirectMessage = require("../models/DirectMessage");
 const { evaluateCoupon } = require("./coupon.controller");
 const {
   CREDIT_COSTS,
+  CREDIT_TIERS,
   CREDIT_PLANS,
+  getCreditTierForRecipient,
   getPlanById,
   getRoleGroupForRole,
 } = require("../config/credits");
@@ -35,53 +38,90 @@ function buildThreadKey(senderId, recipientType, recipientRefId, recipientUserId
 }
 
 async function resolveRecipient(recipientType, recipientId) {
-  const cleanType = ["user", "investor", "founder", "consultant"].includes(recipientType)
+  const cleanType = ["user", "investor", "founder", "cofounder", "consultant"].includes(recipientType)
     ? recipientType
     : "";
   const cleanId = String(recipientId || "").trim();
   if (!cleanType || !cleanId) return null;
 
   if (cleanType === "investor") {
-    const doc = await Investor.findById(cleanId).select("name email user type").lean();
+    const doc = await Investor.findById(cleanId)
+      .populate("user", "email isEmailVerified")
+      .select("name email user type dealsCompleted ticketSize")
+      .lean();
     if (!doc) return null;
+    const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "investor",
       refId: String(doc._id),
-      userId: doc.user || null,
+      userId: linked ? linked._id : null,
+      canChat: Boolean(linked && linked.isEmailVerified),
       name: doc.name,
-      email: doc.email || "",
+      email: doc.email || linked?.email || "",
+      ...getCreditTierForRecipient("investor", doc),
     };
   }
   if (cleanType === "founder") {
-    const doc = await Founder.findById(cleanId).select("name email company").lean();
+    const doc = await Founder.findById(cleanId)
+      .populate("user", "email isEmailVerified")
+      .select("name email company isFeatured user")
+      .lean();
     if (!doc) return null;
+    const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "founder",
       refId: String(doc._id),
-      userId: null,
+      userId: linked ? linked._id : null,
+      canChat: Boolean(linked && linked.isEmailVerified),
       name: doc.name,
-      email: doc.email || "",
+      email: doc.email || linked?.email || "",
+      ...getCreditTierForRecipient("founder", doc),
+    };
+  }
+  if (cleanType === "cofounder") {
+    const doc = await Cofounder.findById(cleanId)
+      .populate("user", "email isEmailVerified")
+      .select("name user availability skills")
+      .lean();
+    if (!doc) return null;
+    const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
+    return {
+      type: "cofounder",
+      refId: String(doc._id),
+      userId: linked ? linked._id : null,
+      canChat: Boolean(linked && linked.isEmailVerified),
+      name: doc.name,
+      email: linked?.email || "",
+      ...getCreditTierForRecipient("cofounder", doc),
     };
   }
   if (cleanType === "consultant") {
-    const doc = await Consultant.findById(cleanId).select("name email user").lean();
+    const doc = await Consultant.findById(cleanId)
+      .populate("user", "email isEmailVerified")
+      .select("name email user experienceYears hourlyRate feePerHour")
+      .lean();
     if (!doc) return null;
+    const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "consultant",
       refId: String(doc._id),
-      userId: doc.user || null,
+      userId: linked ? linked._id : null,
+      canChat: Boolean(linked && linked.isEmailVerified),
       name: doc.name,
-      email: doc.email || "",
+      email: doc.email || linked?.email || "",
+      ...getCreditTierForRecipient("consultant", doc),
     };
   }
-  const doc = await User.findById(cleanId).select("name email role").lean();
+  const doc = await User.findById(cleanId).select("name email role isEmailVerified").lean();
   if (!doc) return null;
   return {
     type: "user",
     refId: String(doc._id),
     userId: doc._id,
+    canChat: Boolean(doc.isEmailVerified),
     name: doc.name,
     email: doc.email || "",
+    ...getCreditTierForRecipient("user", doc),
   };
 }
 
@@ -102,6 +142,7 @@ exports.getPlans = async (req, res) => {
     data: {
       plansByRole: CREDIT_PLANS,
       costs: CREDIT_COSTS,
+      tiers: CREDIT_TIERS,
       testMode: /^rzp_test_/i.test(keyId),
     },
   });
@@ -419,12 +460,19 @@ exports.getUnlockStatus = async (req, res) => {
     target = await resolveRecipient(recipientType, recipientId);
   }
   if (!target && rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
-    target = { type: "external", refId: rawEmail, userId: null, name: rawEmail, email: rawEmail };
+    target = {
+      type: "external",
+      refId: rawEmail,
+      userId: null,
+      name: rawEmail,
+      email: rawEmail,
+      ...getCreditTierForRecipient("external"),
+    };
   }
   if (!target) {
     return res.json({
       success: true,
-      data: { chatUnlocked: false, emailUnlocked: false },
+      data: { chatUnlocked: false, emailUnlocked: false, tier: "low", tierLabel: "Entry Tier", creditCost: CREDIT_COSTS.low },
     });
   }
 
@@ -440,7 +488,15 @@ exports.getUnlockStatus = async (req, res) => {
 
   res.json({
     success: true,
-    data: { chatUnlocked, emailUnlocked, threadKey },
+    data: {
+      chatUnlocked,
+      emailUnlocked,
+      canChat: Boolean(target.canChat),
+      threadKey,
+      tier: target.tier || "low",
+      tierLabel: target.tierLabel || "Entry Tier",
+      creditCost: Number(target.creditCost || CREDIT_COSTS.low),
+    },
   });
 };
 
@@ -468,6 +524,7 @@ exports.sendCreditEmail = async (req, res) => {
       userId: null,
       name: String(toName || cleanEmail.split("@")[0]).trim(),
       email: cleanEmail,
+      ...getCreditTierForRecipient("external"),
     };
   }
   if (!target) {
@@ -482,7 +539,8 @@ exports.sendCreditEmail = async (req, res) => {
 
   const isAdmin = req.user.role === "admin";
   const alreadyUnlocked = isAdmin ? true : await isEmailUnlockedForRecipient(req.user._id, target);
-  const cost = isAdmin || alreadyUnlocked ? 0 : CREDIT_COSTS.emailOutreach;
+  const tierCost = Number(target.creditCost || CREDIT_COSTS.mid);
+  const cost = isAdmin || alreadyUnlocked ? 0 : tierCost;
   let updatedUser = req.user;
 
   if (cost > 0) {
@@ -575,6 +633,25 @@ exports.sendCreditEmail = async (req, res) => {
   }
 
   emitWalletUpdate(updatedUser);
+
+  // Send confirmation email copy to sender's own email account (non-blocking)
+  if (req.user.email && req.user.email.toLowerCase() !== String(target.email || "").toLowerCase()) {
+    sendZohoEmail({
+      to: { email: req.user.email, name: req.user.name || "Member" },
+      title: `Email sent confirmation: ${target.name}`,
+      message: [
+        `Hi ${req.user.name || "there"},`,
+        "",
+        "Your email was delivered successfully via Investor Ally.",
+        "",
+        `Recipient: ${target.name}`,
+        `Subject: ${cleanSubject}`,
+        `Credits Used: ${cost > 0 ? `${cost} credits (one-time unlock)` : "0 credits (Free)"}`,
+        `Remaining Balance: ${Number(updatedUser.creditBalance || 0)} credits`,
+      ].join("\n"),
+      link: "https://www.investorally.cv/chat",
+    }).catch(() => {});
+  }
 
   res.json({
     success: true,
@@ -675,13 +752,21 @@ exports.sendDirectMessage = async (req, res) => {
   if (!target) {
     return res.status(404).json({ success: false, message: "Recipient not found." });
   }
+  if (!target.canChat && req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      code: "CHAT_UNAVAILABLE",
+      message: "Chat is only available for accounts with a verified email. Please use Email outreach instead.",
+    });
+  }
 
   const threadKey = buildThreadKey(req.user._id, target.type, target.refId, target.userId);
   const isAdmin = req.user.role === "admin";
   const alreadyUnlocked = isAdmin
     ? true
     : await isChatUnlockedForRecipient(req.user._id, threadKey, target);
-  const cost = isAdmin || alreadyUnlocked ? 0 : CREDIT_COSTS.chatMessage;
+  const tierCost = Number(target.creditCost || CREDIT_COSTS.low);
+  const cost = isAdmin || alreadyUnlocked ? 0 : tierCost;
   let updatedUser = req.user;
 
   if (cost > 0) {

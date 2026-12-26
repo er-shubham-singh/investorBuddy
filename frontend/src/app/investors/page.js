@@ -169,7 +169,8 @@ export default async function InvestorsPage({ searchParams }) {
                         recipientType="investor"
                         recipientId={investor._id}
                         recipientName={investor.name}
-                        hasEmail={Boolean(investor.email)}
+                        hasEmail={Boolean(investor.hasEmail ?? investor.email)}
+                        canChat={Boolean(investor.canChat)}
                       />
                       {investor.website && (
                         <a

@@ -20,11 +20,13 @@ export default function PublicFooter() {
           <div>
             <p className="text-sm font-semibold text-[#0a2e24]">Marketplace</p>
             <div className="mt-3 flex flex-col gap-2 text-sm text-[#445c52]">
-              <Link href="/startups" className="transition hover:text-[#0a2e24]">All Projects</Link>
-              <Link href="/investors" className="transition hover:text-[#0a2e24]">Investors</Link>
+              <Link href="/startups" className="transition hover:text-[#0a2e24]">Explore Startup</Link>
+              <Link href="/investors" className="transition hover:text-[#0a2e24]">Explore Investors</Link>
+              <Link href="/founders" className="transition hover:text-[#0a2e24]">Explore Founder</Link>
+              <Link href="/co-founders" className="transition hover:text-[#0a2e24]">My Co-Founder</Link>
               <Link href="/consultancy" className="transition hover:text-[#0a2e24]">Explore Consultants</Link>
               <Link href="/courses" className="transition hover:text-[#0a2e24]">Courses</Link>
-              <Link href="/events" className="transition hover:text-[#0a2e24]">Events</Link>
+              <Link href="/events" className="transition hover:text-[#0a2e24]">Networking Events</Link>
               <Link href="/consultancy-panel" className="transition hover:text-[#0a2e24]">Consultants Dashboard</Link>
               <Link href="/submit-startup" className="transition hover:text-[#0a2e24]">Add Project</Link>
               <Link href="/my-projects" className="transition hover:text-[#0a2e24]">My Projects</Link>

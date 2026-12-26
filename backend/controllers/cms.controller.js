@@ -2,6 +2,7 @@ const SiteContent = require("../models/SiteContent");
 const CmsItem = require("../models/CmsItem");
 const JobApplication = require("../models/JobApplication");
 const { ensureCmsDefaults, DEFAULT_PAGES } = require("../config/cmsDefaults");
+const { broadcastToAllUsers } = require("../utils/notifications");
 
 const ALLOWED_PAGE_KEYS = ["home", "about", "contact", "privacy", "terms"];
 const ALLOWED_ITEM_TYPES = ["service", "blog", "career", "partner", "testimonial", "faq", "pricing"];
@@ -173,6 +174,8 @@ exports.createAdminItem = async (req, res) => {
     order,
     isPublished,
     publishAt,
+    notifyOnPublish,
+    notifyCategories,
     isFeatured,
   } = req.body || {};
 
@@ -196,6 +199,15 @@ exports.createAdminItem = async (req, res) => {
     }
   }
 
+  const resolvedPublishAt = publishAt ? new Date(publishAt) : null;
+  const resolvedNotifyCats = Array.isArray(notifyCategories) ? notifyCategories : [];
+  const shouldNotifyFlag =
+    type === "blog" && Boolean(notifyOnPublish) && !resolvedNotifyCats.includes("none");
+  const isDueNow =
+    type === "blog" &&
+    isPublished !== false &&
+    (!resolvedPublishAt || resolvedPublishAt.getTime() <= Date.now());
+
   const item = await CmsItem.create({
     collectionType: type,
     title: String(title).trim(),
@@ -211,15 +223,31 @@ exports.createAdminItem = async (req, res) => {
     metadata: metadata && typeof metadata === "object" ? metadata : {},
     order: Number(order || 0),
     isPublished: isPublished !== false,
-    publishAt: publishAt ? new Date(publishAt) : null,
+    publishAt: resolvedPublishAt,
+    notifyOnPublish: shouldNotifyFlag,
+    notifyCategories: resolvedNotifyCats,
+    notifiedAt: isDueNow && shouldNotifyFlag ? new Date() : null,
     isFeatured: Boolean(isFeatured),
     createdBy: req.user._id,
     updatedBy: req.user._id,
   });
 
+  if (isDueNow && shouldNotifyFlag) {
+    broadcastToAllUsers({
+      title: `New Article: ${item.title}`,
+      message: item.description || `A new ${item.category || "insights"} article is now live on Investor Ally.`,
+      link: `/blog/${item.slug}`,
+      targetCategories: resolvedNotifyCats.length ? resolvedNotifyCats : ["all"],
+      meta: { kind: "new_blog", blogId: String(item._id), tag: `blog-${item._id}` },
+    }).catch(() => {});
+  }
+
   res.status(201).json({
     success: true,
-    message: "Content item created and published.",
+    message:
+      type === "blog" && resolvedPublishAt && resolvedPublishAt.getTime() > Date.now()
+        ? `Blog scheduled for ${resolvedPublishAt.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
+        : "Content item created and published.",
     data: { item },
   });
 };
@@ -240,6 +268,8 @@ exports.updateAdminItem = async (req, res) => {
     "order",
     "isPublished",
     "publishAt",
+    "notifyOnPublish",
+    "notifyCategories",
     "isFeatured",
   ];
   const updates = { updatedBy: req.user._id };
@@ -248,8 +278,13 @@ exports.updateAdminItem = async (req, res) => {
       if (field === "slug") updates.slug = makeSlug(req.body.slug);
       else if (field === "order") updates.order = Number(req.body.order || 0);
       else if (field === "publishAt") updates.publishAt = req.body.publishAt ? new Date(req.body.publishAt) : null;
+      else if (field === "notifyCategories") updates.notifyCategories = Array.isArray(req.body.notifyCategories) ? req.body.notifyCategories : [];
       else updates[field] = req.body[field];
     }
+  }
+  // If rescheduled into the future, allow cron to notify when it actually goes live
+  if (updates.publishAt && updates.publishAt.getTime() > Date.now()) {
+    updates.notifiedAt = null;
   }
   if (req.body.image !== undefined && String(req.body.image).trim()) {
     const existing = await CmsItem.findById(req.params.id).select("collectionType").lean();

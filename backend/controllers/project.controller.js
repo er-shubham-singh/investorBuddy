@@ -343,6 +343,17 @@ exports.getBySlug = async (req, res) => {
     .limit(12)
     .select("investorName investorType organization ticketAmount equityPercent bidType status source createdAt");
   publicProject.recentBids = recentBids;
+  if (project.createdBy) {
+    const owner = await User.findById(project.createdBy).select("name email isEmailVerified").lean();
+    const verifiedOwner = Boolean(owner && owner.isEmailVerified);
+    publicProject.ownerUserId = owner ? String(owner._id) : "";
+    publicProject.ownerName = owner?.name || project.name;
+    publicProject.ownerCanChat = verifiedOwner;
+    publicProject.ownerHasEmail = Boolean(owner?.email);
+  } else {
+    publicProject.ownerCanChat = false;
+    publicProject.ownerHasEmail = false;
+  }
   res.json({ success: true, data: { project: publicProject } });
 };
 
