@@ -26,5 +26,6 @@ const founderSchema = new mongoose.Schema(
 
 founderSchema.index({ name: "text", company: "text", jobTitle: "text", industry: "text", description: "text" });
 founderSchema.index({ name: 1, company: 1 }, { unique: true });
+founderSchema.index({ status: 1, badge: 1, industry: 1 });
 
 module.exports = mongoose.model("Founder", founderSchema);

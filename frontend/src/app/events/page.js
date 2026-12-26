@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import { PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 
@@ -27,6 +28,43 @@ export default function EventsPage() {
   const [mode, setMode] = useState("All");
   const [category, setCategory] = useState("All");
   const [q, setQ] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftScope, setDraftScope] = useState("upcoming");
+  const [draftMode, setDraftMode] = useState("All");
+  const [draftCategory, setDraftCategory] = useState("All");
+
+  const scopeLabels = { upcoming: "Upcoming", past: "Past Events", all: "All Events" };
+  const activeFilters = [
+    scope !== "upcoming" && { key: "scope", label: scopeLabels[scope] || scope },
+    mode !== "All" && { key: "mode", label: mode },
+    category !== "All" && { key: "category", label: category },
+  ].filter(Boolean);
+
+  function openFilters() {
+    setDraftScope(scope);
+    setDraftMode(mode);
+    setDraftCategory(category);
+    setFilterOpen(true);
+  }
+
+  function applyFilters() {
+    setScope(draftScope);
+    setMode(draftMode);
+    setCategory(draftCategory);
+    setFilterOpen(false);
+    loadEvents(draftScope, draftMode, draftCategory, q);
+  }
+
+  function resetFilters() {
+    setDraftScope("upcoming");
+    setDraftMode("All");
+    setDraftCategory("All");
+    setScope("upcoming");
+    setMode("All");
+    setCategory("All");
+    setFilterOpen(false);
+    loadEvents("upcoming", "All", "All", q);
+  }
 
   async function loadEvents(s = scope, m = mode, c = category, search = q) {
     setLoading(true);
@@ -95,63 +133,124 @@ export default function EventsPage() {
       </section>
 
       <section className="mx-auto max-w-[1380px] px-4 py-8 sm:px-6">
-        {/* Controls */}
+        {/* Compact Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: "upcoming", label: "Upcoming" },
-              { id: "past", label: "Past Events" },
-              { id: "all", label: "All" },
-            ].map((tab) => (
+            <span className="text-xs font-semibold text-slate-600">
+              {loading ? "Loading events..." : `${events.length} event${events.length === 1 ? "" : "s"}`}
+            </span>
+            {activeFilters.map((f) => (
               <button
-                key={tab.id}
+                key={f.key}
                 type="button"
                 onClick={() => {
-                  setScope(tab.id);
-                  loadEvents(tab.id, mode, category, q);
+                  const nextScope = f.key === "scope" ? "upcoming" : scope;
+                  const nextMode = f.key === "mode" ? "All" : mode;
+                  const nextCat = f.key === "category" ? "All" : category;
+                  setScope(nextScope);
+                  setMode(nextMode);
+                  setCategory(nextCat);
+                  loadEvents(nextScope, nextMode, nextCat, q);
                 }}
-                className={`h-8 rounded-full border px-4 text-xs font-semibold transition ${
-                  scope === tab.id
-                    ? "border-[#0a2e24] bg-[#0a2e24] text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-[#1d5744]"
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
               >
-                {tab.label}
+                <span>{f.label}</span>
+                <span className="opacity-70">×</span>
               </button>
             ))}
+            {activeFilters.length > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-semibold text-slate-500 hover:text-[#0a2e24]"
+              >
+                Clear all
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={mode}
-              onChange={(e) => {
-                setMode(e.target.value);
-                loadEvents(scope, e.target.value, category, q);
-              }}
-              className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 outline-none"
-            >
-              {MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m === "All" ? "All Modes" : m}
-                </option>
-              ))}
-            </select>
-            <select
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                loadEvents(scope, mode, e.target.value, q);
-              }}
-              className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 outline-none"
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c === "All" ? "All Types" : c}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FilterTriggerButton count={activeFilters.length} onClick={openFilters} />
         </div>
+
+        <FilterDrawer
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="Filter Events"
+          subtitle="Narrow by schedule, mode & event type"
+          onReset={resetFilters}
+          onApply={applyFilters}
+          resetLabel="Reset All"
+        >
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Schedule
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: "upcoming", label: "Upcoming" },
+                { id: "past", label: "Past Events" },
+                { id: "all", label: "All Events" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDraftScope(tab.id)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftScope === tab.id
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Format / Mode
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDraftMode(m)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftMode === m
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {m === "All" ? "All Modes" : m}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Event Type
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setDraftCategory(c)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftCategory === c
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {c === "All" ? "All Types" : c}
+                </button>
+              ))}
+            </div>
+          </div>
+        </FilterDrawer>
 
         {/* Events Grid — Full-width Square-Corner Banners */}
         <div className="mt-7">

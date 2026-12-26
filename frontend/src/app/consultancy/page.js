@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Award,
@@ -20,10 +19,10 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  X,
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import FilterDrawer from "@/components/ui/FilterDrawer";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { PageLoader } from "@/components/ui/Loader";
@@ -92,13 +91,6 @@ export default function ConsultancyDirectoryPage() {
   useEffect(() => {
     loadConsultants();
   }, [domain, availability, maxFee, minExp, sort]);
-
-  useEffect(() => {
-    document.body.style.overflow = filterOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [filterOpen]);
 
   function openFilterDrawer() {
     setDraftDomain(domain);
@@ -594,209 +586,154 @@ export default function ConsultancyDirectoryPage() {
 
       <PublicFooter />
 
-      {/* Right-Side Full-Height (h-screen) Filter Drawer */}
-      <AnimatePresence>
-        {filterOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setFilterOpen(false)}
-            className="fixed inset-0 z-[100] flex justify-end bg-slate-950/50 backdrop-blur-xs"
-          >
-            <motion.aside
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", stiffness: 320, damping: 34 }}
-              onClick={(e) => e.stopPropagation()}
-              aria-label="Filter consultants"
-              className="flex h-dvh w-full max-w-sm flex-col border-l border-slate-200 bg-white shadow-2xl"
+      {/* Responsive Filter Drawer: Bottom sheet on mobile, Right-side h-dvh on desktop */}
+      <FilterDrawer
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filter Consultants"
+        subtitle="Narrow by field, fee, availability & experience"
+        onReset={resetAllFilters}
+        onApply={applyFilters}
+        resetLabel="Reset All"
+      >
+        {/* Expertise Domain */}
+        <div>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Expertise Field
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setDraftDomain("")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                draftDomain === ""
+                  ? "border-slate-950 bg-slate-950 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+              }`}
             >
-              {/* Drawer Header */}
-              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-indigo-600">
-                    <SlidersHorizontal size={15} />
-                  </span>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-950">Filter Consultants</h2>
-                    <p className="text-[11px] text-slate-500">Narrow by field, fee, availability &amp; experience</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFilterOpen(false)}
-                  aria-label="Close filter drawer"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <X size={15} />
-                </button>
-              </div>
+              All Fields
+            </button>
+            {CONSULTANCY_DOMAINS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDraftDomain(d)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  draftDomain === d
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </div>
 
-              {/* Drawer Scrollable Options */}
-              <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
-                {/* Expertise Domain */}
-                <div>
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Expertise Field
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDraftDomain("")}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                        draftDomain === ""
-                          ? "border-slate-950 bg-slate-950 text-white"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                      }`}
-                    >
-                      All Fields
-                    </button>
-                    {CONSULTANCY_DOMAINS.map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDraftDomain(d)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          draftDomain === d
-                            ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        {d}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {/* Availability */}
+        <div>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Availability
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["", "Any"],
+              ["Available", "Available"],
+              ["Limited", "Limited"],
+              ["Booked", "Booked"],
+            ].map(([val, lbl]) => (
+              <button
+                key={lbl}
+                type="button"
+                onClick={() => setDraftAvailability(val)}
+                className={`h-9 rounded-xl border text-xs font-semibold transition ${
+                  draftAvailability === val
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
 
-                {/* Availability */}
-                <div>
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Availability
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      ["", "Any"],
-                      ["Available", "Available"],
-                      ["Limited", "Limited"],
-                      ["Booked", "Booked"],
-                    ].map(([val, lbl]) => (
-                      <button
-                        key={lbl}
-                        type="button"
-                        onClick={() => setDraftAvailability(val)}
-                        className={`h-9 rounded-xl border text-xs font-semibold transition ${
-                          draftAvailability === val
-                            ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {/* Max Hourly Fee */}
+        <div>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Max Hourly Fee (₹ INR)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              ["", "Any fee"],
+              ["2000", "≤ ₹2,000"],
+              ["3000", "≤ ₹3,000"],
+              ["4000", "≤ ₹4,000"],
+              ["5000", "≤ ₹5,000"],
+            ].map(([val, lbl]) => (
+              <button
+                key={lbl}
+                type="button"
+                onClick={() => setDraftMaxFee(val)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  draftMaxFee === val
+                    ? "border-sky-600 bg-sky-50 text-sky-800"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
 
-                {/* Max Hourly Fee */}
-                <div>
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Max Hourly Fee (₹ INR)
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      ["", "Any fee"],
-                      ["2000", "≤ ₹2,000"],
-                      ["3000", "≤ ₹3,000"],
-                      ["4000", "≤ ₹4,000"],
-                      ["5000", "≤ ₹5,000"],
-                    ].map(([val, lbl]) => (
-                      <button
-                        key={lbl}
-                        type="button"
-                        onClick={() => setDraftMaxFee(val)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          draftMaxFee === val
-                            ? "border-sky-600 bg-sky-50 text-sky-800"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300"
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {/* Minimum Experience */}
+        <div>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Minimum Experience
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              ["", "Any"],
+              ["5", "5+ yrs"],
+              ["8", "8+ yrs"],
+              ["10", "10+ yrs"],
+              ["12", "12+ yrs"],
+            ].map(([val, lbl]) => (
+              <button
+                key={lbl}
+                type="button"
+                onClick={() => setDraftMinExp(val)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  draftMinExp === val
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
 
-                {/* Minimum Experience */}
-                <div>
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Minimum Experience
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      ["", "Any"],
-                      ["5", "5+ yrs"],
-                      ["8", "8+ yrs"],
-                      ["10", "10+ yrs"],
-                      ["12", "12+ yrs"],
-                    ].map(([val, lbl]) => (
-                      <button
-                        key={lbl}
-                        type="button"
-                        onClick={() => setDraftMinExp(val)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          draftMinExp === val
-                            ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Sort By */}
-                <div>
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Sort Results By
-                  </p>
-                  <select
-                    value={draftSort}
-                    onChange={(e) => setDraftSort(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
-                  >
-                    <option value="featured">Featured &amp; Verified</option>
-                    <option value="feeLow">Hourly Fee: Low → High</option>
-                    <option value="feeHigh">Hourly Fee: High → Low</option>
-                    <option value="experience">Most Experienced</option>
-                    <option value="newest">Newest Profiles</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Drawer Sticky Footer */}
-              <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4">
-                <button
-                  type="button"
-                  onClick={resetAllFilters}
-                  className="h-11 rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-800 transition hover:bg-slate-100"
-                >
-                  Reset All
-                </button>
-                <button
-                  type="button"
-                  onClick={applyFilters}
-                  className="vuronix-gradient-btn h-11 rounded-full text-xs font-semibold text-white transition hover:-translate-y-0.5"
-                >
-                  Apply Filters
-                </button>
-              </div>
-            </motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        {/* Sort By */}
+        <div>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Sort Results By
+          </p>
+          <select
+            value={draftSort}
+            onChange={(e) => setDraftSort(e.target.value)}
+            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
+          >
+            <option value="featured">Featured &amp; Verified</option>
+            <option value="feeLow">Hourly Fee: Low → High</option>
+            <option value="feeHigh">Hourly Fee: High → Low</option>
+            <option value="experience">Most Experienced</option>
+            <option value="newest">Newest Profiles</option>
+          </select>
+        </div>
+      </FilterDrawer>
     </main>
   );
 }

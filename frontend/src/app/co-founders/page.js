@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
@@ -13,6 +15,8 @@ export default function CofoundersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftAvailability, setDraftAvailability] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -120,28 +124,87 @@ export default function CofoundersPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            loadCofounders();
+            loadCofounders(search, availability);
           }}
-          className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 md:grid-cols-[1fr_200px_auto]"
+          className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs"
         >
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by skill (e.g., AI, Python, GTM) or city..."
-            className="h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-emerald-400"
+          <div className="relative flex flex-1 items-center">
+            <Search size={15} className="pointer-events-none absolute left-3 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by skill (e.g., AI, Python, GTM) or city..."
+              className="h-10 w-full border-0 bg-transparent pl-9 pr-3 text-sm outline-none focus:ring-0"
+            />
+          </div>
+          <FilterTriggerButton
+            count={availability ? 1 : 0}
+            onClick={() => {
+              setDraftAvailability(availability);
+              setFilterOpen(true);
+            }}
           />
-          <select
-            value={availability}
-            onChange={(e) => setAvailability(e.target.value)}
-            className="h-11 rounded-xl border border-slate-200 px-3 text-sm"
-          >
-            <option value="">All availability</option>
-            <option value="Full-time">Full-time</option>
-            <option value="Part-time">Part-time</option>
-            <option value="Advisory">Advisory</option>
-          </select>
-          <button className="h-11 rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white">Filter</button>
+          <button className="vuronix-gradient-btn hidden h-10 shrink-0 rounded-xl px-5 text-xs font-semibold text-white sm:inline-flex sm:items-center">
+            Search
+          </button>
         </form>
+
+        {availability && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAvailability("");
+                loadCofounders(search, "");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
+            >
+              <span>{availability}</span>
+              <span className="opacity-70">×</span>
+            </button>
+          </div>
+        )}
+
+        <FilterDrawer
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="Filter Co-Founders"
+          subtitle="Narrow by commitment & availability"
+          onReset={() => {
+            setDraftAvailability("");
+            setAvailability("");
+            setFilterOpen(false);
+            loadCofounders(search, "");
+          }}
+          onApply={() => {
+            setAvailability(draftAvailability);
+            setFilterOpen(false);
+            loadCofounders(search, draftAvailability);
+          }}
+          resetLabel="Reset All"
+        >
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Availability
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {["", "Full-time", "Part-time", "Advisory"].map((opt) => (
+                <button
+                  key={opt || "all"}
+                  type="button"
+                  onClick={() => setDraftAvailability(opt)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftAvailability === opt
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {opt || "All Availability"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </FilterDrawer>
 
         {loading ? (
           <div className="mt-10 text-center text-sm text-slate-500">Loading co-founder profiles...</div>

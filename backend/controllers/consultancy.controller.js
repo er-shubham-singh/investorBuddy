@@ -498,6 +498,19 @@ exports.createBookingOrder = async (req, res) => {
     return res.status(400).json({ success: false, message: "You cannot book your own consultancy profile." });
   }
 
+  const allSlots = consultant.timeSlots || [];
+  const hasOpenSlots = allSlots.some((s) => !s.isBooked);
+  if (allSlots.length === 0 || !hasOpenSlots) {
+    return res.status(400).json({
+      success: false,
+      code: "NO_TIME_SLOTS",
+      message:
+        allSlots.length === 0
+          ? "No consultation time slots are scheduled yet for this consultant. Booking opens once available time slots are published."
+          : "All scheduled time slots for this consultant are currently filled. Please check back once new slots are added.",
+    });
+  }
+
   const hours = Math.min(Math.max(Math.round(Number(req.body?.hours || consultant.minHours || 1)), consultant.minHours || 1), 20);
   const topic = String(req.body?.topic || "").trim().slice(0, 600);
   const couponCode = String(req.body?.couponCode || "").trim();

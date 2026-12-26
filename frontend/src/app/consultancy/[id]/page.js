@@ -667,10 +667,17 @@ export default function ConsultantDetailPage({ params }) {
                         </div>
                       )}
 
-                      {!selectedSlotId && (
+                      {openSlots.length === 0 ? (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+                          <p className="font-bold">No Time Slots Scheduled Yet</p>
+                          <p className="mt-1 text-[11px] leading-5 text-amber-800">
+                            This consultant has not published any available consultation slots yet, so bookings are currently closed. Check back once time slots are added.
+                          </p>
+                        </div>
+                      ) : !selectedSlotId && (
                         <div className="grid grid-cols-2 gap-2">
                           <label className="text-[11px] font-semibold text-slate-700">
-                            {openSlots.length > 0 ? "Or Preferred Date" : "Preferred Date"}
+                            Or Preferred Date
                             <input
                               type="date"
                               value={preferredDate}
@@ -793,11 +800,16 @@ export default function ConsultantDetailPage({ params }) {
                       </div>
 
                       <button
-                        disabled={paying}
-                        className="vuronix-gradient-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                        disabled={paying || openSlots.length === 0}
+                        className="vuronix-gradient-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {paying ? (
                           <ButtonLoader label="Processing checkout..." />
+                        ) : openSlots.length === 0 ? (
+                          <>
+                            <Clock size={14} />
+                            Booking Unavailable (No Time Scheduled)
+                          </>
                         ) : (
                           <>
                             <Lock size={14} />

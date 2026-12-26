@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { INDUSTRIES, LIFECYCLE_STAGES, STAGES } from "@/lib/config";
 
@@ -31,13 +31,6 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
     setStage(query.stage || "");
     setSort(query.sort || "featured");
   }, [query.search, query.lifecycleStage, query.industry, query.stage, query.sort]);
-
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
 
   const activeFilters = [
     query.lifecycleStage && { key: "lifecycleStage", label: query.lifecycleStage },
@@ -140,19 +133,10 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
           />
         </div>
 
-        <button
-          type="button"
+        <FilterTriggerButton
+          count={activeFilters.length}
           onClick={() => setOpen(true)}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-indigo-400 sm:px-4 sm:text-sm"
-        >
-          <TiltIcon iconName="Filter" size={15} className="text-indigo-600" />
-          <span>Filters</span>
-          {activeFilters.length > 0 && (
-            <span className="vuronix-gradient-btn flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white">
-              {activeFilters.length}
-            </span>
-          )}
-        </button>
+        />
 
         <button
           type="submit"
@@ -170,7 +154,7 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
               key={f.key}
               type="button"
               onClick={() => removeAppliedFilter(f.key)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24] transition hover:bg-[#e1ebd6]"
             >
               <span>{f.label}</span>
               <span className="text-xs leading-none opacity-75">×</span>
@@ -179,204 +163,143 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
           <button
             type="button"
             onClick={() => pushQuery({ search: query.search || "" })}
-            className="text-xs font-semibold text-slate-500 hover:text-indigo-600"
+            className="text-xs font-semibold text-slate-500 hover:text-[#0a2e24]"
           >
             Clear all
           </button>
         </div>
       )}
 
-      {/* Bottom-to-Up Professional Filter Sheet */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={handleCancel}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-sm md:items-center md:p-4"
-          >
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              onClick={(e) => e.stopPropagation()}
-              className="vuronix-surface flex max-h-[88vh] w-full flex-col rounded-t-3xl border border-slate-200 bg-white shadow-2xl md:max-w-2xl md:rounded-3xl"
+      {/* Responsive Filter Drawer: Bottom sheet on mobile, Right-side h-dvh on desktop */}
+      <FilterDrawer
+        open={open}
+        onClose={handleCancel}
+        title="Filter Startups"
+        subtitle="Narrow by stage, sector, round & sort"
+        onReset={handleResetDraft}
+        onApply={handleApply}
+        resetLabel="Reset"
+      >
+        {/* 1. Lifecycle Stage */}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Lifecycle Stage
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {lifecycleOptions.map((opt) => {
+              const active = lifecycleStage === opt.value;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setLifecycleStage(opt.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-500"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {typeof opt.count === "number" && (
+                    <span className="text-[10px] opacity-75">({opt.count})</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Industry */}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Industry
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setIndustry("")}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                industry === ""
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
             >
-              {/* Drag Handle & Sheet Header */}
-              <div className="shrink-0 border-b border-slate-200 px-5 pb-4 pt-3">
-                <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 md:hidden" />
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <TiltIcon iconName="Filter" size={17} className="text-indigo-600" />
-                    <h2 className="text-lg font-semibold text-slate-950">Filter Startups</h2>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleResetDraft}
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
-                    >
-                      Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCancel}
-                      aria-label="Close filter sheet"
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
-                    >
-                      <TiltIcon iconName="X" size={15} />
-                    </button>
-                  </div>
-                </div>
-              </div>
+              All industries
+            </button>
+            {INDUSTRIES.map((ind) => (
+              <button
+                key={ind}
+                type="button"
+                onClick={() => setIndustry(ind)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  industry === ind
+                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {ind}
+              </button>
+            ))}
+          </div>
+        </div>
 
-              {/* Scrollable Filter Sections */}
-              <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-                {/* 1. Lifecycle Stage */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Lifecycle Stage
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {lifecycleOptions.map((opt) => {
-                      const active = lifecycleStage === opt.value;
-                      return (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          onClick={() => setLifecycleStage(opt.value)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
-                            active
-                              ? "border-emerald-500 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-500"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {typeof opt.count === "number" && (
-                            <span className="text-[10px] opacity-75">({opt.count})</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+        {/* 3. Funding Round */}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Funding Round
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setStage("")}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                stage === ""
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
+            >
+              All rounds
+            </button>
+            {STAGES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStage(st)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  stage === st
+                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
 
-                {/* 3. Industry */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Industry
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIndustry("")}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                        industry === ""
-                          ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
-                          : "border-slate-200 bg-slate-50 text-slate-700"
-                      }`}
-                    >
-                      All industries
-                    </button>
-                    {INDUSTRIES.map((ind) => (
-                      <button
-                        key={ind}
-                        type="button"
-                        onClick={() => setIndustry(ind)}
-                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                          industry === ind
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        {ind}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 4. Funding Round */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Funding Round
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setStage("")}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                        stage === ""
-                          ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
-                          : "border-slate-200 bg-slate-50 text-slate-700"
-                      }`}
-                    >
-                      All rounds
-                    </button>
-                    {STAGES.map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setStage(st)}
-                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                          stage === st
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 5. Sort By */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Sort By
-                  </p>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    {SORT_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setSort(opt.value)}
-                        className={`rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
-                          sort === opt.value
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Sticky Bottom Cancel & Apply Footer */}
-              <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50/90 px-5 py-4">
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="h-12 rounded-full border border-slate-300 bg-white text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApply}
-                  className="vuronix-gradient-btn h-12 rounded-full text-sm font-semibold text-white transition hover:brightness-105"
-                >
-                  Apply Filters
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        {/* 4. Sort By */}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Sort By
+          </p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setSort(opt.value)}
+                className={`rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                  sort === opt.value
+                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </FilterDrawer>
     </div>
   );
 }

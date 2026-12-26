@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, FileText, Search } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import { PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 
@@ -12,6 +13,8 @@ export default function BlogPage() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftCategory, setDraftCategory] = useState("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,33 +57,78 @@ export default function BlogPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-10 md:px-8">
-        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                  category === cat
-                    ? "bg-slate-950 text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
-                }`}
-              >
-                {cat === "all" ? "All Articles" : cat}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full sm:w-64">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search articles..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-indigo-400"
+        <div className="mb-8 space-y-3">
+          <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+            <div className="relative flex flex-1 items-center">
+              <Search size={14} className="pointer-events-none absolute left-3 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search articles..."
+                className="h-10 w-full border-0 bg-transparent pl-9 pr-3 text-sm outline-none focus:ring-0"
+              />
+            </div>
+            <FilterTriggerButton
+              count={category !== "all" ? 1 : 0}
+              onClick={() => {
+                setDraftCategory(category);
+                setFilterOpen(true);
+              }}
             />
           </div>
+
+          {category !== "all" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCategory("all")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold capitalize text-[#0a2e24]"
+              >
+                <span>{category}</span>
+                <span className="opacity-70">×</span>
+              </button>
+            </div>
+          )}
         </div>
+
+        <FilterDrawer
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="Filter Articles"
+          subtitle="Browse insights by topic"
+          onReset={() => {
+            setDraftCategory("all");
+            setCategory("all");
+            setFilterOpen(false);
+          }}
+          onApply={() => {
+            setCategory(draftCategory);
+            setFilterOpen(false);
+          }}
+          resetLabel="Reset All"
+        >
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Topic / Category
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setDraftCategory(cat)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                    draftCategory === cat
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {cat === "all" ? "All Articles" : cat}
+                </button>
+              ))}
+            </div>
+          </div>
+        </FilterDrawer>
 
         {loading ? (
           <PageLoader title="Loading Articles" subtitle="Fetching insights..." fullScreen={false} />

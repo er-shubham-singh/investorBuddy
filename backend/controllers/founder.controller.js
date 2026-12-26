@@ -9,6 +9,9 @@ exports.list = async (req, res) => {
   if (req.query.industry && String(req.query.industry).trim()) {
     filter.industry = String(req.query.industry).trim();
   }
+  if (req.query.badge && String(req.query.badge).trim()) {
+    filter.badge = String(req.query.badge).trim();
+  }
   if (req.query.contact === "email" || req.query.contact === "both") {
     filter.email = { $exists: true, $nin: ["", null] };
   }
@@ -33,7 +36,7 @@ exports.list = async (req, res) => {
     ];
   }
 
-  const [rawFounders, total, industries] = await Promise.all([
+  const [rawFounders, total, industries, badges] = await Promise.all([
     Founder.find(filter)
       .populate("user", "isEmailVerified email")
       .sort({ isVerified: -1, company: -1, name: 1 })
@@ -42,6 +45,7 @@ exports.list = async (req, res) => {
       .lean(),
     Founder.countDocuments(filter),
     Founder.distinct("industry", { status: "published", industry: { $ne: "" } }),
+    Founder.distinct("badge", { status: "published", badge: { $ne: "" } }),
   ]);
 
   const founders = rawFounders.map((f) => {
@@ -59,6 +63,7 @@ exports.list = async (req, res) => {
     data: {
       founders,
       industries: industries.sort((a, b) => a.localeCompare(b)),
+      badges: badges.sort((a, b) => a.localeCompare(b)),
       pagination: {
         page,
         limit,

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import { PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 import { formatDurationMinutes } from "@/lib/videoEmbed";
@@ -27,6 +28,36 @@ export default function CoursesPage() {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("All");
   const [level, setLevel] = useState("All");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftCategory, setDraftCategory] = useState("All");
+  const [draftLevel, setDraftLevel] = useState("All");
+
+  const activeFilters = [
+    category !== "All" && { key: "category", label: category },
+    level !== "All" && { key: "level", label: level },
+  ].filter(Boolean);
+
+  function openFilters() {
+    setDraftCategory(category);
+    setDraftLevel(level);
+    setFilterOpen(true);
+  }
+
+  function applyFilters() {
+    setCategory(draftCategory);
+    setLevel(draftLevel);
+    setFilterOpen(false);
+    loadCourses(q, draftCategory, draftLevel);
+  }
+
+  function resetFilters() {
+    setDraftCategory("All");
+    setDraftLevel("All");
+    setCategory("All");
+    setLevel("All");
+    setFilterOpen(false);
+    loadCourses(q, "All", "All");
+  }
 
   async function loadCourses(searchVal = q, catVal = category, lvlVal = level) {
     setLoading(true);
@@ -102,45 +133,96 @@ export default function CoursesPage() {
       </section>
 
       <section className="mx-auto max-w-[1380px] px-4 py-8 sm:px-6">
-        {/* Filter Pills */}
+        {/* Compact Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-600">
+              {loading ? "Loading courses..." : `${courses.length} course${courses.length === 1 ? "" : "s"}`}
+            </span>
+            {activeFilters.map((f) => (
               <button
-                key={cat}
+                key={f.key}
                 type="button"
                 onClick={() => {
-                  setCategory(cat);
-                  loadCourses(q, cat, level);
+                  const nextCat = f.key === "category" ? "All" : category;
+                  const nextLvl = f.key === "level" ? "All" : level;
+                  setCategory(nextCat);
+                  setLevel(nextLvl);
+                  loadCourses(q, nextCat, nextLvl);
                 }}
-                className={`h-8 rounded-full border px-3.5 text-xs font-semibold transition ${
-                  category === cat
-                    ? "border-[#0a2e24] bg-[#0a2e24] text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-[#1d5744]"
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
               >
-                {cat}
+                <span>{f.label}</span>
+                <span className="opacity-70">×</span>
               </button>
             ))}
+            {activeFilters.length > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-semibold text-slate-500 hover:text-[#0a2e24]"
+              >
+                Clear all
+              </button>
+            )}
           </div>
 
-          <select
-            value={level}
-            onChange={(e) => {
-              const next = e.target.value;
-              setLevel(next);
-              loadCourses(q, category, next);
-            }}
-            aria-label="Filter by level"
-            className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 outline-none"
-          >
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>
-                {l === "All" ? "All Levels" : l}
-              </option>
-            ))}
-          </select>
+          <FilterTriggerButton count={activeFilters.length} onClick={openFilters} />
         </div>
+
+        <FilterDrawer
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="Filter Courses"
+          subtitle="Narrow by topic & skill level"
+          onReset={resetFilters}
+          onApply={applyFilters}
+          resetLabel="Reset All"
+        >
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Category
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setDraftCategory(cat)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftCategory === cat
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Skill Level
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {LEVELS.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setDraftLevel(l)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    draftLevel === l
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                  }`}
+                >
+                  {l === "All" ? "All Levels" : l}
+                </button>
+              ))}
+            </div>
+          </div>
+        </FilterDrawer>
 
         {/* Course Grid — Full-width Square-Corner Thumbnails */}
         <div className="mt-7">

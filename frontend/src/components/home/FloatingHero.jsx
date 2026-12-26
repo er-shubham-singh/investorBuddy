@@ -138,8 +138,8 @@ export default function FloatingHero({ stats }) {
           </div>
         </div>
 
-        {/* Quick-Action Outlined Pill Row (matching "+ Create..." strip) */}
-        <div className="mt-5 flex flex-wrap items-center gap-2.5 px-1">
+        {/* Quick-Action Outlined Pill Row (desktop only — already in mobile navigation drawer) */}
+        <div className="mt-5 hidden flex-wrap items-center gap-2.5 px-1 md:flex">
           {quickActions.map((action) => (
             <Link
               key={action.label}
