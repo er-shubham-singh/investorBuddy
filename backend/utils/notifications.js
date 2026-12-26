@@ -1,7 +1,7 @@
 const Notification = require("../models/Notification");
 const InvestmentInterest = require("../models/InvestmentInterest");
 const User = require("../models/User");
-const { sendPushToUser } = require("./firebasePush");
+const { sendPushToUser, sendBroadcastPush } = require("./firebasePush");
 const { emitToUser } = require("./realtime");
 const { isZohoEmailConfigured, sendZohoEmail } = require("./zohoEmail");
 const { isZohoWhatsappConfigured, sendZohoWhatsapp } = require("./zohoWhatsapp");
@@ -212,10 +212,180 @@ async function notifyProjectBiddersOnNewBid({ project, newBid, actorUserId }) {
   }
 }
 
+function resolveTargetRolesFromCategories(rawCategories) {
+  const list = Array.isArray(rawCategories)
+    ? rawCategories.map((c) => String(c || "").toLowerCase().trim()).filter(Boolean)
+    : rawCategories
+      ? [String(rawCategories).toLowerCase().trim()]
+      : ["all"];
+
+  if (list.length === 0 || list.includes("none")) {
+    return { skip: true, sendAll: false, roles: [], pushAudiences: [], label: "none" };
+  }
+  if (list.includes("all")) {
+    return { skip: false, sendAll: true, roles: [], pushAudiences: [], label: "all users" };
+  }
+
+  const roleSet = new Set();
+  const pushSet = new Set();
+  const labels = [];
+
+  if (list.includes("startup") || list.includes("startups") || list.includes("founder")) {
+    roleSet.add("user");
+    roleSet.add("founder");
+    roleSet.add("cofounder");
+    pushSet.add("user");
+    labels.push("Startups");
+  }
+  if (list.includes("investor") || list.includes("investors")) {
+    roleSet.add("investor");
+    pushSet.add("investor");
+    labels.push("Investors");
+  }
+  if (list.includes("consultant") || list.includes("consultants")) {
+    roleSet.add("consultant");
+    pushSet.add("user");
+    labels.push("Consultants");
+  }
+  if (list.includes("client") || list.includes("clients") || list.includes("user")) {
+    roleSet.add("client");
+    pushSet.add("user");
+    labels.push("Users/Clients");
+  }
+
+  if (roleSet.size === 0) {
+    return { skip: true, sendAll: false, roles: [], pushAudiences: [], label: "none" };
+  }
+
+  return {
+    skip: false,
+    sendAll: false,
+    roles: Array.from(roleSet),
+    pushAudiences: Array.from(pushSet),
+    label: labels.join(", "),
+  };
+}
+
+/**
+ * Broadcasts an announcement (e.g. new Course or Event published) to ALL or selected
+ * role categories (startups, investors, consultants, clients), across In-app, Socket.IO/SSE,
+ * FCM Push, Zoho Email & optional Zoho WhatsApp. Runs safely without throwing or blocking.
+ */
+async function broadcastToAllUsers({ title, message, link = "/", meta = {}, targetCategories = ["all"] }) {
+  try {
+    const resolved = resolveTargetRolesFromCategories(targetCategories);
+    if (resolved.skip) {
+      return { ok: true, skipped: true, recipientsCount: 0, targetLabel: "none" };
+    }
+
+    const cleanTitle = String(title || "Investor Ally Update").trim();
+    const cleanMessage = String(message || "").trim();
+    const cleanLink = String(link || "/").trim();
+
+    // 1. Fetch matching active user accounts
+    const userQuery = { status: "active" };
+    if (!resolved.sendAll) {
+      userQuery.role = { $in: resolved.roles };
+    }
+    const users = await User.find(userQuery)
+      .select("_id name email phone whatsappNumber role")
+      .lean();
+
+    // 2. FCM push (all devices when sendAll, otherwise selected user IDs)
+    const pushPayload = resolved.sendAll
+      ? {
+          audience: "all",
+          title: cleanTitle,
+          body: cleanMessage,
+          link: cleanLink,
+          data: {
+            kind: meta?.kind || "broadcast",
+            tag: meta?.tag || `ia-broadcast-${Date.now()}`,
+          },
+        }
+      : {
+          audience: "selected",
+          userIds: users.map((u) => u._id),
+          title: cleanTitle,
+          body: cleanMessage,
+          link: cleanLink,
+          data: {
+            kind: meta?.kind || "broadcast",
+            tag: meta?.tag || `ia-broadcast-${Date.now()}`,
+          },
+        };
+    if (resolved.sendAll || users.length > 0) {
+      sendBroadcastPush(pushPayload).catch((err) => console.error("Broadcast push error:", err.message));
+    }
+
+    if (users.length > 0) {
+      // In-app notifications + real-time Socket.IO / SSE delivery
+      const docs = await Notification.insertMany(
+        users.map((u) => ({
+          user: u._id,
+          type: "system",
+          audience: u.role === "investor" ? "investor" : "user",
+          title: cleanTitle,
+          message: cleanMessage,
+          link: cleanLink,
+          meta: { broadcast: true, targetAudience: resolved.label, targetCategories, ...meta },
+        })),
+      );
+      for (const doc of docs) {
+        emitToUser(doc.user, "notification", {
+          _id: doc._id,
+          type: doc.type,
+          audience: doc.audience,
+          title: doc.title,
+          message: doc.message,
+          link: doc.link,
+          meta: doc.meta,
+          isRead: false,
+          createdAt: doc.createdAt,
+        });
+      }
+
+      // 3. Zoho Email broadcast (automatically skips unsubscribed recipients)
+      if (isZohoEmailConfigured()) {
+        const emailRecipients = users
+          .filter((u) => u.email)
+          .map((u) => ({ email: u.email, name: u.name }));
+        if (emailRecipients.length > 0) {
+          sendZohoEmail({
+            to: emailRecipients,
+            title: cleanTitle,
+            message: cleanMessage,
+            link: cleanLink,
+          }).catch((err) => console.error("Broadcast email error:", err.message));
+        }
+      }
+
+      // 4. Optional Zoho WhatsApp broadcast (skips automatically if unconfigured)
+      if (isZohoWhatsappConfigured()) {
+        const phones = users.map((u) => u.whatsappNumber || u.phone).filter(Boolean);
+        if (phones.length > 0) {
+          sendZohoWhatsapp({
+            to: phones,
+            title: cleanTitle,
+            message: cleanMessage,
+            link: cleanLink,
+          }).catch((err) => console.error("Broadcast WhatsApp error:", err.message));
+        }
+      }
+    }
+
+    return { ok: true, recipientsCount: users.length, targetLabel: resolved.label };
+  } catch (err) {
+    console.error("broadcastToAllUsers failed:", err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 module.exports = {
   PROFILE_FIELDS,
   computeProfileCompletion,
   createNotification,
+  broadcastToAllUsers,
   notifyProjectBiddersOnNewBid,
   formatINR,
 };

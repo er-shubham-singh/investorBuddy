@@ -188,6 +188,15 @@ exports.createOrder = async (req, res) => {
     await Coupon.findByIdAndUpdate(appliedCoupon._id, { $inc: { usedCount: 1 } }).catch(() => {});
     emitWalletUpdate(updatedUser);
 
+    createNotification({
+      user: req.user._id,
+      type: "payment_success",
+      audience: req.user.role === "investor" ? "investor" : "user",
+      title: `Plan activated: ${plan.name}`,
+      message: `Your ${plan.name} was activated via coupon ${appliedCoupon.code}. Wallet balance: ${updatedUser.creditBalance} credits${updatedUser.projectCredits ? ` · ${updatedUser.projectCredits} project slot(s)` : ""}.`,
+      link: "/credits",
+    }).catch(() => {});
+
     return res.json({
       success: true,
       message: `${plan.name} activated! +${plan.credits} credits${plan.projectSlots ? ` & ${plan.projectSlots} project listing slot` : ""} added.`,

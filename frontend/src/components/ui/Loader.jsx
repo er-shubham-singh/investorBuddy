@@ -46,20 +46,24 @@ export function PageLoader({ title = "Loading Investor Ally", subtitle = "Please
         fullScreen ? "min-h-[75vh] w-full bg-slate-50/70" : "min-h-[260px] w-full"
       }`}
     >
-      <div className="vuronix-surface flex w-full max-w-sm flex-col items-center rounded-3xl border border-slate-200/80 bg-white/95 px-8 py-9 text-center shadow-xl shadow-indigo-950/5 backdrop-blur-md">
-        <div className="relative flex h-16 w-16 items-center justify-center">
-          <span className="absolute inset-0 animate-ping rounded-full bg-indigo-400/20" />
-          <span className="absolute inset-1 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600 border-r-emerald-500" />
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-950 text-xs font-extrabold tracking-tight text-emerald-300 shadow">
-            IA
+      <div className="vuronix-surface flex w-full max-w-sm flex-col items-center rounded-3xl border border-slate-200/80 bg-white/95 px-8 py-9 text-center shadow-xl shadow-emerald-950/5 backdrop-blur-md">
+        <div className="relative flex h-20 w-20 items-center justify-center">
+          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/15" />
+          <span className="absolute inset-1 animate-spin rounded-full border-[3px] border-[#dce4c9] border-t-[#0a2e24] border-r-[#1d6f42]" />
+          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white p-1.5 shadow">
+            <img
+              src="/IAIcon.png"
+              alt="Investor Ally"
+              className="h-full w-full object-contain"
+            />
           </span>
         </div>
         <p className="mt-5 text-base font-semibold text-slate-950">{title}</p>
         <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
         <div className="mt-4 flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-600 [animation-delay:0ms]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:150ms]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:300ms]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0a2e24] [animation-delay:0ms]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1d6f42] [animation-delay:150ms]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#6d8a64] [animation-delay:300ms]" />
         </div>
       </div>
     </div>
@@ -70,7 +74,12 @@ export function OverlayLoader({ title = "Saving changes...", subtitle = "Updatin
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
       <div className="vuronix-surface flex w-full max-w-xs flex-col items-center rounded-3xl border border-slate-200 bg-white px-7 py-7 text-center shadow-2xl">
-        <Spinner size="lg" tone="indigo" />
+        <div className="relative flex h-16 w-16 items-center justify-center">
+          <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-[#dce4c9] border-t-[#0a2e24]" />
+          <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white p-1.5 shadow-sm">
+            <img src="/IAIcon.png" alt="Investor Ally" className="h-full w-full object-contain" />
+          </span>
+        </div>
         <p className="mt-4 text-sm font-semibold text-slate-950">{title}</p>
         <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
       </div>
@@ -84,10 +93,10 @@ export function CardSkeletonGrid({ count = 6 }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="animate-pulse overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"
+          className="animate-pulse overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
         >
-          <div className="h-44 w-full rounded-2xl bg-slate-200/80" />
-          <div className="mt-4 space-y-2.5 px-2">
+          <div className="h-48 w-full rounded-none bg-slate-200/80" />
+          <div className="mt-4 space-y-2.5 px-5">
             <div className="flex items-center justify-between gap-3">
               <div className="h-5 w-2/3 rounded-lg bg-slate-200/80" />
               <div className="h-5 w-16 rounded-full bg-emerald-100/80" />

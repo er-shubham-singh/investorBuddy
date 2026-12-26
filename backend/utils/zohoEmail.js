@@ -8,6 +8,8 @@ const mongoose = require("mongoose");
 const EmailPreference = require("../models/EmailPreference");
 
 const DEFAULT_PUBLIC_SITE_URL = "https://www.investorally.cv";
+const DEFAULT_EMAIL_LOGO_URL =
+  "https://res.cloudinary.com/da1ugn0cq/image/upload/f_png,w_360,q_auto/v1798262048/investors-buddy/brand/yneiy3np15h33ew5ezhy.png";
 
 function getPublicSiteUrl() {
   const explicit = String(process.env.PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
@@ -95,79 +97,350 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function renderEmailHtml({ title, message, link, unsubscribeUrl }) {
-  const ctaUrl = buildAbsoluteLink(link);
-  const safeUnsubUrl = escapeHtml(unsubscribeUrl || `${getPublicSiteUrl()}/unsubscribe`);
-  return `
-  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:32px 16px;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; overflow:hidden;">
-      <div style="height:5px; background:linear-gradient(90deg,#15803d,#0f766e,#0d9488);"></div>
-      <div style="padding:28px 28px 24px;">
-        <h1 style="margin:0; font-size:20px; line-height:1.3; color:#0f172a;">
-          ${escapeHtml(title)}
-        </h1>
-        <p style="margin:14px 0 0; font-size:14px; line-height:1.65; color:#475569; white-space:pre-line;">
-          ${escapeHtml(message)}
+function detectEmailTone(title = "") {
+  const t = String(title || "").toLowerCase();
+  if (/payment|receipt|paid|waived|plan activated|course unlocked/.test(t)) {
+    return {
+      badge: "PAYMENT CONFIRMED",
+      badgeBg: "#ecfdf5",
+      badgeBorder: "#a7f3d0",
+      badgeColor: "#065f46",
+      ctaLabel: "View Receipt & Panel",
+      icon: "&#10003;",
+      boxBg: "#f6fbf8",
+      boxBorder: "#d1fae5",
+      trustLine: "Protected checkout &bull; Official transaction notification",
+    };
+  }
+  if (/welcome|account created/.test(t)) {
+    return {
+      badge: "WELCOME TO INVESTOR ALLY",
+      badgeBg: "#eef3e8",
+      badgeBorder: "#cbd8bd",
+      badgeColor: "#0a2e24",
+      ctaLabel: "Open Your Dashboard",
+      icon: "&#9733;",
+      boxBg: "#f6f8f4",
+      boxBorder: "#dce4c9",
+      trustLine: "Your verified account is ready to explore",
+      showQuickLinks: true,
+    };
+  }
+  if (/is now live|approved/.test(t)) {
+    return {
+      badge: "APPROVED & LIVE",
+      badgeBg: "#ecfdf5",
+      badgeBorder: "#a7f3d0",
+      badgeColor: "#065f46",
+      ctaLabel: "View Live Listing",
+      icon: "&#10003;",
+      boxBg: "#f6fbf8",
+      boxBorder: "#d1fae5",
+      trustLine: "Verified by Investor Ally Review Team",
+    };
+  }
+  if (/action needed|needs updates|rejected/.test(t)) {
+    return {
+      badge: "ACTION REQUESTED",
+      badgeBg: "#fffbeb",
+      badgeBorder: "#fde68a",
+      badgeColor: "#92400e",
+      ctaLabel: "Review & Update Project",
+      icon: "!",
+      boxBg: "#fffdf5",
+      boxBorder: "#fef3c7",
+      trustLine: "Please update the flagged details and resubmit",
+    };
+  }
+  if (/project submitted|pending review/.test(t)) {
+    return {
+      badge: "SUBMISSION RECEIVED",
+      badgeBg: "#eef3e8",
+      badgeBorder: "#cbd8bd",
+      badgeColor: "#0a2e24",
+      ctaLabel: "Track Submission",
+      icon: "&#9679;",
+      boxBg: "#f6f8f4",
+      boxBorder: "#dce4c9",
+      trustLine: "Our review team checks submissions promptly",
+    };
+  }
+  if (/seat confirmed|new event/.test(t)) {
+    return {
+      badge: "EVENT UPDATE",
+      badgeBg: "#eff6ff",
+      badgeBorder: "#bfdbfe",
+      badgeColor: "#1e40af",
+      ctaLabel: "View Event Details",
+      icon: "&#9719;",
+      boxBg: "#f8fbff",
+      boxBorder: "#dbeafe",
+      trustLine: "Community event hosted on Investor Ally",
+    };
+  }
+  if (/new course/.test(t)) {
+    return {
+      badge: "NEW COURSE",
+      badgeBg: "#eef3e8",
+      badgeBorder: "#cbd8bd",
+      badgeColor: "#0a2e24",
+      ctaLabel: "Explore Course & Syllabus PDF",
+      icon: "&#9658;",
+      boxBg: "#f6f8f4",
+      boxBorder: "#dce4c9",
+      trustLine: "Free downloadable PDF syllabus included",
+    };
+  }
+  if (/meeting|reminder/.test(t)) {
+    return {
+      badge: "MEETING REMINDER",
+      badgeBg: "#eff6ff",
+      badgeBorder: "#bfdbfe",
+      badgeColor: "#1e40af",
+      ctaLabel: "Open Meeting Panel",
+      icon: "&#9200;",
+      boxBg: "#f8fbff",
+      boxBorder: "#dbeafe",
+      trustLine: "Scheduled 1-on-1 session via Investor Ally",
+    };
+  }
+  if (/new message/.test(t)) {
+    return {
+      badge: "DIRECT MESSAGE",
+      badgeBg: "#eef3e8",
+      badgeBorder: "#cbd8bd",
+      badgeColor: "#0a2e24",
+      ctaLabel: "Reply on Investor Ally",
+      icon: "&#9993;",
+      boxBg: "#f8faf9",
+      boxBorder: "#e2e8e4",
+      trustLine: "Private message delivered securely",
+    };
+  }
+  return {
+    badge: "NOTIFICATION",
+    badgeBg: "#eef3e8",
+    badgeBorder: "#cbd8bd",
+    badgeColor: "#0a2e24",
+    ctaLabel: "Open Investor Ally",
+    icon: "&#9679;",
+    boxBg: "#f8faf9",
+    boxBorder: "#e2e8e4",
+    trustLine: "Official update from Investor Ally",
+  };
+}
+
+function buildEmailShell({ preheader, badge, badgeBg, badgeBorder, badgeColor, icon, title, innerHtml, ctaLabel, ctaUrl, trustLine, unsubscribeUrl }) {
+  const siteUrl = getPublicSiteUrl();
+  const safeSite = escapeHtml(siteUrl);
+  const logoUrl = String(process.env.EMAIL_LOGO_URL || "").trim() || DEFAULT_EMAIL_LOGO_URL;
+  const safeUnsubUrl = escapeHtml(unsubscribeUrl || `${siteUrl}/unsubscribe`);
+  const safePreheader = escapeHtml(String(preheader || title || "").slice(0, 140));
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f2f5f0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; color:#0f172a; -webkit-font-smoothing:antialiased;">
+  <!-- Hidden Inbox Preheader -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0; color:transparent;">
+    ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  </div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f2f5f0; padding:32px 12px;">
+    <tr>
+      <td align="center">
+        <!-- Main Card -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #dde4d9; border-radius:16px; overflow:hidden; box-shadow:0 8px 30px rgba(10,46,36,0.06);">
+          <!-- Top Brand Accent Strip -->
+          <tr>
+            <td style="height:5px; background:linear-gradient(90deg,#041e3a 0%,#0a2e24 45%,#15803d 100%); font-size:0; line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Clean Header With Official Logo -->
+          <tr>
+            <td style="padding:24px 32px 18px; border-bottom:1px solid #eef2ec; background-color:#ffffff;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <a href="${safeSite}" style="text-decoration:none; display:inline-block;">
+                      <img src="${escapeHtml(logoUrl)}" alt="Investor Ally" height="36" style="display:block; height:36px; width:auto; border:0; outline:none;" />
+                    </a>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block; background-color:${badgeBg}; border:1px solid ${badgeBorder}; color:${badgeColor}; font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:5px 11px; border-radius:999px; white-space:nowrap;">
+                      ${icon}&nbsp; ${escapeHtml(badge)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body Content -->
+          <tr>
+            <td style="padding:32px 32px 24px;">
+              <h1 style="margin:0; font-size:22px; line-height:1.3; font-weight:700; letter-spacing:-0.015em; color:#0a2e24;">
+                ${escapeHtml(title)}
+              </h1>
+
+              ${innerHtml}
+
+              ${ctaUrl ? `
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:26px;">
+                <tr>
+                  <td align="center" style="border-radius:10px; background-color:#0a2e24;">
+                    <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; padding:13px 28px; font-size:14px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:10px; letter-spacing:0.01em;">
+                      ${escapeHtml(ctaLabel || "Open Investor Ally")} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>` : ""}
+
+              ${trustLine ? `
+              <p style="margin:22px 0 0; font-size:12px; color:#5b6d64; line-height:1.5;">
+                &#128274; ${trustLine}
+              </p>` : ""}
+            </td>
+          </tr>
+
+          <!-- Trust Footer -->
+          <tr>
+            <td style="background-color:#f6f8f4; border-top:1px solid #e3e9de; padding:22px 32px; font-size:11.5px; line-height:1.65; color:#5c6b64;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="padding-bottom:8px;">
+                    <strong style="color:#0a2e24;">Investor Ally</strong> &middot; Verified Venture Discovery, Funding &amp; Advisory Platform
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding-bottom:10px;">
+                    <a href="${safeSite}" style="color:#0f5132; text-decoration:none; font-weight:600;">www.investorally.cv</a>
+                    &nbsp;&bull;&nbsp;
+                    <a href="${safeSite}/contact" style="color:#5c6b64; text-decoration:none;">Help &amp; Support</a>
+                    &nbsp;&bull;&nbsp;
+                    <a href="${safeSite}/privacy" style="color:#5c6b64; text-decoration:none;">Privacy Policy</a>
+                    &nbsp;&bull;&nbsp;
+                    <a href="${safeSite}/terms" style="color:#5c6b64; text-decoration:none;">Terms</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-size:11px; color:#77857e;">
+                    You received this message regarding your activity or outreach on Investor Ally. Please do not reply directly to this automated address.
+                    <br />
+                    Don&apos;t want to receive these emails?
+                    <a href="${safeUnsubUrl}" style="color:#0a2e24; text-decoration:underline; font-weight:600;">Unsubscribe here</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <p style="margin:14px 0 0; font-size:10.5px; color:#86948c; text-align:center;">
+          &copy; ${new Date().getFullYear()} Investor Ally. All rights reserved.
         </p>
-        <div style="margin-top:24px;">
-          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block; background:#0f172a; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:11px 22px; border-radius:10px;">
-            Open Investor Ally →
-          </a>
-        </div>
-      </div>
-      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:16px 28px; font-size:11px; color:#64748b; line-height:1.6;">
-        <div>Please do not reply directly to this automated email. Visit <a href="${escapeHtml(getPublicSiteUrl())}" style="color:#0f766e; text-decoration:none;">www.investorally.cv</a>.</div>
-        <div style="margin-top:6px;">
-          Don&apos;t want to receive these emails?
-          <a href="${safeUnsubUrl}" style="color:#0f172a; text-decoration:underline; font-weight:600;">Unsubscribe here</a>
-        </div>
-      </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function renderEmailHtml({ title, message, link, unsubscribeUrl }) {
+  const tone = detectEmailTone(title);
+  const ctaUrl = buildAbsoluteLink(link);
+  const siteUrl = getPublicSiteUrl();
+  const safeMsg = escapeHtml(message).replace(/\n/g, "<br />");
+
+  const quickLinksHtml = tone.showQuickLinks
+    ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px; border:1px solid #e2e8e0; border-radius:12px; overflow:hidden; background-color:#fafcf9;">
+        <tr>
+          <td width="33.33%" align="center" style="padding:14px 8px; border-right:1px solid #e2e8e0;">
+            <a href="${escapeHtml(siteUrl)}/startups" style="text-decoration:none; color:#0a2e24; font-size:12px; font-weight:700;">Startups &rarr;</a>
+          </td>
+          <td width="33.33%" align="center" style="padding:14px 8px; border-right:1px solid #e2e8e0;">
+            <a href="${escapeHtml(siteUrl)}/investors" style="text-decoration:none; color:#0a2e24; font-size:12px; font-weight:700;">Investors &rarr;</a>
+          </td>
+          <td width="33.33%" align="center" style="padding:14px 8px;">
+            <a href="${escapeHtml(siteUrl)}/courses" style="text-decoration:none; color:#0a2e24; font-size:12px; font-weight:700;">Courses &rarr;</a>
+          </td>
+        </tr>
+      </table>`
+    : "";
+
+  const innerHtml = `
+    <div style="margin-top:18px; padding:18px 20px; background-color:${tone.boxBg}; border:1px solid ${tone.boxBorder}; border-radius:12px; font-size:14px; line-height:1.7; color:#2b3a34;">
+      ${safeMsg}
     </div>
-  </div>`;
+    ${quickLinksHtml}
+  `;
+
+  return buildEmailShell({
+    preheader: message,
+    badge: tone.badge,
+    badgeBg: tone.badgeBg,
+    badgeBorder: tone.badgeBorder,
+    badgeColor: tone.badgeColor,
+    icon: tone.icon,
+    title,
+    innerHtml,
+    ctaLabel: tone.ctaLabel,
+    ctaUrl,
+    trustLine: tone.trustLine,
+    unsubscribeUrl,
+  });
 }
 
 function renderVerificationEmailHtml({ name, code, verifyUrl, unsubscribeUrl }) {
   const safeName = escapeHtml(name || "there");
   const safeCode = escapeHtml(code);
-  const safeUrl = escapeHtml(buildAbsoluteLink(verifyUrl));
-  const safeUnsubUrl = escapeHtml(unsubscribeUrl || `${getPublicSiteUrl()}/unsubscribe`);
-  return `
-  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:32px 16px;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; overflow:hidden;">
-      <div style="height:5px; background:linear-gradient(90deg,#15803d,#0f766e,#0d9488);"></div>
-      <div style="padding:28px 28px 24px;">
-        <h1 style="margin:0; font-size:21px; line-height:1.3; color:#0f172a;">
-          Verify your email address
-        </h1>
-        <p style="margin:12px 0 0; font-size:14px; line-height:1.65; color:#475569;">
-          Hi ${safeName}, use the 6-digit verification code below or click the button to confirm your email address.
-        </p>
-        <div style="margin:22px 0; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:14px; padding:18px;">
-          <p style="margin:0 0 6px; font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748b;">
-            Verification Code
-          </p>
-          <p style="margin:0; font-size:32px; font-weight:800; letter-spacing:0.28em; color:#0f172a; font-family:'Courier New', monospace;">
+  const safeUrl = buildAbsoluteLink(verifyUrl);
+
+  const innerHtml = `
+    <p style="margin:14px 0 0; font-size:14.5px; line-height:1.65; color:#3b4b44;">
+      Hi <strong style="color:#0a2e24;">${safeName}</strong>, please confirm your email address using the one-time 6-digit verification code below or click the button to verify instantly.
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0; background-color:#f6f8f4; border:1.5px dashed #9fb49c; border-radius:14px;">
+      <tr>
+        <td align="center" style="padding:22px 16px;">
+          <div style="font-size:10.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#4b6357; margin-bottom:8px;">
+            One-Time Verification Code
+          </div>
+          <div style="font-size:34px; font-weight:800; letter-spacing:0.3em; color:#0a2e24; font-family:'Courier New',Courier,monospace; line-height:1.1;">
             ${safeCode}
-          </p>
-        </div>
-        <div style="text-align:center;">
-          <a href="${safeUrl}" style="display:inline-block; background:#0f172a; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:12px 26px; border-radius:10px;">
-            Verify Email Address →
-          </a>
-        </div>
-        <p style="margin:20px 0 0; font-size:12px; color:#64748b; line-height:1.5;">
-          This code and link expire in <strong>30 minutes</strong>. If you didn&apos;t create an account or request this verification, you can safely ignore this email.
-        </p>
-      </div>
-      <div style="border-top:1px solid #f1f5f9; background:#f8fafc; padding:16px 28px; font-size:11px; color:#64748b; line-height:1.6;">
-        <div>Automated verification email · <a href="${escapeHtml(getPublicSiteUrl())}" style="color:#0f766e; text-decoration:none;">www.investorally.cv</a></div>
-        <div style="margin-top:6px;">
-          Don&apos;t want to receive emails from us?
-          <a href="${safeUnsubUrl}" style="color:#0f172a; text-decoration:underline; font-weight:600;">Unsubscribe here</a>
-        </div>
-      </div>
-    </div>
-  </div>`;
+          </div>
+          <div style="margin-top:8px; font-size:11.5px; color:#64746c;">
+            Expires in <strong>30 minutes</strong> &middot; Never share this code with anyone
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:0; font-size:12.5px; line-height:1.6; color:#5c6b64;">
+      If you did not create an Investor Ally account or request this verification, you can safely ignore this email &mdash; no changes will be made to your account.
+    </p>
+  `;
+
+  return buildEmailShell({
+    preheader: `Your Investor Ally verification code is ${code}. Valid for 30 minutes.`,
+    badge: "SECURITY VERIFICATION",
+    badgeBg: "#eef3e8",
+    badgeBorder: "#cbd8bd",
+    badgeColor: "#0a2e24",
+    icon: "&#128274;",
+    title: "Verify your email address",
+    innerHtml,
+    ctaLabel: "Verify Email Address",
+    ctaUrl: safeUrl,
+    trustLine: "Encrypted verification link &bull; Sent from verified Investor Ally domain",
+    unsubscribeUrl,
+  });
 }
 
 async function sendZohoEmail({

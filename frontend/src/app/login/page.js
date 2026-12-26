@@ -155,15 +155,12 @@ function LoginFormInner() {
       <div className="relative z-10 w-full max-w-[460px]">
         {/* Top Minimal Brand Bar */}
         <div className="mb-5 flex items-center justify-between px-1">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-emerald-400 p-[1.5px] shadow-md">
-              <span className="flex h-full w-full items-center justify-center rounded-[10px] bg-white">
-                <Building2 size={16} className="text-indigo-600" />
-              </span>
-            </span>
-            <span className="vuronix-gradient-text text-sm font-extrabold tracking-tight sm:text-[15px]">
-              INVESTOR ALLY
-            </span>
+          <Link href="/" className="inline-flex items-center">
+            <img
+              src="/IALogo.png"
+              alt="Investor Ally"
+              className="h-10 w-auto rounded-lg bg-white object-contain px-1.5 py-1 shadow-xs"
+            />
           </Link>
 
           <Link

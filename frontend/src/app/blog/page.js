@@ -94,12 +94,12 @@ export default function BlogPage() {
               <Link
                 key={item._id}
                 href={`/blog/${item.slug}`}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
               >
                 {item.image ? (
-                  <img src={item.image} alt={item.title} className="h-44 w-full object-cover" />
+                  <img src={item.image} alt={item.title} className="h-48 w-full rounded-none object-cover" />
                 ) : (
-                  <div className="flex h-36 items-center justify-center bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 text-emerald-300">
+                  <div className="flex h-48 w-full items-center justify-center rounded-none bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 text-emerald-300">
                     <FileText size={30} />
                   </div>
                 )}

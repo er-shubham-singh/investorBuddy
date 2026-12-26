@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Briefcase,
   Building2,
+  CalendarDays,
   ChevronDown,
   ExternalLink,
   Gift,
@@ -36,6 +38,8 @@ const drawerLinks = [
   { href: "/investors", label: "Investors" },
   { href: "/investors?type=Angel+Investor", label: "AI Angels" },
   { href: "/founders", label: "Founders" },
+  { href: "/courses", label: "Courses" },
+  { href: "/events", label: "Events" },
   { href: "/co-founders", label: "Co-Founders" },
   { href: "/submit-startup", label: "Add Project" },
   { href: "/chat", label: "Messages / Chat" },
@@ -264,13 +268,12 @@ export default function PublicNav() {
                 <Menu size={20} />
               </button>
 
-              <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap pr-1">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[#f3f5ef] text-[#0a2e24]">
-                  <Building2 size={15} />
-                </span>
-                <span className="text-[16px] font-semibold tracking-tight text-slate-900">
-                  Investor <span className="ia-console-check text-[#1d5744]">Ally</span>
-                </span>
+              <Link href="/" className="flex shrink-0 items-center whitespace-nowrap pr-1">
+                <img
+                  src="/IALogo.png"
+                  alt="Investor Ally"
+                  className="h-8 w-auto rounded bg-white/95 object-contain px-1 py-0.5 sm:h-9"
+                />
               </Link>
 
               {/* Workspace Selector Pill (matching "My First Project" button) */}
@@ -324,6 +327,20 @@ export default function PublicNav() {
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
                       <User size={14} className="text-[#1d5744]" /> Founders Directory
+                    </Link>
+                    <Link
+                      href="/courses"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <BookOpen size={14} className="text-[#1d5744]" /> Courses &amp; Syllabus
+                    </Link>
+                    <Link
+                      href="/events"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <CalendarDays size={14} className="text-[#1d5744]" /> Events &amp; Meetups
                     </Link>
                     {user && myProjectCount > 0 && (
                       <Link
@@ -637,13 +654,12 @@ export default function PublicNav() {
       >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <Link href="/" onClick={() => setDrawerOpen(false)} className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-[#f3f5ef] text-[#0a2e24]">
-                <Building2 size={16} />
-              </span>
-              <span className="text-base font-semibold tracking-tight text-slate-900">
-                Investor <span className="text-[#1d5744]">Ally</span>
-              </span>
+            <Link href="/" onClick={() => setDrawerOpen(false)} className="flex items-center">
+              <img
+                src="/IALogo.png"
+                alt="Investor Ally"
+                className="h-9 w-auto rounded bg-white object-contain px-1 py-0.5"
+              />
             </Link>
             <button
               type="button"

@@ -56,8 +56,9 @@ export const metadata = {
     images: ["/og-image.jpg"],
   },
   icons: {
-    icon: "/investor-ally-icon.svg",
-    shortcut: "/investor-ally-icon.svg",
+    icon: [{ url: "/IAIcon.png", type: "image/png", sizes: "512x512" }],
+    shortcut: ["/IAIcon.png"],
+    apple: [{ url: "/IAIcon.png", sizes: "512x512" }],
   },
   ...(googleVerification ? { verification: { google: googleVerification } } : {}),
 };

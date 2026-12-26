@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Briefcase,
+  CalendarDays,
   CheckCircle2,
   CircleDollarSign,
   FileText,
@@ -36,6 +38,9 @@ const NAV_ITEMS = [
   { href: "/admin/projects", label: "Startups", icon: FolderKanban },
   { href: "/admin/investors", label: "Investors", icon: Briefcase },
   { href: "/admin/consultants", label: "Consultancy", icon: Sparkles },
+  { href: "/admin/courses", label: "Courses", icon: BookOpen },
+  { href: "/admin/events", label: "Events", icon: CalendarDays },
+  { href: "/admin/blogs", label: "Blog & SEO", icon: FileText },
   { href: "/admin/payouts", label: "Payouts", icon: CircleDollarSign },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/coupons", label: "Coupons", icon: Ticket },
@@ -138,13 +143,12 @@ export default function AdminLayout({ children }) {
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Top Admin Header */}
         <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-3">
-          <Link href="/admin" className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-[10px] font-bold text-white">
-              IA
-            </span>
-            <span className="truncate text-[13px] font-semibold text-slate-900">
-              {user?.name || "Admin"}
-            </span>
+          <Link href="/admin" className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 hover:bg-slate-100">
+            <img
+              src="/IALogo.png"
+              alt="Investor Ally"
+              className="h-7 w-auto shrink-0 rounded bg-white object-contain px-1 py-0.5"
+            />
             <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
               Admin
             </span>
@@ -188,7 +192,7 @@ export default function AdminLayout({ children }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
+                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[12px] transition ${
                   active
                     ? "bg-slate-100 font-semibold text-slate-950"
                     : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950"

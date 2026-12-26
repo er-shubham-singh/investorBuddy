@@ -4,7 +4,7 @@ const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
 const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
 const { computeProfileCompletion } = require("../utils/notifications");
-const { isZohoEmailConfigured, sendVerificationEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
+const { isZohoEmailConfigured, sendVerificationEmail, sendZohoEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
 const { logRegistration } = require("../utils/monitoring");
 
 function sha256(value) {
@@ -190,6 +190,22 @@ exports.register = async (req, res) => {
   logRegistration(user, userData.lastLoginProvider);
   let verificationEmailSent = false;
   if (cleanEmail && isZohoEmailConfigured()) {
+    // 1. Welcome / Registration Confirmation email
+    sendZohoEmail({
+      to: { email: cleanEmail, name: cleanName },
+      title: `Welcome to Investor Ally, ${cleanName}!`,
+      message: [
+        `Hi ${cleanName},`,
+        "",
+        `Your Investor Ally account (${safeRole}) has been created successfully!`,
+        "You can now explore verified startups, 2,480+ investors, AI angels, YC founders, courses, events, and expert consultants.",
+        "",
+        "Complete your profile in your panel to unlock full platform features.",
+      ].join("\n"),
+      link: "https://www.investorally.cv/login",
+    }).catch(() => {});
+
+    // 2. Verification code/link email
     try {
       const verifyResult = await issueAndSendEmailVerification(user, req);
       verificationEmailSent = Boolean(verifyResult.sent);
@@ -299,6 +315,19 @@ exports.firebaseLogin = async (req, res) => {
         lastLoginProvider: providerLabel,
       });
       logRegistration(user, providerLabel);
+      if (email && isZohoEmailConfigured()) {
+        sendZohoEmail({
+          to: { email, name: displayName },
+          title: `Welcome to Investor Ally, ${displayName}!`,
+          message: [
+            `Hi ${displayName},`,
+            "",
+            `Your Investor Ally account (${safeNewRole}) has been created successfully via ${providerLabel === "google" ? "Google" : "Firebase"}.`,
+            "Start exploring verified startups, investors, courses, upcoming events, and 1-on-1 expert consultants.",
+          ].join("\n"),
+          link: "https://www.investorally.cv",
+        }).catch(() => {});
+      }
     }
 
     const token = generateToken(user);

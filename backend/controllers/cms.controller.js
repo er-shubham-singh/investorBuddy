@@ -47,16 +47,26 @@ exports.getPublicItems = async (req, res) => {
   }
   await ensureCmsDefaults();
 
-  const query = { collectionType: type, isPublished: true };
+  const query = {
+    collectionType: type,
+    isPublished: true,
+    $and: [{ $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }] }],
+  };
   if (req.query.category && req.query.category !== "all") {
     query.category = String(req.query.category).trim();
   }
   if (req.query.search && String(req.query.search).trim()) {
     const rx = safeRegex(req.query.search);
-    query.$or = [{ title: rx }, { subtitle: rx }, { description: rx }, { category: rx }];
+    query.$and.push({
+      $or: [{ title: rx }, { subtitle: rx }, { description: rx }, { category: rx }],
+    });
   }
 
-  const items = await CmsItem.find(query).sort({ order: 1, createdAt: -1 }).limit(150).lean();
+  const sortSpec =
+    type === "blog"
+      ? { publishAt: -1, createdAt: -1 }
+      : { order: 1, createdAt: -1 };
+  const items = await CmsItem.find(query).sort(sortSpec).limit(150).lean();
   res.json({ success: true, data: { items } });
 };
 
@@ -66,6 +76,7 @@ exports.getBlogBySlug = async (req, res) => {
     collectionType: "blog",
     slug: String(req.params.slug || "").toLowerCase(),
     isPublished: true,
+    $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }],
   }).lean();
   if (!item) {
     return res.status(404).json({ success: false, message: "Article not found" });
@@ -161,6 +172,7 @@ exports.createAdminItem = async (req, res) => {
     metadata,
     order,
     isPublished,
+    publishAt,
     isFeatured,
   } = req.body || {};
 
@@ -169,9 +181,19 @@ exports.createAdminItem = async (req, res) => {
   }
 
   let resolvedSlug = slug ? makeSlug(slug) : makeSlug(title);
+  const cleanImage = String(image || "").trim();
   if (type === "blog") {
     const conflict = await CmsItem.findOne({ collectionType: "blog", slug: resolvedSlug });
     if (conflict) resolvedSlug = `${resolvedSlug}-${Date.now().toString().slice(-4)}`;
+    if (cleanImage) {
+      const dupImg = await CmsItem.findOne({ collectionType: "blog", image: cleanImage }).select("title").lean();
+      if (dupImg) {
+        return res.status(409).json({
+          success: false,
+          message: `This thumbnail image is already used by "${dupImg.title}". Please use a unique cover image.`,
+        });
+      }
+    }
   }
 
   const item = await CmsItem.create({
@@ -189,6 +211,7 @@ exports.createAdminItem = async (req, res) => {
     metadata: metadata && typeof metadata === "object" ? metadata : {},
     order: Number(order || 0),
     isPublished: isPublished !== false,
+    publishAt: publishAt ? new Date(publishAt) : null,
     isFeatured: Boolean(isFeatured),
     createdBy: req.user._id,
     updatedBy: req.user._id,
@@ -216,6 +239,7 @@ exports.updateAdminItem = async (req, res) => {
     "metadata",
     "order",
     "isPublished",
+    "publishAt",
     "isFeatured",
   ];
   const updates = { updatedBy: req.user._id };
@@ -223,7 +247,26 @@ exports.updateAdminItem = async (req, res) => {
     if (req.body[field] !== undefined) {
       if (field === "slug") updates.slug = makeSlug(req.body.slug);
       else if (field === "order") updates.order = Number(req.body.order || 0);
+      else if (field === "publishAt") updates.publishAt = req.body.publishAt ? new Date(req.body.publishAt) : null;
       else updates[field] = req.body[field];
+    }
+  }
+  if (req.body.image !== undefined && String(req.body.image).trim()) {
+    const existing = await CmsItem.findById(req.params.id).select("collectionType").lean();
+    if (existing?.collectionType === "blog") {
+      const dupImg = await CmsItem.findOne({
+        collectionType: "blog",
+        _id: { $ne: req.params.id },
+        image: String(req.body.image).trim(),
+      })
+        .select("title")
+        .lean();
+      if (dupImg) {
+        return res.status(409).json({
+          success: false,
+          message: `This thumbnail image is already used by "${dupImg.title}". Please use a unique cover image.`,
+        });
+      }
     }
   }
   const item = await CmsItem.findByIdAndUpdate(

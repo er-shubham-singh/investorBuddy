@@ -111,14 +111,13 @@ export default function PanelShell({
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-100"
+            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 hover:bg-slate-100"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-[10px] font-bold text-white">
-              {initials || "IA"}
-            </span>
-            <span className="truncate text-[13px] font-semibold text-slate-900">
-              {user?.name || brandSub}
-            </span>
+            <img
+              src="/IALogo.png"
+              alt="Investor Ally"
+              className="h-7 w-auto shrink-0 rounded bg-white object-contain px-1 py-0.5"
+            />
             <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
               {roleLabel}
             </span>

@@ -28,15 +28,15 @@ export default function ProjectCard({ project }) {
       as="article"
       intensity={8}
       lift={-6}
-      className="group flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-sm hover:border-emerald-300 hover:shadow-2xl hover:shadow-emerald-950/10"
+      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-300 hover:shadow-2xl hover:shadow-emerald-950/10"
     >
       <div>
-        <div className="project-card-art relative flex h-44 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-100 via-white to-emerald-50">
+        <div className="project-card-art relative flex h-48 w-full items-center justify-center overflow-hidden rounded-none bg-gradient-to-br from-slate-100 via-white to-emerald-50">
           {project.coverImage ? (
             <img
               src={project.coverImage}
               alt={project.name}
-              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+              className="h-full w-full rounded-none object-cover transition duration-700 group-hover:scale-105"
             />
           ) : (
             <>
@@ -64,7 +64,7 @@ export default function ProjectCard({ project }) {
           </div>
         </div>
 
-        <div className="card-3d-depth-sm px-2 pt-4">
+        <div className="card-3d-depth-sm px-5 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <Link href={`/startups/${project.slug}`}>
@@ -137,7 +137,7 @@ export default function ProjectCard({ project }) {
         </div>
       </div>
 
-      <div className="card-3d-depth-sm mt-4 flex items-center justify-between gap-2 border-t border-slate-100 px-2 pb-1 pt-3.5">
+      <div className="card-3d-depth-sm mt-4 flex items-center justify-between gap-2 border-t border-slate-100 px-5 pb-4 pt-3.5">
         <div className="flex items-center gap-3">
           <Link
             href={`/startups/${project.slug}`}

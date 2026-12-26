@@ -10,18 +10,47 @@ import { formatCurrency } from "@/lib/format";
 
 async function getHomeData() {
   try {
-    const [projectsRes, statsRes] = await Promise.all([
+    const [projectsRes, statsRes, coursesRes, eventsRes] = await Promise.all([
       fetch(`${API_URL}/projects?limit=6`, { cache: "no-store" }),
       fetch(`${API_URL}/projects/stats/overview`, { cache: "no-store" }),
+      fetch(`${API_URL}/courses`, { cache: "no-store" }),
+      fetch(`${API_URL}/events?scope=upcoming`, { cache: "no-store" }),
     ]);
     const projectsPayload = projectsRes.ok ? await projectsRes.json() : null;
     const statsPayload = statsRes.ok ? await statsRes.json() : null;
+    const coursesPayload = coursesRes.ok ? await coursesRes.json() : null;
+    const eventsPayload = eventsRes.ok ? await eventsRes.json() : null;
+
+    const projects = projectsPayload?.data?.projects || [];
+    const stats = statsPayload?.data || null;
+    const totalProjects = Number(
+      projectsPayload?.data?.pagination?.total ??
+        projectsPayload?.data?.total ??
+        stats?.publishedCount ??
+        projects.length,
+    );
+    const allCourses = coursesPayload?.data?.courses || [];
+    const allEvents = eventsPayload?.data?.events || [];
+
     return {
-      projects: projectsPayload?.data?.projects || [],
-      stats: statsPayload?.data || null,
+      projects,
+      totalProjects,
+      stats,
+      courses: allCourses.slice(0, 3),
+      totalCourses: allCourses.length,
+      events: allEvents.slice(0, 3),
+      totalEvents: allEvents.length,
     };
   } catch {
-    return { projects: [], stats: null };
+    return {
+      projects: [],
+      totalProjects: 0,
+      stats: null,
+      courses: [],
+      totalCourses: 0,
+      events: [],
+      totalEvents: 0,
+    };
   }
 }
 
@@ -37,7 +66,10 @@ const marqueeItems = [
 ];
 
 export default async function Home() {
-  const { projects, stats } = await getHomeData();
+  const { projects, totalProjects, stats, courses, totalCourses, events, totalEvents } = await getHomeData();
+  const hasMoreProjects = totalProjects > projects.length || projects.length >= 6;
+  const hasMoreCourses = totalCourses > courses.length;
+  const hasMoreEvents = totalEvents > events.length;
 
   const metrics = [
     ["Verified Projects", stats ? `${stats.publishedCount || 0}` : "Live", "Sparkles"],
@@ -214,17 +246,31 @@ export default async function Home() {
               <p className="text-sm font-semibold text-indigo-600">Curated global deal flow</p>
               <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">Featured startups</h2>
             </div>
-            <Link href="/startups" className="hidden items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 sm:flex">
-              View full marketplace <TiltIcon iconName="ArrowRight" size={16} />
+            <Link href="/startups" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-indigo-600">
+              View all <TiltIcon iconName="ArrowRight" size={16} />
             </Link>
           </div>
 
           {projects.length ? (
-            <div className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {projects.map((project) => (
-                <ProjectCard key={project._id} project={project} />
-              ))}
-            </div>
+            <>
+              <div className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {projects.map((project) => (
+                  <ProjectCard key={project._id} project={project} />
+                ))}
+              </div>
+              {hasMoreProjects && (
+                <div className="mt-10 flex justify-center">
+                  <Link
+                    href="/startups"
+                    className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-7 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
+                  >
+                    Explore More Startups
+                    {totalProjects > projects.length ? ` (${totalProjects - projects.length} more)` : ""}
+                    <TiltIcon iconName="ArrowRight" size={16} />
+                  </Link>
+                </div>
+              )}
+            </>
           ) : (
             <div className="mt-9 rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
               <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
@@ -242,6 +288,135 @@ export default async function Home() {
           )}
         </div>
       </section>
+
+      {/* Courses Preview (limited to 3 + Explore More button) */}
+      {courses.length > 0 && (
+        <section className="section-white border-b border-slate-200 py-10 md:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-5 md:px-8">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#1d5744]">Investor Ally Academy</p>
+                <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">Featured courses</h2>
+              </div>
+              <Link href="/courses" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-[#0a2e24]">
+                View all <TiltIcon iconName="ArrowRight" size={16} />
+              </Link>
+            </div>
+
+            <div className="mt-9 grid gap-6 md:grid-cols-3">
+              {courses.map((course) => (
+                <Link
+                  key={course._id}
+                  href={`/courses/${course.slug}`}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#1d5744] hover:shadow-lg"
+                >
+                  <div className="relative aspect-video w-full overflow-hidden rounded-none bg-[#0a2e24]">
+                    {course.thumbnail ? (
+                      <img
+                        src={course.thumbnail}
+                        alt={course.title}
+                        className="h-full w-full rounded-none object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1d5744]">
+                      {course.category} · {course.level}
+                    </p>
+                    <h3 className="mt-1.5 line-clamp-2 text-base font-bold text-slate-950 group-hover:text-[#0a2e24]">
+                      {course.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">{course.instructorName}</p>
+                    <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                      <span className="text-base font-extrabold text-slate-950 tabular-nums">
+                        {Number(course.priceInr || 0) === 0 ? "Free" : `₹${Number(course.priceInr).toLocaleString("en-IN")}`}
+                      </span>
+                      <span className="font-semibold text-[#1d5744]">Syllabus PDF →</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {hasMoreCourses && (
+              <div className="mt-10 flex justify-center">
+                <Link
+                  href="/courses"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-[#0a2e24] bg-white px-7 text-sm font-semibold text-[#0a2e24] transition hover:bg-[#0a2e24] hover:text-white"
+                >
+                  Explore More Courses ({totalCourses - courses.length} more)
+                  <TiltIcon iconName="ArrowRight" size={16} />
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Upcoming Events Preview (limited to 3 + Explore More button) */}
+      {events.length > 0 && (
+        <section className="section-emerald border-b border-emerald-100/90 py-10 md:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-5 md:px-8">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#1d5744]">Pitch days, workshops &amp; meetups</p>
+                <h2 className="mt-2 text-3xl font-semibold text-slate-950 md:text-4xl">Upcoming events</h2>
+              </div>
+              <Link href="/events" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-[#0a2e24]">
+                View all <TiltIcon iconName="ArrowRight" size={16} />
+              </Link>
+            </div>
+
+            <div className="mt-9 grid gap-6 md:grid-cols-3">
+              {events.map((ev) => (
+                <Link
+                  key={ev._id}
+                  href={`/events/${ev.slug}`}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#1d5744] hover:shadow-lg"
+                >
+                  <div className="relative aspect-video w-full overflow-hidden rounded-none bg-[#0a2e24]">
+                    {ev.bannerImage ? (
+                      <img
+                        src={ev.bannerImage}
+                        alt={ev.title}
+                        className="h-full w-full rounded-none object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : null}
+                    <span className="absolute left-3 top-3 rounded bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#0a2e24] shadow">
+                      {new Date(ev.startAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1d5744]">
+                      {ev.category} · {ev.mode}
+                    </p>
+                    <h3 className="mt-1.5 line-clamp-2 text-base font-bold text-slate-950 group-hover:text-[#0a2e24]">
+                      {ev.title}
+                    </h3>
+                    <p className="mt-1 truncate text-xs text-slate-500">{ev.venue}</p>
+                    <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                      <span className="text-slate-600">{Number(ev.attendeesCount || 0)} attending</span>
+                      <span className="font-semibold text-[#1d5744]">Attend Free →</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {hasMoreEvents && (
+              <div className="mt-10 flex justify-center">
+                <Link
+                  href="/events"
+                  className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-7 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
+                >
+                  Explore More Events ({totalEvents - events.length} more)
+                  <TiltIcon iconName="ArrowRight" size={16} />
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Global Investor Invitation */}
       <section className="relative overflow-hidden bg-slate-950 py-12 text-white md:py-16">

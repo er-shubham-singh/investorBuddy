@@ -107,6 +107,56 @@ async function uploadImageToCloudinary({
   return json;
 }
 
+async function uploadRawToCloudinary({
+  buffer,
+  mimeType = "application/pdf",
+  fileName = "syllabus.pdf",
+  folder = "investors-buddy/courses/syllabus",
+}) {
+  const { cloudName, apiKey, apiSecret } = getCloudinaryCreds();
+  if (!cloudName || !apiKey || !apiSecret) {
+    const err = new Error("Cloudinary is not configured in backend/.env");
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const safePublicName = String(fileName || "syllabus.pdf")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/\.pdf$/i, "");
+  const publicId = `${safePublicName}_${timestamp}.pdf`;
+  const paramsToSign = { folder, public_id: publicId, timestamp };
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+  const form = new FormData();
+  form.append("file", new Blob([buffer], { type: mimeType }), fileName);
+  form.append("api_key", apiKey);
+  form.append("timestamp", String(timestamp));
+  form.append("folder", folder);
+  form.append("public_id", publicId);
+  form.append("signature", signature);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/raw/upload`;
+  const response = await fetch(endpoint, { method: "POST", body: form });
+  const rawText = await response.text();
+  let json = null;
+  try {
+    json = JSON.parse(rawText);
+  } catch {
+    json = null;
+  }
+  if (!response.ok || !json?.secure_url) {
+    const detail =
+      json?.error?.message ||
+      response.headers.get("x-cld-error") ||
+      `Cloudinary returned HTTP ${response.status}`;
+    const err = new Error(`Cloudinary (${response.status}): ${detail}`);
+    err.statusCode = response.status || 502;
+    throw err;
+  }
+  return json;
+}
+
 async function deleteCloudinaryImage(publicId) {
   if (!isCloudinaryConfigured() || !publicId) return null;
   const client = getCloudinary();
@@ -118,5 +168,6 @@ module.exports = {
   isCloudinaryConfigured,
   getCloudinary,
   uploadImageToCloudinary,
+  uploadRawToCloudinary,
   deleteCloudinaryImage,
 };

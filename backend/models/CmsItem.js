@@ -20,6 +20,7 @@ const cmsItemSchema = new mongoose.Schema({
   metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
   order: { type: Number, default: 0 },
   isPublished: { type: Boolean, default: true, index: true },
+  publishAt: { type: Date, default: null, index: true },
   isFeatured: { type: Boolean, default: false },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

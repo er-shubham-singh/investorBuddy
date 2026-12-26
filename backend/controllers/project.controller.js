@@ -580,6 +580,38 @@ exports.create = async (req, res) => {
   await syncProjectBidStats(project._id);
   const refreshed = await Project.findById(project._id);
   const [hydrated] = await attachLiveBidFallback([refreshed]);
+
+  // Notify startup owner + admins via in-app, push & Zoho email
+  if (req.user.role !== "admin") {
+    createNotification({
+      user: req.user._id,
+      type: "system",
+      audience: "user",
+      title: `Project submitted: ${project.name}`,
+      message: `Your startup project "${project.name}" has been submitted successfully and is now pending Admin verification. You'll receive an email once it is approved or if updates are requested.`,
+      link: "/my-projects",
+      project: project._id,
+    }).catch(() => {});
+
+    User.find({ role: "admin", status: "active" })
+      .select("_id")
+      .lean()
+      .then((admins) => {
+        for (const admin of admins) {
+          createNotification({
+            user: admin._id,
+            type: "system",
+            audience: "user",
+            title: `New project pending review: ${project.name}`,
+            message: `${req.user.name || "A founder"} submitted "${project.name}" (${project.stage || "Startup"}) for approval.`,
+            link: "/admin/approvals",
+            project: project._id,
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }
+
   res.status(201).json({ success: true, message: "Project created successfully", data: { project: hydrated } });
 };
 

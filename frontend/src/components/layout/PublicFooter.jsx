@@ -1,5 +1,4 @@
 import Link from "next/link";
-import TiltIcon from "@/components/ui/TiltIcon";
 
 export default function PublicFooter() {
   return (
@@ -7,12 +6,13 @@ export default function PublicFooter() {
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#c8d4b4] bg-white/75 backdrop-blur-md">
-                <TiltIcon iconName="Building2" size={16} className="text-[#123c30]" />
-              </span>
-              <p className="font-extrabold tracking-tight text-[#0a2e24]">INVESTOR ALLY</p>
-            </div>
+            <Link href="/" className="inline-flex items-center">
+              <img
+                src="/IALogo.png"
+                alt="Investor Ally"
+                className="h-12 w-auto rounded-lg bg-white/95 object-contain px-2 py-1 shadow-xs"
+              />
+            </Link>
             <p className="mt-3 max-w-sm text-sm leading-6 text-[#445c52]">
               Independent venture discovery, investor bidding, and expert consultancy platform connecting startups across every stage with verified capital.
             </p>
@@ -23,6 +23,8 @@ export default function PublicFooter() {
               <Link href="/startups" className="transition hover:text-[#0a2e24]">All Projects</Link>
               <Link href="/investors" className="transition hover:text-[#0a2e24]">Investors</Link>
               <Link href="/consultancy" className="transition hover:text-[#0a2e24]">Explore Consultants</Link>
+              <Link href="/courses" className="transition hover:text-[#0a2e24]">Courses</Link>
+              <Link href="/events" className="transition hover:text-[#0a2e24]">Events</Link>
               <Link href="/consultancy-panel" className="transition hover:text-[#0a2e24]">Consultants Dashboard</Link>
               <Link href="/submit-startup" className="transition hover:text-[#0a2e24]">Add Project</Link>
               <Link href="/my-projects" className="transition hover:text-[#0a2e24]">My Projects</Link>
