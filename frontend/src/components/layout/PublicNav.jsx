@@ -113,7 +113,6 @@ export default function PublicNav() {
         setMenuOpen(false);
         setWorkspaceOpen(false);
         setDrawerOpen(false);
-        setMobileSearchOpen(false);
       }
       // Google-Cloud style "/" shortcut to focus global search
       if (
@@ -137,7 +136,6 @@ export default function PublicNav() {
     setMenuOpen(false);
     setWorkspaceOpen(false);
     setDrawerOpen(false);
-    setMobileSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
