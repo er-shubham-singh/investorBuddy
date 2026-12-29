@@ -527,6 +527,40 @@ export default function PublicNav() {
                       </Link>
 
                       <Link
+                        href="/founder-panel"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
+                          <User size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block leading-tight">Founder Panel</span>
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            Linked profile &amp; live chat
+                          </span>
+                        </span>
+                      </Link>
+
+                      <Link
+                        href="/cofounder-panel"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-800 transition hover:bg-emerald-50"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f5ef] text-[#0a2e24]">
+                          <UserPlus size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block leading-tight">Co-Founder Panel</span>
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            Co-founder profile &amp; chat
+                          </span>
+                        </span>
+                      </Link>
+
+                      <Link
                         href="/consultancy-panel"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}

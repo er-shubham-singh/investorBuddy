@@ -7,6 +7,17 @@ const { computeProfileCompletion } = require("../utils/notifications");
 const { isZohoEmailConfigured, sendVerificationEmail, sendZohoEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
 const { logRegistration } = require("../utils/monitoring");
 const { validateCompanyEmail } = require("../utils/companyEmail");
+const { linkSeededProfilesForUser, getLinkedProfilesSummary } = require("../utils/profileLinker");
+
+function normalizePublicRole(rawRole) {
+  const r = String(rawRole || "user").trim().toLowerCase();
+  if (r === "investor" || r === "ai_angel" || r === "angel") return "investor";
+  if (r === "founder") return "founder";
+  if (r === "cofounder" || r === "co-founder") return "cofounder";
+  if (r === "consultant") return "consultant";
+  if (r === "client") return "client";
+  return "user";
+}
 
 function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -163,16 +174,8 @@ exports.register = async (req, res) => {
     }
   }
 
-  // Strictly allow only "user", "investor", "consultant", or "client" on public registration (never admin/founder/cofounder)
-  const requested = String(accountType || role || "user").toLowerCase();
-  const safeRole =
-    requested === "investor"
-      ? "investor"
-      : requested === "consultant"
-        ? "consultant"
-        : requested === "client"
-          ? "client"
-          : "user";
+  // Strictly allow public roles (never admin)
+  const safeRole = normalizePublicRole(accountType || role);
 
   // Require company/work domain email ONLY for new Startup registrations (do not restrict other roles or existing accounts)
   if (safeRole === "user") {
@@ -196,6 +199,7 @@ exports.register = async (req, res) => {
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
 
   const user = await User.create(userData);
+  const linkInfo = await linkSeededProfilesForUser(user).catch(() => ({ linked: {} }));
   logRegistration(user, userData.lastLoginProvider);
   let verificationEmailSent = false;
   if (cleanEmail && isZohoEmailConfigured()) {
@@ -229,7 +233,7 @@ exports.register = async (req, res) => {
     message: verificationEmailSent
       ? "Account created! Verification code sent to your email."
       : "Account created",
-    data: { user: serializeUser(user), token, verificationEmailSent },
+    data: { user: serializeUser(user), token, verificationEmailSent, linkedProfiles: linkInfo.linked || {} },
   });
 };
 
@@ -270,6 +274,7 @@ exports.login = async (req, res) => {
   user.lastLoginAt = new Date();
   user.lastLoginProvider = rawIdentifier.includes("@") ? "email" : "phone";
   await user.save().catch(() => {});
+  await linkSeededProfilesForUser(user).catch(() => {});
   const token = generateToken(user);
   setTokenCookie(res, token);
   res.json({ success: true, message: "Logged in", data: { user: serializeUser(user), token } });
@@ -284,15 +289,7 @@ exports.firebaseLogin = async (req, res) => {
       return res.status(400).json({ success: false, message: "Your Firebase account does not provide an email address." });
     }
 
-    const requested = String(accountType || "user").toLowerCase();
-    const safeNewRole =
-      requested === "investor"
-        ? "investor"
-        : requested === "consultant"
-          ? "consultant"
-          : requested === "client"
-            ? "client"
-            : "user";
+    const safeNewRole = normalizePublicRole(accountType);
 
     let user = await User.findOne({ $or: [{ firebaseUid: decoded.sub }, { email }] });
     const signInProvider = decoded.firebase?.sign_in_provider || "firebase";
@@ -346,6 +343,7 @@ exports.firebaseLogin = async (req, res) => {
       }
     }
 
+    await linkSeededProfilesForUser(user).catch(() => {});
     const token = generateToken(user);
     setTokenCookie(res, token);
     res.json({
@@ -373,8 +371,14 @@ exports.logout = (req, res) => {
   res.json({ success: true, message: "Logged out" });
 };
 
-exports.me = (req, res) => {
+exports.me = async (req, res) => {
+  await linkSeededProfilesForUser(req.user).catch(() => {});
   res.json({ success: true, data: { user: serializeUser(req.user) } });
+};
+
+exports.getLinkedProfiles = async (req, res) => {
+  const profiles = await getLinkedProfilesSummary(req.user);
+  res.json({ success: true, data: { user: serializeUser(req.user), profiles } });
 };
 
 exports.updateProfile = async (req, res) => {

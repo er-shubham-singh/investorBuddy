@@ -127,6 +127,8 @@ export const CONSULTANCY_DOMAINS = [
 export function getPanelRouteForRole(role) {
   if (role === "admin") return "/admin";
   if (role === "investor") return "/investor-panel";
+  if (role === "founder") return "/founder-panel";
+  if (role === "cofounder") return "/cofounder-panel";
   if (role === "consultant") return "/consultancy-panel";
   if (role === "client") return "/client-panel";
   return "/user-panel";

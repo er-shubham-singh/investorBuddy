@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import NetworkRolePanel from "@/components/panels/NetworkRolePanel";
 
-export default function InvestorPanelRedirect() {
-  redirect("/dashboard?tab=investments");
+export default function InvestorPanelPage() {
+  return <NetworkRolePanel roleType="investor" />;
 }

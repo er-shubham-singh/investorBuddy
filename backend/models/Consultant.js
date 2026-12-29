@@ -112,6 +112,7 @@ const consultantSchema = new mongoose.Schema(
 );
 
 consultantSchema.index({ name: "text", headline: "text", domain: "text", skills: "text", bio: "text", location: "text" });
+consultantSchema.index({ email: 1 }, { sparse: true });
 
 module.exports = mongoose.model("Consultant", consultantSchema);
 module.exports.CONSULTANCY_DOMAINS = CONSULTANCY_DOMAINS;

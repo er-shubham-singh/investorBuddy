@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import NetworkRolePanel from "@/components/panels/NetworkRolePanel";
 
-export default function FounderPanelRedirect() {
-  redirect("/dashboard?tab=startups");
+export default function FounderPanelPage() {
+  return <NetworkRolePanel roleType="founder" />;
 }

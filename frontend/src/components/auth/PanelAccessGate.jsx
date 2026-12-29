@@ -9,9 +9,9 @@ import { signOutFirebase } from "@/lib/firebase";
 
 const ROLE_META = {
   user: { label: "Startup", panelName: "Startup Panel", href: "/user-panel", mode: "user" },
-  founder: { label: "Startup", panelName: "Startup Panel", href: "/user-panel", mode: "user" },
-  cofounder: { label: "Startup", panelName: "Startup Panel", href: "/user-panel", mode: "user" },
-  investor: { label: "Investor", panelName: "Investor Panel", href: "/investor-panel", mode: "investor" },
+  founder: { label: "Founder", panelName: "Founder Panel", href: "/founder-panel", mode: "founder" },
+  cofounder: { label: "Co-Founder", panelName: "Co-Founder Panel", href: "/cofounder-panel", mode: "cofounder" },
+  investor: { label: "Investor / AI Angel", panelName: "Investor & AI Angel Panel", href: "/investor-panel", mode: "investor" },
   consultant: { label: "Consultant", panelName: "Consultants Dashboard", href: "/consultancy-panel", mode: "consultant" },
   client: { label: "User (Client)", panelName: "User Panel", href: "/client-panel", mode: "client" },
   admin: { label: "Admin", panelName: "Admin Console", href: "/admin", mode: "user" },

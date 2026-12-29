@@ -32,17 +32,23 @@ function LoginFormInner() {
       ? "client"
       : modeParam === "consultant" || (nextPath && nextPath.includes("consultancy-panel"))
         ? "consultant"
-        : modeParam === "investor" || (nextPath && nextPath.includes("investor"))
-          ? "investor"
-          : "user";
+        : modeParam === "founder" || (nextPath && nextPath.includes("founder-panel"))
+          ? "founder"
+          : modeParam === "cofounder" || (nextPath && nextPath.includes("cofounder-panel"))
+            ? "cofounder"
+            : modeParam === "investor" || modeParam === "ai_angel" || (nextPath && nextPath.includes("investor"))
+              ? "investor"
+              : "user";
 
-  const [loginMode, setLoginMode] = useState(initialMode); // "user" | "investor" | "consultant" | "client"
+  const [loginMode, setLoginMode] = useState(initialMode); // "user" | "investor" | "founder" | "cofounder" | "consultant" | "client"
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const isInvestorMode = loginMode === "investor";
+  const isFounderMode = loginMode === "founder";
+  const isCofounderMode = loginMode === "cofounder";
   const isConsultancyMode = loginMode === "consultant";
   const isClientMode = loginMode === "client";
   const isStartupMode = loginMode === "user";
@@ -58,14 +64,15 @@ function LoginFormInner() {
   }
 
   function getRoleMeta(role) {
-    if (role === "investor") return { label: "Investor", mode: "investor" };
+    if (role === "investor") return { label: "Investor / AI Angel", mode: "investor" };
+    if (role === "founder") return { label: "Founder", mode: "founder" };
+    if (role === "cofounder") return { label: "Co-Founder", mode: "cofounder" };
     if (role === "consultant") return { label: "Consultancy", mode: "consultant" };
     if (role === "client") return { label: "User (Client)", mode: "client" };
     return { label: "Startup", mode: "user" };
   }
 
   function roleMatchesTab(userRole, tabMode) {
-    if (tabMode === "user") return ["user", "founder", "cofounder"].includes(userRole);
     return userRole === tabMode;
   }
 
@@ -122,13 +129,9 @@ function LoginFormInner() {
     }
   }
 
-  const registerHref = isClientMode
-    ? `/register?mode=client&next=${encodeURIComponent(nextPath || "/client-panel")}`
-    : isConsultancyMode
-      ? `/register?mode=consultant&next=${encodeURIComponent(nextPath || "/consultancy-panel")}`
-      : `/register?mode=${isInvestorMode ? "investor" : "user"}${
-          nextPath ? `&next=${encodeURIComponent(nextPath)}` : ""
-        }`;
+  const registerHref = `/register?mode=${loginMode}${
+    nextPath ? `&next=${encodeURIComponent(nextPath)}` : ""
+  }`;
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-6 sm:px-5 sm:py-10">
@@ -193,8 +196,14 @@ function LoginFormInner() {
                   {isConsultancyMode
                     ? "Sign in to manage your consultancy profile & bookings."
                     : isInvestorMode
-                      ? "Sign in to bid and manage your portfolio."
-                      : "Sign in to add your project and team details."}
+                      ? "Sign in as Investor / AI Angel to manage bids & chat."
+                      : isFounderMode
+                        ? "Sign in to claim your linked Founder profile & chat."
+                        : isCofounderMode
+                          ? "Sign in to manage your Co-Founder profile & chat."
+                          : isClientMode
+                            ? "Sign in to view booked sessions & live chat."
+                            : "Sign in to add your startup project and team details."}
                 </p>
               </div>
               <span
@@ -216,87 +225,46 @@ function LoginFormInner() {
               </span>
             </div>
 
-            {/* Compact 4-Way Role Toggle: Startup | Investor | Consultancy | User */}
+            {/* 6-Way Role Toggle: Startup | AI Angel / Investor | Founder | Co-Founder | Consult | User */}
             <div
               role="tablist"
               aria-label="Select login type"
-              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-3"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isStartupMode}
-                onClick={() => handleSwitchMode("user")}
-                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
-                  isStartupMode
-                    ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200/80"
-                    : "text-slate-600 hover:text-slate-950"
-                }`}
-              >
-                <Rocket size={12} />
-                <span>Startup</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isInvestorMode}
-                onClick={() => handleSwitchMode("investor")}
-                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
-                  isInvestorMode
-                    ? "vuronix-gradient-btn text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-950"
-                }`}
-              >
-                <CircleDollarSign size={12} />
-                <span>Investor</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isConsultancyMode}
-                onClick={() => handleSwitchMode("consultant")}
-                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
-                  isConsultancyMode
-                    ? "bg-[#124034] text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-950"
-                }`}
-              >
-                <Sparkles size={12} />
-                <span>Consult</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isClientMode}
-                onClick={() => handleSwitchMode("client")}
-                className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold transition-all ${
-                  isClientMode
-                    ? "bg-slate-950 text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-950"
-                }`}
-              >
-                <User size={12} />
-                <span>User</span>
-              </button>
+              {[
+                { id: "user", label: "Startup", Icon: Rocket },
+                { id: "investor", label: "AI Angel / VC", Icon: CircleDollarSign },
+                { id: "founder", label: "Founder", Icon: Building2 },
+                { id: "cofounder", label: "Co-Founder", Icon: User },
+                { id: "consultant", label: "Consult", Icon: Sparkles },
+                { id: "client", label: "User", Icon: User },
+              ].map(({ id, label, Icon }) => {
+                const active = loginMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSwitchMode(id)}
+                    className={`flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold transition-all ${
+                      active
+                        ? "bg-[#0a2e24] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-950"
+                    }`}
+                  >
+                    <Icon size={12} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Google Sign-In */}
             <FirebaseAuthButton
               label="Continue with Google"
               accountType={loginMode}
-              nextPath={
-                nextPath ||
-                (isClientMode
-                  ? "/client-panel"
-                  : isConsultancyMode
-                    ? "/consultancy-panel"
-                    : isInvestorMode
-                      ? "/investor-panel"
-                      : "/user-panel")
-              }
+              nextPath={nextPath || getPanelRouteForRole(loginMode)}
               onSuccess={async (googleUser) => {
                 const allowed = await enforceStrictRoleLogin(googleUser);
                 if (!allowed) return;

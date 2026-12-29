@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import NetworkRolePanel from "@/components/panels/NetworkRolePanel";
 
-export default function CofounderPanelRedirect() {
-  redirect("/dashboard?tab=cofounder");
+export default function CofounderPanelPage() {
+  return <NetworkRolePanel roleType="cofounder" />;
 }

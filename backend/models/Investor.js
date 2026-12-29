@@ -63,4 +63,6 @@ const investorSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
 }, { timestamps: true });
 investorSchema.index({ name: "text", industries: "text", interests: "text", location: "text", thesis: "text" });
+investorSchema.index({ email: 1 }, { sparse: true });
+investorSchema.index({ user: 1 }, { sparse: true });
 module.exports = mongoose.model("Investor", investorSchema);

@@ -374,3 +374,41 @@ exports.listStartupFounders = async (req, res) => {
     },
   });
 };
+
+exports.getMine = async (req, res) => {
+  const founder = await Founder.findOne({ user: req.user._id }).lean();
+  res.json({ success: true, data: { founder } });
+};
+
+exports.upsertMine = async (req, res) => {
+  const existing = await Founder.findOne({ user: req.user._id });
+  const name = String(req.body.name || existing?.name || req.user.name || "").trim();
+  const company = String(req.body.company || existing?.company || req.user.company || "").trim();
+  const parts = name.split(/\s+/);
+  const payload = {
+    user: req.user._id,
+    name,
+    firstName: parts[0] || name,
+    lastName: parts.slice(1).join(" "),
+    jobTitle: String(req.body.jobTitle ?? existing?.jobTitle ?? "Founder").trim(),
+    company,
+    industry: String(req.body.industry ?? existing?.industry ?? "").trim(),
+    description: String(req.body.description ?? existing?.description ?? "").trim(),
+    email: String(req.user.email || existing?.email || "").trim().toLowerCase(),
+    badge: String(req.body.badge || existing?.badge || (req.user.role === "cofounder" ? "Co-Founder" : "Founder")).trim(),
+    source: existing?.source || "Self-Registered",
+    status: "published",
+  };
+
+  let founder;
+  if (existing) {
+    founder = await Founder.findByIdAndUpdate(existing._id, { $set: payload }, { new: true });
+  } else {
+    founder = await Founder.findOneAndUpdate(
+      { name, company },
+      { $set: payload },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+  res.json({ success: true, message: "Founder profile saved successfully.", data: { founder } });
+};

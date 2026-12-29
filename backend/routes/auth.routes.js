@@ -7,6 +7,7 @@ router.post("/login", auth.login);
 router.post("/firebase", auth.firebaseLogin);
 router.post("/logout", auth.logout);
 router.get("/me", protect, auth.me);
+router.get("/linked-profiles", protect, auth.getLinkedProfiles);
 router.put("/profile", protect, auth.updateProfile);
 router.post("/send-email-verification", protect, auth.sendEmailVerification);
 router.post("/verify-email", protect.optionalAuth, auth.verifyEmail);
