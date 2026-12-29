@@ -33,6 +33,7 @@ export default function PanelShell({
   headerTitle = "",
   headerLeft = null,
   headerActions = null,
+  contentClassName = "mx-auto w-full max-w-[1380px] flex-1 px-4 py-5 md:px-6",
   onLogout = null,
   children,
 }) {
@@ -226,15 +227,42 @@ export default function PanelShell({
           </Link>
         ))}
 
+        {/* Quick mobile-friendly Chat & Email shortcuts (shown automatically if not already in nav) */}
+        <div className="flex items-center gap-1.5 md:hidden">
+          {!(activeId === "chat" || navItems.some((item) => item.href === "/chat")) && (
+            <Link
+              href="/chat"
+              onClick={() => setMobileOpen(false)}
+              className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:border-[#1d5744] hover:text-[#0a2e24]"
+            >
+              <MessageCircle size={12} /> Chat
+            </Link>
+          )}
+          {!navItems.some((item) => item.href === "/chat?compose=mail") && (
+            <Link
+              href="/chat?compose=mail"
+              onClick={() => setMobileOpen(false)}
+              className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:border-[#1d5744] hover:text-[#0a2e24]"
+            >
+              <Mail size={12} /> Send Email
+            </Link>
+          )}
+        </div>
+
         <div className="flex items-center gap-1.5">
           <Link
             href="/credits"
             onClick={() => setMobileOpen(false)}
-            className="flex h-8 flex-1 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-[#124034] hover:bg-emerald-100"
+            className="flex h-8 flex-1 items-center justify-between gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-[#124034] hover:bg-emerald-100"
           >
-            <Zap size={12} />
-            <span className="truncate">
-              {liveCredits !== null ? `Pricing · ${liveCredits} cr` : "Pricing & Credits"}
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Zap size={12} className="shrink-0" />
+              <span className="truncate">
+                {liveCredits !== null ? `Credits · ${liveCredits} cr` : "Add Credits"}
+              </span>
+            </span>
+            <span className="shrink-0 rounded bg-[#0a2e24] px-1.5 py-0.5 text-[9px] font-bold text-white">
+              Add
             </span>
           </Link>
         </div>
@@ -326,18 +354,18 @@ export default function PanelShell({
               <Link
                 href="/credits"
                 title="View credits & pricing plans"
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-bold text-[#124034] transition hover:border-[#1d5744]"
+                className="hidden h-8 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-bold text-[#124034] transition hover:border-[#1d5744] md:inline-flex"
               >
                 <Zap size={11} />
                 <span className="tabular-nums">{liveCredits}</span>
-                <span className="hidden sm:inline">cr</span>
+                <span>cr</span>
               </Link>
             )}
             <Link
               href="/chat"
               title="Messages / Chat"
               aria-label="Open chat page"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24]"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24] md:flex"
             >
               <MessageCircle size={15} />
             </Link>
@@ -345,16 +373,18 @@ export default function PanelShell({
               href="/chat?compose=mail"
               title="Send Email Outreach"
               aria-label="Compose email"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24]"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#1d5744] hover:text-[#0a2e24] md:flex"
             >
               <Mail size={15} />
             </Link>
-            {headerActions}
+            {headerActions && (
+              <div className="hidden items-center gap-2 md:flex">{headerActions}</div>
+            )}
             <NotificationBell />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-5 md:px-6">
+        <main className={contentClassName}>
           {children}
         </main>
       </div>

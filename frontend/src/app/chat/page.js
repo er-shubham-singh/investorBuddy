@@ -541,6 +541,7 @@ function ChatWorkspaceInner() {
         navItems={navItems}
         activeId="chat"
         headerTitle="Messages"
+        contentClassName="flex w-full min-w-0 flex-1 flex-col p-0 md:mx-auto md:max-w-[1380px] md:px-6 md:py-5"
         headerActions={
           <button
             type="button"
@@ -549,26 +550,28 @@ function ChatWorkspaceInner() {
               setLockReason("");
               setCreditsModalOpen(true);
             }}
-            className="vuronix-gradient-btn inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white"
+            className="vuronix-gradient-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-white sm:px-3"
           >
-            <Zap size={12} /> Add Credits
+            <Zap size={12} />
+            <span className="hidden sm:inline">Add Credits</span>
+            <span className="sm:hidden">Top up</span>
           </button>
         }
         onLogout={handleLogout}
       >
-        <div className="grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[300px_1fr]">
+        <div className="flex h-[calc(100dvh-3.25rem)] w-full min-w-0 flex-1 flex-col overflow-hidden bg-white md:grid md:h-[calc(100dvh-7.5rem)] md:min-h-[520px] md:grid-cols-[300px_1fr] md:rounded-2xl md:border md:border-slate-200 md:shadow-sm">
           {/* Left: Conversation List */}
           <div
-            className={`flex min-h-0 flex-col border-r border-slate-200 bg-white ${
+            className={`min-h-0 w-full min-w-0 flex-1 flex-col bg-white md:border-r md:border-slate-200 ${
               showMobileChat ? "hidden md:flex" : "flex"
             }`}
           >
-            <div className="border-b border-slate-100 p-3">
-              <div className="flex items-center justify-between gap-2 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-slate-950">Chats ({threads.length})</p>
+            <div className="w-full min-w-0 border-b border-slate-100 px-4 py-3">
+              <div className="flex min-w-0 items-center justify-between gap-2 pb-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="truncate text-sm font-bold text-slate-950">Chats ({threads.length})</p>
                   {totalUnread > 0 && (
-                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white">
+                    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white">
                       {totalUnread > 99 ? "99+" : totalUnread}
                     </span>
                   )}
@@ -580,13 +583,13 @@ function ChatWorkspaceInner() {
                     setLockReason("");
                     setCreditsModalOpen(true);
                   }}
-                  className="inline-flex h-6 items-center gap-1 rounded-full bg-emerald-50 px-2 text-[10px] font-bold text-[#124034] hover:bg-emerald-100"
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 text-[10px] font-bold text-[#124034] hover:bg-emerald-100"
                 >
                   <Zap size={10} /> {balance} cr
                 </button>
               </div>
-              <div className="ia-console-search flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5">
-                <Search size={13} className="text-slate-400" />
+              <div className="ia-console-search flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5">
+                <Search size={13} className="shrink-0 text-slate-400" />
                 <input
                   value={threadSearch}
                   onChange={(e) => setThreadSearch(e.target.value)}
@@ -594,7 +597,7 @@ function ChatWorkspaceInner() {
                   className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                 />
               </div>
-              <div className="mt-2 flex gap-1">
+              <div className="mt-2.5 grid w-full grid-cols-3 gap-1.5">
                 {[
                   ["all", "All"],
                   ["both", "Mail & Chat"],
@@ -604,7 +607,7 @@ function ChatWorkspaceInner() {
                     key={val}
                     type="button"
                     onClick={() => setThreadFilter(val)}
-                    className={`h-6 flex-1 rounded-full border text-[10px] font-semibold transition ${
+                    className={`h-7 truncate rounded-full border px-2 text-[10px] font-semibold transition ${
                       threadFilter === val
                         ? "border-[#0a2e24] bg-[#0a2e24] text-white"
                         : "border-slate-200 bg-white text-slate-600 hover:border-[#1d5744]"
@@ -616,10 +619,10 @@ function ChatWorkspaceInner() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+            <div className="min-h-0 w-full min-w-0 flex-1 divide-y divide-slate-100 overflow-y-auto overflow-x-hidden">
               {/* Show unsaved URL-selected contact at top */}
               {activeTarget && !activeTarget.threadKey && (
-                <div className="bg-[#eef1e8] px-3.5 py-3">
+                <div className="w-full min-w-0 bg-[#eef1e8] px-4 py-3">
                   <p className="truncate text-xs font-bold text-[#0a2e24]">{activeTarget.name}</p>
                   <p className="truncate text-[11px] capitalize text-[#3f6354]">
                     {activeTarget.recipientType} · New conversation
@@ -640,15 +643,15 @@ function ChatWorkspaceInner() {
                       key={t.threadKey}
                       type="button"
                       onClick={() => selectThread(t)}
-                      className={`flex w-full items-center gap-3 px-3.5 py-3 text-left transition ${
+                      className={`flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition ${
                         selected ? "bg-[#eef1e8]" : unread > 0 ? "bg-emerald-50/40 hover:bg-emerald-50/70" : "hover:bg-slate-50"
                       }`}
                     >
                       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white">
                         {t.otherName?.charAt(0)?.toUpperCase() || "C"}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
                           <p className="truncate text-[13px] font-bold text-slate-950">{t.otherName}</p>
                           <span
                             className={`shrink-0 text-[10px] tabular-nums ${
@@ -658,9 +661,9 @@ function ChatWorkspaceInner() {
                             {formatThreadTime(t.lastAt)}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <div className="mt-0.5 flex min-w-0 items-center justify-between gap-2">
                           <p
-                            className={`truncate text-xs ${
+                            className={`min-w-0 flex-1 truncate text-xs ${
                               unread > 0 ? "font-semibold text-slate-900" : "text-slate-500"
                             }`}
                           >
@@ -686,7 +689,7 @@ function ChatWorkspaceInner() {
           </div>
 
           {/* Right: Active Chat Thread */}
-          <div className={`flex min-h-0 flex-col bg-[#faf8f4]/70 ${showMobileChat ? "flex" : "hidden md:flex"}`}>
+          <div className={`min-h-0 w-full min-w-0 flex-1 flex-col bg-[#faf8f4]/70 ${showMobileChat ? "flex" : "hidden md:flex"}`}>
             {!activeTarget ? (
               <div className="flex h-full flex-col items-center justify-center p-8 text-center">
                 <MessageCircle size={32} className="text-slate-300" />
@@ -706,8 +709,8 @@ function ChatWorkspaceInner() {
             ) : (
               <>
                 {/* Thread Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex w-full min-w-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2.5 sm:px-4 sm:py-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => setShowMobileChat(false)}
@@ -724,15 +727,15 @@ function ChatWorkspaceInner() {
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white">
                       {activeTarget.name?.charAt(0)?.toUpperCase() || "C"}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1 overflow-hidden">
                       <p className="truncate text-sm font-bold text-slate-950">{activeTarget.name}</p>
                       <p className="truncate text-[11px] capitalize text-slate-500">
                         {activeTarget.recipientType} ·{" "}
                         {isAdmin
                           ? "Admin (Free)"
                           : targetUnlock.chatUnlocked
-                            ? "Unlocked · Free unlimited chat"
-                            : `${targetUnlock.tierLabel} · ${activeCost} cr once`}
+                            ? "Unlocked · Free chat"
+                            : `${targetUnlock.tierLabel} · ${activeCost} cr`}
                       </p>
                     </div>
                   </div>
@@ -758,7 +761,7 @@ function ChatWorkspaceInner() {
                         setEmailBody((prev) => prev || tpl.body);
                         setEmailModalOpen(true);
                       }}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-[#124034] hover:bg-emerald-100"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-[#124034] hover:bg-emerald-100 sm:px-3"
                     >
                       <Mail size={13} />
                       <span className="hidden sm:inline">
@@ -769,11 +772,11 @@ function ChatWorkspaceInner() {
                 </div>
 
                 {/* Messages */}
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                <div className="min-h-0 w-full min-w-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3.5 py-4 sm:p-4">
                   {loadingMsgs ? (
                     <p className="py-12 text-center text-xs text-slate-500">Loading messages...</p>
                   ) : messages.length === 0 ? (
-                    <div className="flex h-full flex-col items-center justify-center text-center">
+                    <div className="flex h-full flex-col items-center justify-center px-4 text-center">
                       <p className="text-xs font-semibold text-slate-700">
                         Say hello to {activeTarget.name}
                       </p>
@@ -785,9 +788,9 @@ function ChatWorkspaceInner() {
                     messages.map((m) => {
                       const mine = String(m.sender) === String(user._id);
                       return (
-                        <div key={m._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                        <div key={m._id} className={`flex w-full min-w-0 ${mine ? "justify-end" : "justify-start"}`}>
                           <div
-                            className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs shadow-xs ${
+                            className={`max-w-[85%] min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[13px] shadow-xs sm:max-w-[78%] sm:text-xs ${
                               mine
                                 ? "rounded-br-sm bg-[#0a2e24] text-white"
                                 : "rounded-bl-sm border border-slate-200 bg-white text-slate-800"
@@ -797,7 +800,7 @@ function ChatWorkspaceInner() {
                               <p className="mb-0.5 text-[10px] font-bold text-[#1d5744]">{m.senderName}</p>
                             )}
                             <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
-                            <p className={`mt-1 text-right text-[9px] ${mine ? "text-white/65" : "text-slate-400"}`}>
+                            <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
                               {m.createdAt
                                 ? new Date(m.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
                                 : ""}
@@ -861,18 +864,18 @@ function ChatWorkspaceInner() {
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-slate-200 bg-white p-3">
+                  <form onSubmit={handleSend} className="flex w-full min-w-0 items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5 sm:p-3">
                     <input
                       value={text}
                       onChange={(e) => setText(e.target.value)}
                       placeholder={`Message ${activeTarget.name}...`}
-                      className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs outline-none focus:border-[#1d5744] focus:bg-white"
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-[13px] outline-none focus:border-[#1d5744] focus:bg-white sm:px-3.5 sm:text-xs"
                     />
                     <button
                       disabled={sending || !text.trim()}
-                      className="vuronix-gradient-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      className="vuronix-gradient-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-50 sm:px-4"
                     >
-                      {sending ? <ButtonLoader label="..." /> : <><Send size={13} /> Send</>}
+                      {sending ? <ButtonLoader label="..." /> : <><Send size={13} /> <span>Send</span></>}
                     </button>
                   </form>
                 )}
