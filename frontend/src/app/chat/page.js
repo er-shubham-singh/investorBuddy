@@ -349,7 +349,8 @@ function ChatWorkspaceInner() {
   const isAdmin = user?.role === "admin";
   const balance = Number(wallet?.creditBalance || 0);
   const activeCost = Number(targetUnlock.creditCost || 2);
-  const chatLocked = !isAdmin && !targetUnlock.chatUnlocked && balance < activeCost;
+  const isThreadUnlocked = Boolean(activeTarget?.threadKey || targetUnlock.chatUnlocked);
+  const chatLocked = !isAdmin && !isThreadUnlocked && balance < activeCost;
 
   async function handleSend(e) {
     e.preventDefault();
@@ -746,7 +747,7 @@ function ChatWorkspaceInner() {
                         {activeTarget.recipientType} ·{" "}
                         {isAdmin
                           ? "Admin (Free)"
-                          : targetUnlock.chatUnlocked
+                          : isThreadUnlocked
                             ? "Unlocked · Free chat"
                             : `${targetUnlock.tierLabel} · ${activeCost} cr`}
                       </p>

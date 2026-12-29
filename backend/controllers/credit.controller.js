@@ -410,6 +410,15 @@ exports.verifyPayment = async (req, res) => {
 
 async function isChatUnlockedForRecipient(userId, threadKey, target) {
   if (!userId) return false;
+
+  // Rule: Once ANY message exists in a thread between two people:
+  // - Sender already unlocked it on the first message -> unlimited free messages after
+  // - Receiver replying MUST NEVER be charged credits -> unlimited free replies
+  if (threadKey) {
+    const existingThreadMsg = await DirectMessage.exists({ threadKey });
+    if (existingThreadMsg) return true;
+  }
+
   const dmOr = [];
   const txOr = [];
   if (threadKey) {
@@ -708,28 +717,11 @@ exports.listThreads = async (req, res) => {
 
   const threads = Array.from(byThread.values());
   const totalUnread = threads.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0);
-  if (req.user.role === "admin") {
-    threads.forEach((t) => {
-      t.chatUnlocked = true;
-    });
-  } else if (threads.length > 0) {
-    const keys = threads.map((t) => t.threadKey);
-    const [paidDms, paidTxs] = await Promise.all([
-      DirectMessage.find({ sender: req.user._id, threadKey: { $in: keys }, creditsUsed: { $gt: 0 } })
-        .select("threadKey")
-        .lean(),
-      CreditTransaction.find({ user: req.user._id, type: "chat_message", "meta.threadKey": { $in: keys } })
-        .select("meta.threadKey")
-        .lean(),
-    ]);
-    const unlockedSet = new Set([
-      ...paidDms.map((d) => d.threadKey),
-      ...paidTxs.map((tx) => tx?.meta?.threadKey).filter(Boolean),
-    ]);
-    threads.forEach((t) => {
-      t.chatUnlocked = unlockedSet.has(t.threadKey);
-    });
-  }
+  // Every existing conversation thread is already unlocked for BOTH sender (1st msg paid)
+  // and receiver (replies are always free — 0 credits deducted).
+  threads.forEach((t) => {
+    t.chatUnlocked = true;
+  });
 
   res.json({
     success: true,
@@ -857,13 +849,14 @@ exports.sendDirectMessage = async (req, res) => {
   emitWalletUpdate(updatedUser);
 
   // Live delivery if recipient has an active platform account
+  const senderLabel = req.user.name || req.user.email?.split("@")[0] || "Member";
   if (target.userId && String(target.userId) !== String(req.user._id)) {
     emitToUser(target.userId, "direct_message", msg);
     createNotification({
       user: target.userId,
       type: "chat_message",
       audience: "both",
-      title: `New message from ${req.user.name}`,
+      title: `New message from ${senderLabel}`,
       message: cleanText.slice(0, 140),
       link: `/chat?thread=${encodeURIComponent(threadKey)}`,
       meta: { threadKey, tag: `dm-${threadKey}` },
@@ -875,15 +868,15 @@ exports.sendDirectMessage = async (req, res) => {
     const replyHint = req.user.email || req.user.phone || "Investor Ally";
     sendZohoEmail({
       to: { email: target.email, name: target.name },
-      title: `New message from ${req.user.name} on Investor Ally`,
+      title: `New message from ${senderLabel} on Investor Ally`,
       message: [
         `Hi ${target.name},`,
         "",
-        `${req.user.name}${req.user.company ? ` (${req.user.company})` : ""} sent you a message:`,
+        `${senderLabel}${req.user.company ? ` (${req.user.company})` : ""} sent you a message:`,
         "",
         cleanText,
         "",
-        `Reply on Investor Ally Chat or contact: ${replyHint}`,
+        `Reply for free on Investor Ally Chat or contact: ${replyHint}`,
       ].join("\n"),
       link: target.userId
         ? `https://www.investorally.cv/chat?thread=${encodeURIComponent(threadKey)}`
