@@ -27,6 +27,7 @@ import {
   generateFirstChatMessage,
   generateFirstEmailTemplate,
 } from "@/lib/messageTemplates";
+import { useKeyboardViewport } from "@/hooks/useKeyboardViewport";
 
 const CHAT_COST = 5;
 const EMAIL_COST = 10;
@@ -91,6 +92,7 @@ function ChatWorkspaceInner() {
   const [sendingEmail, setSendingEmail] = useState(false);
 
   const bottomRef = useRef(null);
+  const kb = useKeyboardViewport();
 
   async function loadMessages(threadKey, targetOverride = null, userOverride = null) {
     if (!threadKey) {
@@ -287,7 +289,7 @@ function ChatWorkspaceInner() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+  }, [messages.length, kb.keyboardOpen, showMobileChat]);
 
   async function selectThread(t) {
     setActiveTarget({
@@ -688,8 +690,19 @@ function ChatWorkspaceInner() {
             </div>
           </div>
 
-          {/* Right: Active Chat Thread */}
-          <div className={`min-h-0 w-full min-w-0 flex-1 flex-col bg-[#faf8f4]/70 ${showMobileChat ? "flex" : "hidden md:flex"}`}>
+          {/* Right: Active Chat Thread — WhatsApp-style full-screen pinned above mobile keyboard */}
+          <div
+            style={
+              kb.isMobile && showMobileChat
+                ? { top: kb.offsetTop, height: kb.height || "100dvh" }
+                : undefined
+            }
+            className={`min-h-0 w-full min-w-0 flex-1 flex-col bg-[#faf8f4] ${
+              showMobileChat
+                ? "fixed inset-x-0 z-50 flex md:static md:z-auto md:inset-auto"
+                : "hidden md:flex"
+            }`}
+          >
             {!activeTarget ? (
               <div className="flex h-full flex-col items-center justify-center p-8 text-center">
                 <MessageCircle size={32} className="text-slate-300" />
@@ -864,16 +877,22 @@ function ChatWorkspaceInner() {
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleSend} className="flex w-full min-w-0 items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5 sm:p-3">
+                  <form
+                    onSubmit={handleSend}
+                    className="flex w-full min-w-0 shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-3"
+                  >
                     <input
                       value={text}
                       onChange={(e) => setText(e.target.value)}
+                      onFocus={() => {
+                        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 220);
+                      }}
                       placeholder={`Message ${activeTarget.name}...`}
-                      className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-[13px] outline-none focus:border-[#1d5744] focus:bg-white sm:px-3.5 sm:text-xs"
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[16px] outline-none focus:border-[#1d5744] focus:bg-white sm:h-10 sm:text-xs"
                     />
                     <button
                       disabled={sending || !text.trim()}
-                      className="vuronix-gradient-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-50 sm:px-4"
+                      className="vuronix-gradient-btn inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-50 sm:h-10"
                     >
                       {sending ? <ButtonLoader label="..." /> : <><Send size={13} /> <span>Send</span></>}
                     </button>

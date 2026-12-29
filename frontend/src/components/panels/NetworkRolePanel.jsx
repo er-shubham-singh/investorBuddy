@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   BadgeCheck,
   Briefcase,
   Building2,
@@ -30,6 +31,7 @@ import { toast } from "@/components/ui/ToastProvider";
 import { API_URL, INDUSTRIES, INVESTOR_TYPES } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import { useKeyboardViewport } from "@/hooks/useKeyboardViewport";
 
 const ROLE_CONFIG = {
   founder: {
@@ -69,7 +71,9 @@ export default function NetworkRolePanel({ roleType }) {
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [chatText, setChatText] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const bottomRef = useRef(null);
+  const kb = useKeyboardViewport();
 
   // Edit profile form
   const [savingProfile, setSavingProfile] = useState(false);
@@ -230,7 +234,7 @@ export default function NetworkRolePanel({ roleType }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, activeTab]);
+  }, [messages.length, activeTab, kb.keyboardOpen, mobileShowChat]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.threadKey === selectedThreadKey) || null,
@@ -661,8 +665,8 @@ export default function NetworkRolePanel({ roleType }) {
 
         {/* TAB 2: Embedded Live Socket.IO Chat Inbox */}
         {activeTab === "chat" && (
-          <div className="grid min-h-[480px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs md:grid-cols-[280px_1fr]">
-            <div className="border-b border-slate-200 bg-slate-50/70 md:border-b-0 md:border-r">
+          <div className="flex min-h-[480px] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs md:grid md:grid-cols-[280px_1fr]">
+            <div className={`w-full min-w-0 border-b border-slate-200 bg-slate-50/70 md:border-b-0 md:border-r ${mobileShowChat ? "hidden md:block" : "block"}`}>
               <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Conversations ({threads.length})
@@ -671,7 +675,7 @@ export default function NetworkRolePanel({ roleType }) {
                   Full Page →
                 </Link>
               </div>
-              <div className="max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
+              <div className="max-h-[420px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden">
                 {threads.length === 0 ? (
                   <div className="p-5 text-center text-xs text-slate-500">
                     No messages yet. Replies from founders, investors &amp; consultants appear here live.
@@ -685,16 +689,17 @@ export default function NetworkRolePanel({ roleType }) {
                         type="button"
                         onClick={() => {
                           setSelectedThreadKey(t.threadKey);
+                          setMobileShowChat(true);
                           loadMessages(t.threadKey);
                         }}
-                        className={`flex w-full items-start gap-2.5 px-4 py-3 text-left transition ${
+                        className={`flex w-full min-w-0 items-start gap-2.5 px-4 py-3 text-left transition ${
                           active ? "bg-[#eef3e8]" : "hover:bg-white"
                         }`}
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0a2e24] text-xs font-bold text-[#dce4c9]">
                           {(t.otherName || "U").charAt(0).toUpperCase()}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           <p className="truncate text-xs font-bold text-slate-900">{t.otherName}</p>
                           <p className="truncate text-[11px] text-slate-500">{t.lastMessage}</p>
                         </div>
@@ -705,16 +710,35 @@ export default function NetworkRolePanel({ roleType }) {
               </div>
             </div>
 
-            <div className="flex flex-col">
+            <div
+              style={
+                kb.isMobile && mobileShowChat
+                  ? { top: kb.offsetTop, height: kb.height || "100dvh" }
+                  : undefined
+              }
+              className={`min-h-0 w-full min-w-0 flex-1 flex-col bg-white ${
+                mobileShowChat
+                  ? "fixed inset-x-0 z-50 flex md:static md:z-auto md:inset-auto"
+                  : "hidden md:flex"
+              }`}
+            >
               {activeThread ? (
                 <>
-                  <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-bold text-slate-950">{activeThread.otherName}</p>
-                      <p className="text-[11px] capitalize text-slate-500">{activeThread.otherType}</p>
+                  <div className="flex shrink-0 items-center gap-2.5 border-b border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3">
+                    <button
+                      type="button"
+                      onClick={() => setMobileShowChat(false)}
+                      aria-label="Back to conversations"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
+                    >
+                      <ArrowLeft size={16} />
+                    </button>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-950">{activeThread.otherName}</p>
+                      <p className="truncate text-[11px] capitalize text-slate-500">{activeThread.otherType}</p>
                     </div>
                   </div>
-                  <div className="flex-1 space-y-2.5 overflow-y-auto p-4 max-h-[360px]">
+                  <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-4 md:max-h-[360px]">
                     {loadingMsgs ? (
                       <p className="text-center text-xs text-slate-400">Loading messages...</p>
                     ) : messages.length === 0 ? (
@@ -723,9 +747,9 @@ export default function NetworkRolePanel({ roleType }) {
                       messages.map((m) => {
                         const mine = String(m.sender) === String(user._id);
                         return (
-                          <div key={m._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                          <div key={m._id} className={`flex w-full min-w-0 ${mine ? "justify-end" : "justify-start"}`}>
                             <div
-                              className={`max-w-[78%] rounded-xl px-3.5 py-2 text-xs leading-5 ${
+                              className={`max-w-[85%] min-w-0 break-words [overflow-wrap:anywhere] rounded-xl px-3.5 py-2 text-[13px] leading-5 sm:max-w-[78%] sm:text-xs ${
                                 mine ? "bg-[#0a2e24] text-white" : "border border-slate-200 bg-slate-50 text-slate-800"
                               }`}
                             >
@@ -737,16 +761,22 @@ export default function NetworkRolePanel({ roleType }) {
                     )}
                     <div ref={bottomRef} />
                   </div>
-                  <form onSubmit={handleSendChat} className="flex items-center gap-2 border-t border-slate-200 p-3">
+                  <form
+                    onSubmit={handleSendChat}
+                    className="flex w-full min-w-0 shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-3"
+                  >
                     <input
                       value={chatText}
+                      onFocus={() => {
+                        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 220);
+                      }}
                       onChange={(e) => setChatText(e.target.value)}
                       placeholder="Write a message..."
-                      className="h-10 flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 text-xs outline-none focus:border-[#1d5744] focus:bg-white"
+                      className="h-11 min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 text-[16px] outline-none focus:border-[#1d5744] focus:bg-white sm:h-10 sm:text-xs"
                     />
                     <button
                       disabled={sendingChat || !chatText.trim()}
-                      className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      className="vuronix-gradient-btn inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white disabled:opacity-50 sm:h-10"
                     >
                       <Send size={13} /> Send
                     </button>
