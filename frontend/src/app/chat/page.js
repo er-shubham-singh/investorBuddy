@@ -281,7 +281,33 @@ function ChatWorkspaceInner() {
 
     socket.on("credits_updated", onCredits);
     socket.on("direct_message", onDirectMsg);
+
+    // Lightweight live fallback sync (only when Socket.IO isn't actively connected)
+    const syncTimer = setInterval(async () => {
+      if (!user?._id || socket.connected) return;
+      try {
+        const tRes = await fetch(`${API_URL}/credits/threads`, { credentials: "include" });
+        if (tRes.ok) {
+          const nextThreads = (await tRes.json())?.data?.threads || [];
+          setThreads(nextThreads);
+        }
+        if (activeTarget?.threadKey) {
+          const mRes = await fetch(
+            `${API_URL}/credits/messages/${encodeURIComponent(activeTarget.threadKey)}`,
+            { credentials: "include" },
+          );
+          if (mRes.ok) {
+            const list = (await mRes.json())?.data?.messages || [];
+            setMessages((prev) => (list.length !== prev.length ? list : prev));
+          }
+        }
+      } catch {
+        // ignore transient errors
+      }
+    }, 4000);
+
     return () => {
+      clearInterval(syncTimer);
       socket.off("credits_updated", onCredits);
       socket.off("direct_message", onDirectMsg);
     };
@@ -679,7 +705,7 @@ function ChatWorkspaceInner() {
                             </span>
                           ) : (
                             <span className="shrink-0 text-[9px] font-medium capitalize text-slate-400">
-                              {t.otherType}
+                              {t.otherRoleLabel || t.otherType}
                             </span>
                           )}
                         </div>

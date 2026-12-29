@@ -225,12 +225,33 @@ export default function NetworkRolePanel({ roleType }) {
     };
     socket.on("direct_message", onDirectMessage);
     socket.on("credits_updated", onCredits);
+
+    // Lightweight live fallback sync when Socket.IO isn't actively connected
+    const syncTimer = setInterval(() => {
+      if (socket.connected) return;
+      loadThreads();
+      if (selectedThreadKey && activeTab === "chat") {
+        fetch(`${API_URL}/credits/messages/${encodeURIComponent(selectedThreadKey)}`, {
+          credentials: "include",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            const list = json?.data?.messages;
+            if (Array.isArray(list)) {
+              setMessages((prev) => (list.length !== prev.length ? list : prev));
+            }
+          })
+          .catch(() => {});
+      }
+    }, 4000);
+
     return () => {
+      clearInterval(syncTimer);
       socket.off("direct_message", onDirectMessage);
       socket.off("credits_updated", onCredits);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?._id, selectedThreadKey]);
+  }, [user?._id, selectedThreadKey, activeTab]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -735,7 +756,9 @@ export default function NetworkRolePanel({ roleType }) {
                     </button>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-slate-950">{activeThread.otherName}</p>
-                      <p className="truncate text-[11px] capitalize text-slate-500">{activeThread.otherType}</p>
+                      <p className="truncate text-[11px] capitalize text-slate-500">
+                        {activeThread.otherRoleLabel || activeThread.otherType}
+                      </p>
                     </div>
                   </div>
                   <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-4 md:max-h-[360px]">

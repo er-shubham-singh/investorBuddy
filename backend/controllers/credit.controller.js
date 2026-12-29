@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const path = require("path");
 const dotenv = require("dotenv");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const Investor = require("../models/Investor");
 const Founder = require("../models/Founder");
@@ -38,18 +39,41 @@ function buildThreadKey(senderId, recipientType, recipientRefId, recipientUserId
 }
 
 async function resolveRecipient(recipientType, recipientId) {
-  const cleanType = ["user", "investor", "founder", "cofounder", "consultant"].includes(recipientType)
-    ? recipientType
-    : "";
+  const rawType = String(recipientType || "").trim().toLowerCase();
+  const cleanType = ["user", "client", "admin"].includes(rawType)
+    ? "user"
+    : ["investor", "founder", "cofounder", "consultant"].includes(rawType)
+      ? rawType
+      : "";
   const cleanId = String(recipientId || "").trim();
-  if (!cleanType || !cleanId) return null;
+  if (!cleanType || !cleanId || !mongoose.Types.ObjectId.isValid(cleanId)) return null;
+
+  async function fallbackToUser(id) {
+    const u = await User.findById(id).select("name email role isEmailVerified").lean();
+    if (!u) return null;
+    return {
+      type: "user",
+      refId: String(u._id),
+      userId: u._id,
+      canChat: Boolean(u.isEmailVerified),
+      name: u.name || u.email?.split("@")[0] || "Member",
+      email: u.email || "",
+      ...getCreditTierForRecipient("user", u),
+    };
+  }
 
   if (cleanType === "investor") {
-    const doc = await Investor.findById(cleanId)
+    let doc = await Investor.findById(cleanId)
       .populate("user", "email isEmailVerified")
       .select("name email user type dealsCompleted ticketSize")
       .lean();
-    if (!doc) return null;
+    if (!doc) {
+      doc = await Investor.findOne({ user: cleanId })
+        .populate("user", "email isEmailVerified")
+        .select("name email user type dealsCompleted ticketSize")
+        .lean();
+    }
+    if (!doc) return fallbackToUser(cleanId);
     const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "investor",
@@ -62,11 +86,17 @@ async function resolveRecipient(recipientType, recipientId) {
     };
   }
   if (cleanType === "founder") {
-    const doc = await Founder.findById(cleanId)
+    let doc = await Founder.findById(cleanId)
       .populate("user", "email isEmailVerified")
       .select("name email company isFeatured user")
       .lean();
-    if (!doc) return null;
+    if (!doc) {
+      doc = await Founder.findOne({ user: cleanId })
+        .populate("user", "email isEmailVerified")
+        .select("name email company isFeatured user")
+        .lean();
+    }
+    if (!doc) return fallbackToUser(cleanId);
     const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "founder",
@@ -79,11 +109,17 @@ async function resolveRecipient(recipientType, recipientId) {
     };
   }
   if (cleanType === "cofounder") {
-    const doc = await Cofounder.findById(cleanId)
+    let doc = await Cofounder.findById(cleanId)
       .populate("user", "email isEmailVerified")
       .select("name user availability skills")
       .lean();
-    if (!doc) return null;
+    if (!doc) {
+      doc = await Cofounder.findOne({ user: cleanId })
+        .populate("user", "email isEmailVerified")
+        .select("name user availability skills")
+        .lean();
+    }
+    if (!doc) return fallbackToUser(cleanId);
     const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "cofounder",
@@ -96,11 +132,17 @@ async function resolveRecipient(recipientType, recipientId) {
     };
   }
   if (cleanType === "consultant") {
-    const doc = await Consultant.findById(cleanId)
+    let doc = await Consultant.findById(cleanId)
       .populate("user", "email isEmailVerified")
       .select("name email user experienceYears hourlyRate feePerHour")
       .lean();
-    if (!doc) return null;
+    if (!doc) {
+      doc = await Consultant.findOne({ user: cleanId })
+        .populate("user", "email isEmailVerified")
+        .select("name email user experienceYears hourlyRate feePerHour")
+        .lean();
+    }
+    if (!doc) return fallbackToUser(cleanId);
     const linked = doc.user && typeof doc.user === "object" ? doc.user : null;
     return {
       type: "consultant",
@@ -112,17 +154,7 @@ async function resolveRecipient(recipientType, recipientId) {
       ...getCreditTierForRecipient("consultant", doc),
     };
   }
-  const doc = await User.findById(cleanId).select("name email role isEmailVerified").lean();
-  if (!doc) return null;
-  return {
-    type: "user",
-    refId: String(doc._id),
-    userId: doc._id,
-    canChat: Boolean(doc.isEmailVerified),
-    name: doc.name,
-    email: doc.email || "",
-    ...getCreditTierForRecipient("user", doc),
-  };
+  return fallbackToUser(cleanId);
 }
 
 function emitWalletUpdate(user) {
@@ -708,7 +740,10 @@ exports.listThreads = async (req, res) => {
       lastAt: m.createdAt,
       lastFromMe: isMeSender,
       otherName: (isMeSender ? m.recipientName : m.senderName) || "Member",
-      otherType: isMeSender ? m.recipientType : m.senderRole,
+      // When replying to a sender, `otherRefId` is always their User._id -> use "user"
+      // so resolveRecipient() never fails trying to look up a User._id inside Founder/Investor/etc.
+      otherType: isMeSender ? m.recipientType : "user",
+      otherRoleLabel: isMeSender ? m.recipientType : m.senderRole || "member",
       otherRefId: isMeSender ? m.recipientRefId : String(m.sender),
       hasEmail: Boolean(isMeSender ? m.recipientEmail : m.senderEmail),
       unreadCount: unreadMap.get(m.threadKey) || 0,
