@@ -201,6 +201,7 @@ export default function ClientPanelPage() {
     { id: "notifications", label: "Notifications", icon: Bell, badge: unreadNotifs, badgeTone: "amber" },
     { id: "profile", label: "My Profile", icon: User },
     { divider: true },
+    { id: "direct-chat", label: "Direct Chat & Mail", icon: Mail, href: "/chat" },
     { id: "explore", label: "Explore Consultants", icon: Globe2, href: "/consultancy" },
   ];
 

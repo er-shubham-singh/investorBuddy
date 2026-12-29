@@ -465,6 +465,7 @@ export default function ConsultancyPanelPage() {
       badge: item.id === "subscribers" ? wallet.totalBookings || 0 : 0,
     })),
     { divider: true },
+    { id: "direct-chat", label: "Direct Chat & Mail", icon: MessageCircle, href: "/chat" },
     ...(consultant?._id
       ? [{ id: "public-profile", label: "View Public Profile", icon: ArrowUpRight, href: `/consultancy/${consultant._id}` }]
       : []),

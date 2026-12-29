@@ -807,6 +807,7 @@ export default function DashboardPage() {
       badgeTone: "amber",
     })),
     { divider: true },
+    { id: "nav-chat", label: "Messages / Chat", icon: MessageCircle, href: "/chat" },
     { id: "nav-startups", label: "Browse Startups", icon: Compass, href: "/startups" },
     { id: "nav-investors", label: "Investors (2,480+)", icon: Briefcase, href: "/investors" },
     { id: "nav-founders", label: "YC Founders", icon: Users, href: "/founders" },

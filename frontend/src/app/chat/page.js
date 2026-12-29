@@ -482,6 +482,20 @@ function ChatWorkspaceInner() {
     });
   }, [threads, threadSearch, threadFilter]);
 
+  const totalUnread = useMemo(
+    () => threads.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0),
+    [threads],
+  );
+  const otherUnreadCount = useMemo(
+    () =>
+      threads.reduce(
+        (sum, t) =>
+          t.threadKey === activeTarget?.threadKey ? sum : sum + Number(t.unreadCount || 0),
+        0,
+      ),
+    [threads, activeTarget?.threadKey],
+  );
+
   if (loading) {
     return <PageLoader title="Opening Messages" subtitle="Loading your conversations & credit balance..." fullScreen />;
   }
@@ -507,20 +521,6 @@ function ChatWorkspaceInner() {
       </main>
     );
   }
-
-  const totalUnread = useMemo(
-    () => threads.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0),
-    [threads],
-  );
-  const otherUnreadCount = useMemo(
-    () =>
-      threads.reduce(
-        (sum, t) =>
-          t.threadKey === activeTarget?.threadKey ? sum : sum + Number(t.unreadCount || 0),
-        0,
-      ),
-    [threads, activeTarget?.threadKey],
-  );
 
   const navItems = [
     { id: "chat", label: "Messages / Chat", icon: MessageCircle, badge: totalUnread > 0 ? totalUnread : threads.length },

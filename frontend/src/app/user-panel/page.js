@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Briefcase, ChevronRight, Clock, FolderKanban, Plus, Rocket, Sparkles, User, Users } from "lucide-react";
+import { Bell, Briefcase, ChevronRight, Clock, FolderKanban, MessageCircle, Plus, Rocket, Sparkles, User, Users, Zap } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
@@ -209,6 +209,8 @@ export default function UserPanelPage() {
 
   const startupNavItems = [
     { id: "overview", label: "Profile & Overview", icon: User, href: "/user-panel" },
+    { id: "chat", label: "Messages / Chat", icon: MessageCircle, href: "/chat" },
+    { id: "credits", label: "Credits & Pricing", icon: Zap, href: "/credits" },
     { id: "projects", label: "My Projects", icon: FolderKanban, href: "/my-projects", badge: projects.length },
     { id: "add", label: "Add New Project", icon: Plus, href: "/submit-startup" },
     { divider: true },
@@ -224,7 +226,7 @@ export default function UserPanelPage() {
       brandSub="Investor Ally"
       navItems={startupNavItems}
       activeId="overview"
-      headerTitle={`Welcome, ${user.name.split(" ")[0]}`}
+      headerTitle={`Welcome, ${(user.name || user.email?.split("@")[0] || "Founder").split(" ")[0]}`}
       headerActions={
         <Link
           href="/submit-startup"
@@ -409,7 +411,7 @@ export default function UserPanelPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("profile")}
+                  onClick={() => focusInput("name")}
                   className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700"
                 >
                   Complete Profile →
