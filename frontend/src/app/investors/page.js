@@ -7,6 +7,7 @@ import TiltCard3D from "@/components/ui/TiltCard3D";
 import InvestorOnboardModal from "@/components/investors/InvestorOnboardModal";
 import InvestorsFilterBar from "@/components/investors/InvestorsFilterBar";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import ProfileDetailTrigger from "@/components/directory/ProfileDetailTrigger";
 import { API_URL } from "@/lib/config";
 import { formatCurrency } from "@/lib/format";
 
@@ -110,7 +111,15 @@ export default async function InvestorsPage({ searchParams }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate font-semibold text-slate-950">{investor.name}</p>
+                          <ProfileDetailTrigger
+                            name={investor.name}
+                            subtitle={investor.type}
+                            photo={investor.photo || investor.companyLogo}
+                            isVerified={Boolean(investor.isVerified)}
+                            kind="investor"
+                            profile={{ ...investor, recipientType: "investor", recipientId: investor._id }}
+                            className="text-sm text-slate-950"
+                          />
                           {investor.isVerified && <TiltIcon iconName="BadgeCheck" size={16} className="shrink-0 text-emerald-600" />}
                         </div>
                         <p className="text-xs font-medium text-slate-500">{investor.type}</p>

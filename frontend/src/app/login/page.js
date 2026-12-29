@@ -41,7 +41,7 @@ function LoginFormInner() {
               : "user";
 
   const [loginMode, setLoginMode] = useState(initialMode); // "user" | "investor" | "founder" | "cofounder" | "consultant" | "client"
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(() => String(searchParams.get("email") || "").trim());
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);

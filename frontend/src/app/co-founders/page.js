@@ -7,6 +7,7 @@ import PublicFooter from "@/components/layout/PublicFooter";
 import FilterDrawer, { FilterTriggerButton } from "@/components/ui/FilterDrawer";
 import TiltIcon from "@/components/ui/TiltIcon";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import ProfileDetailTrigger from "@/components/directory/ProfileDetailTrigger";
 import { API_URL, INDUSTRIES } from "@/lib/config";
 
 const ROLE_OPTIONS = ["", "CEO", "CTO", "CFO", "COO", "Owner", "Director"];
@@ -445,7 +446,15 @@ export default function CofoundersPage() {
                               {cf.name?.charAt(0)}
                             </div>
                             <div>
-                              <h3 className="text-sm font-semibold text-slate-950">{cf.name}</h3>
+                              <ProfileDetailTrigger
+                                name={cf.name}
+                                subtitle={`${cf.availability || "Full-time"} Co-Founder`}
+                                photo={cf.photo}
+                                isVerified
+                                kind="cofounder"
+                                profile={{ ...cf, recipientType: "cofounder", recipientId: cf._id }}
+                                className="text-sm text-slate-950"
+                              />
                               <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
                                 <TiltIcon iconName="Clock" size={12} /> {cf.availability}
                               </p>
@@ -508,9 +517,14 @@ export default function CofoundersPage() {
                             </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1">
-                                <h3 className="truncate text-sm font-semibold text-slate-900">
-                                  {f.name}
-                                </h3>
+                                <ProfileDetailTrigger
+                                  name={f.name}
+                                  subtitle={f.jobTitle || "Co-Founder / Leader"}
+                                  isVerified={Boolean(f.isVerified)}
+                                  kind="cofounder"
+                                  profile={{ ...f, recipientType: "founder", recipientId: f._id }}
+                                  className="text-sm text-slate-900"
+                                />
                                 {f.isVerified && (
                                   <BadgeCheck size={14} className="shrink-0 text-[#1d6f42]" />
                                 )}

@@ -4,6 +4,7 @@ import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import FoundersFilterBar from "@/components/founders/FoundersFilterBar";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import ProfileDetailTrigger from "@/components/directory/ProfileDetailTrigger";
 import { API_URL } from "@/lib/config";
 
 const TABS = [
@@ -195,9 +196,15 @@ export default async function FoundersPage({ searchParams }) {
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1">
-                              <h2 className="truncate text-sm font-semibold text-slate-900">
-                                {f.name}
-                              </h2>
+                              <ProfileDetailTrigger
+                                name={f.name}
+                                subtitle={f.designation || "Founder"}
+                                photo={f.photo}
+                                isVerified={Boolean(f.isVerified)}
+                                kind="founder"
+                                profile={f}
+                                className="text-sm text-slate-900"
+                              />
                               {f.isVerified && (
                                 <BadgeCheck size={14} className="shrink-0 text-[#1d6f42]" />
                               )}

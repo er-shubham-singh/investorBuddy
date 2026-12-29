@@ -45,13 +45,23 @@ function RegisterFormInner() {
 
   const [accountType, setAccountType] = useState(initialMode);
   const [name, setName] = useState("");
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(() => String(searchParams.get("email") || "").trim());
   const [extraEmail, setExtraEmail] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [sameAsMobile, setSameAsMobile] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [existingAccountNotice, setExistingAccountNotice] = useState(null);
+
+  function getRoleLabel(role) {
+    if (role === "investor") return "Investor / AI Angel";
+    if (role === "founder") return "Founder";
+    if (role === "cofounder") return "Co-Founder";
+    if (role === "consultant") return "Consultancy";
+    if (role === "client") return "User (Client)";
+    return "Startup";
+  }
 
   const isInvestorMode = accountType === "investor";
   const isFounderMode = accountType === "founder";
@@ -104,6 +114,7 @@ function RegisterFormInner() {
     }
 
     setLoading(true);
+    setExistingAccountNotice(null);
     try {
       const payloadBody = {
         name: name.trim(),
@@ -123,7 +134,38 @@ function RegisterFormInner() {
         body: JSON.stringify(payloadBody),
       });
       const payload = await r.json();
-      if (!r.ok) throw new Error(payload.message || "Unable to create account");
+      if (!r.ok) {
+        if (payload?.code === "EMAIL_EXISTS") {
+          const attemptedEmail = isEmailLike ? trimmedIdentifier.toLowerCase() : cleanExtraEmail;
+          const existingRole = payload.existingRole || "";
+          const roleLabel = existingRole ? getRoleLabel(existingRole) : "";
+          const params = new URLSearchParams();
+          if (existingRole) params.set("mode", existingRole);
+          if (attemptedEmail) params.set("email", attemptedEmail);
+          if (nextPath && existingRole === accountType) params.set("next", nextPath);
+          const qs = params.toString();
+          const targetLoginHref = `/login${qs ? `?${qs}` : ""}`;
+          const ctaLabel = roleLabel ? `Log in as ${roleLabel} →` : "Go to Sign in →";
+
+          setExistingAccountNotice({
+            message: payload.message || "Email address is already registered. Please sign in.",
+            href: targetLoginHref,
+            ctaLabel,
+          });
+          toast.warning(payload.message || "Email address is already registered.", {
+            title: "Account already exists",
+            duration: 7000,
+            action: {
+              label: ctaLabel,
+              onClick: () => {
+                window.location.href = targetLoginHref;
+              },
+            },
+          });
+          return;
+        }
+        throw new Error(payload.message || "Unable to create account");
+      }
       const createdUser = payload.data?.user;
       trackEvent("sign_up", {
         method: isPhoneLike ? "phone" : "email",
@@ -276,6 +318,24 @@ function RegisterFormInner() {
               <span>Or use email / mobile number</span>
               <span className="h-px flex-1 bg-slate-200" />
             </div>
+
+            {existingAccountNotice && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950"
+              >
+                <p className="font-semibold text-amber-900">Account already exists</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
+                  {existingAccountNotice.message}
+                </p>
+                <Link
+                  href={existingAccountNotice.href}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0a2e24] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#114234]"
+                >
+                  {existingAccountNotice.ctaLabel}
+                </Link>
+              </div>
+            )}
 
             <form onSubmit={submit} noValidate autoComplete="off" className="space-y-4">
               <div>

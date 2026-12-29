@@ -19,6 +19,15 @@ function normalizePublicRole(rawRole) {
   return "user";
 }
 
+function getRoleLabel(role) {
+  if (role === "investor") return "Investor / AI Angel";
+  if (role === "founder") return "Founder";
+  if (role === "cofounder") return "Co-Founder";
+  if (role === "consultant") return "Consultancy";
+  if (role === "client") return "User (Client)";
+  return "Startup";
+}
+
 function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
@@ -149,8 +158,22 @@ exports.register = async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ success: false, message: "Please enter a valid email address" });
     }
-    if (await User.findOne({ email: cleanEmail })) {
-      return res.status(409).json({ success: false, message: "Email address is already registered" });
+    const existingByEmail = await User.findOne({ email: cleanEmail }).select("role").lean();
+    if (existingByEmail) {
+      if (existingByEmail.role === "admin") {
+        return res.status(409).json({
+          success: false,
+          code: "EMAIL_EXISTS",
+          message: "Email address is already registered. Please sign in to continue.",
+        });
+      }
+      const roleLabel = getRoleLabel(existingByEmail.role);
+      return res.status(409).json({
+        success: false,
+        code: "EMAIL_EXISTS",
+        existingRole: existingByEmail.role,
+        message: `This email is already registered as a ${roleLabel} account. Please sign in to access your panel.`,
+      });
     }
   }
 
