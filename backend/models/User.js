@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
 const userSchema = new mongoose.Schema({
-  name: { type: String, required: true, trim: true },
+  name: { type: String, trim: true, default: "" },
   email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
   password: { type: String, minlength: 8, select: false },
   firebaseUid: { type: String, unique: true, sparse: true, index: true },

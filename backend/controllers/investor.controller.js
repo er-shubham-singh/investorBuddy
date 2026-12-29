@@ -72,9 +72,13 @@ exports.getMyProfile = async (req, res) => {
 };
 
 exports.upsertProfile = async (req, res) => {
+  const cleanName = String(req.body.name || req.user.name || "").trim();
+  if (!cleanName) {
+    return res.status(400).json({ success: false, message: "Full name / firm name is required." });
+  }
   const payload = {
     user: req.user._id,
-    name: req.body.name || req.user.name,
+    name: cleanName,
     type: req.body.type || "Angel Investor",
     bio: req.body.bio || "",
     thesis: req.body.thesis || "",
@@ -99,6 +103,9 @@ exports.upsertProfile = async (req, res) => {
     payload,
     { upsert: true, new: true, runValidators: true },
   );
+  if (!String(req.user.name || "").trim() || req.body.name) {
+    await User.findByIdAndUpdate(req.user._id, { $set: { name: cleanName } }).catch(() => {});
+  }
 
   res.status(200).json({ success: true, message: "Global investor profile saved", data: { investor } });
 };

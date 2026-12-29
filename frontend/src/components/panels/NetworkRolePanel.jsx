@@ -284,6 +284,12 @@ export default function NetworkRolePanel({ roleType }) {
 
   async function handleSaveProfile(e) {
     e.preventDefault();
+    if (!String(form.name || "").trim()) {
+      toast.error("Full Name is mandatory. Please enter your name before saving.", {
+        title: "Name required",
+      });
+      return;
+    }
     setSavingProfile(true);
     try {
       let url = `${API_URL}/founders/profile`;
@@ -464,6 +470,30 @@ export default function NetworkRolePanel({ roleType }) {
             </div>
           </div>
         </div>
+
+        {/* Mandatory Full Name Banner (for accounts created via minimal email OTP signup) */}
+        {!String(user.name || "").trim() && (
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-950 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2.5">
+              <UserCog size={18} className="mt-0.5 shrink-0 text-rose-600" />
+              <div>
+                <p className="font-bold">Complete your profile — Full Name is required</p>
+                <p className="mt-0.5 text-[11px] text-rose-800">
+                  {primaryLinked?.name
+                    ? `We auto-linked "${primaryLinked.name}" from our directory. Review and save your name in Edit Profile.`
+                    : "Please add your Full Name and profile details so investors and founders can identify you."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Complete Profile →
+            </button>
+          </div>
+        )}
 
         {/* Email Verification Status Notice (needed to unlock public Chat button on directory cards) */}
         {!user.isEmailVerified && (
@@ -747,9 +777,10 @@ export default function NetworkRolePanel({ roleType }) {
             <h2 className="text-base font-bold text-slate-950">Edit {cfg.label} Profile</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-700">
-                Full Name / Firm Name
+                Full Name / Firm Name *
                 <input
                   required
+                  placeholder="Enter your full name (required)"
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"

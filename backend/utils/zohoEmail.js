@@ -479,6 +479,66 @@ async function sendVerificationEmail({ email, name = "", code, verifyUrl }) {
   });
 }
 
+function renderRegistrationOtpEmailHtml({ code, roleLabel = "Investor Ally", unsubscribeUrl }) {
+  const safeCode = escapeHtml(code);
+  const safeRole = escapeHtml(roleLabel);
+
+  const innerHtml = `
+    <p style="margin:14px 0 0; font-size:15px; line-height:1.65; color:#334155;">
+      Welcome to <strong style="color:#0f172a;">Investor Ally</strong>! Enter the 6-digit OTP below to verify your email and finish creating your <strong style="color:#0f172a;">${safeRole}</strong> account.
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px; background-color:#fafbfa; border:1px solid #dce2dc; border-radius:6px;">
+      <tr>
+        <td align="center" style="padding:20px 16px;">
+          <div style="font-size:11px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:#64748b;">Your registration OTP</div>
+          <div style="margin-top:8px; font-size:32px; font-weight:700; letter-spacing:0.28em; color:#0a2e24; font-family:'Courier New',Courier,monospace;">${safeCode}</div>
+          <div style="margin-top:8px; font-size:12px; color:#64748b;">Expires in 15 minutes. Never share this code with anyone.</div>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:16px 0 0; font-size:13px; line-height:1.55; color:#64748b;">
+      If you didn&apos;t try to create an account on Investor Ally, you can safely ignore this email.
+    </p>
+  `;
+
+  return buildEmailShell({
+    preheader: `Your Investor Ally registration OTP is ${code}. Expires in 15 minutes.`,
+    badge: "OTP Verification",
+    title: "Confirm your email to continue",
+    innerHtml,
+    unsubscribeUrl,
+  });
+}
+
+async function sendRegistrationOtpEmail({ email, code, roleLabel = "Member" }) {
+  const unsubscribeUrl = buildUnsubscribeUrl(email);
+  return sendZohoEmail({
+    to: { email, name: email },
+    title: `Your Investor Ally OTP: ${code}`,
+    htmlbody: renderRegistrationOtpEmailHtml({ code, roleLabel, unsubscribeUrl }),
+    ignoreUnsubscribe: true,
+  });
+}
+
+/**
+ * Builds the dashboard / claim-profile URL for seeded welcome emails.
+ * Always pre-fills `?email=` so the recipient never has to retype it.
+ * If the email already belongs to a registered User, routes to `/login`.
+ */
+function buildSeededClaimUrl({ role = "founder", email = "", existingRole = "" } = {}) {
+  const base = getPublicSiteUrl();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const params = new URLSearchParams();
+  if (existingRole) {
+    if (existingRole !== "admin") params.set("mode", existingRole);
+    if (cleanEmail) params.set("email", cleanEmail);
+    return `${base}/login?${params.toString()}`;
+  }
+  if (role) params.set("mode", role);
+  if (cleanEmail) params.set("email", cleanEmail);
+  return `${base}/register?${params.toString()}`;
+}
+
 module.exports = {
   DEFAULT_PUBLIC_SITE_URL,
   getPublicSiteUrl,
@@ -486,6 +546,8 @@ module.exports = {
   getZohoEmailConfig,
   sendZohoEmail,
   sendVerificationEmail,
+  sendRegistrationOtpEmail,
+  buildSeededClaimUrl,
   buildAbsoluteLink,
   createUnsubscribeToken,
   verifyUnsubscribeToken,

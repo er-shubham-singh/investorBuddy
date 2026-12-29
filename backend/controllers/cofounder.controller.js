@@ -1,4 +1,5 @@
 const Cofounder = require("../models/Cofounder");
+const User = require("../models/User");
 
 exports.list = async (req, res) => {
   const filter = { status: "published" };
@@ -32,9 +33,13 @@ exports.getMine = async (req, res) => {
 };
 
 exports.upsertMine = async (req, res) => {
+  const cleanName = String(req.body.name || req.user.name || "").trim();
+  if (!cleanName) {
+    return res.status(400).json({ success: false, message: "Full name is required." });
+  }
   const payload = {
     user: req.user._id,
-    name: req.body.name || req.user.name,
+    name: cleanName,
     skills: Array.isArray(req.body.skills) ? req.body.skills : [],
     experience: req.body.experience || "",
     industries: Array.isArray(req.body.industries) ? req.body.industries : [],
@@ -48,6 +53,9 @@ exports.upsertMine = async (req, res) => {
     payload,
     { upsert: true, new: true, runValidators: true },
   );
+  if (!String(req.user.name || "").trim() || req.body.name) {
+    await User.findByIdAndUpdate(req.user._id, { $set: { name: cleanName } }).catch(() => {});
+  }
   res.json({ success: true, message: "Co-founder profile saved", data: { cofounder } });
 };
 

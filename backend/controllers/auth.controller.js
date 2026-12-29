@@ -1,10 +1,17 @@
 const crypto = require("crypto");
 const User = require("../models/User");
+const EmailOtp = require("../models/EmailOtp");
 const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
 const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
 const { computeProfileCompletion } = require("../utils/notifications");
-const { isZohoEmailConfigured, sendVerificationEmail, sendZohoEmail, getPublicSiteUrl } = require("../utils/zohoEmail");
+const {
+  isZohoEmailConfigured,
+  sendVerificationEmail,
+  sendRegistrationOtpEmail,
+  sendZohoEmail,
+  getPublicSiteUrl,
+} = require("../utils/zohoEmail");
 const { logRegistration } = require("../utils/monitoring");
 const { validateCompanyEmail } = require("../utils/companyEmail");
 const { linkSeededProfilesForUser, getLinkedProfilesSummary } = require("../utils/profileLinker");
@@ -118,6 +125,7 @@ function serializeUser(user) {
     website: user.website || "",
     authProvider: user.authProvider || "local",
     isEmailVerified: Boolean(user.isEmailVerified),
+    needsName: !String(user.name || "").trim(),
     creditBalance: Number(user.creditBalance || 0),
     projectCredits: Number(user.projectCredits || 0),
     activePlanId: user.activePlanId || "",
@@ -127,10 +135,175 @@ function serializeUser(user) {
   };
 }
 
+function safeHexEqual(a, b) {
+  const s1 = String(a || "");
+  const s2 = String(b || "");
+  if (!s1 || s1.length !== s2.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(s1), Buffer.from(s2));
+}
+
+exports.sendRegistrationOtp = async (req, res) => {
+  const cleanEmail = String(req.body?.email || "").trim().toLowerCase();
+  const safeRole = normalizePublicRole(req.body?.accountType || req.body?.role);
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+  }
+
+  const existingByEmail = await User.findOne({ email: cleanEmail }).select("role").lean();
+  if (existingByEmail) {
+    if (existingByEmail.role === "admin") {
+      return res.status(409).json({
+        success: false,
+        code: "EMAIL_EXISTS",
+        message: "Email address is already registered. Please sign in to continue.",
+      });
+    }
+    const roleLabel = getRoleLabel(existingByEmail.role);
+    return res.status(409).json({
+      success: false,
+      code: "EMAIL_EXISTS",
+      existingRole: existingByEmail.role,
+      message: `This email is already registered as a ${roleLabel} account. Please sign in to access your panel.`,
+    });
+  }
+
+  if (safeRole === "user") {
+    const check = validateCompanyEmail(cleanEmail);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, message: check.message });
+    }
+  }
+
+  if (!isZohoEmailConfigured()) {
+    return res.status(503).json({
+      success: false,
+      message: "Email verification service is not configured yet. Please contact support.",
+    });
+  }
+
+  const recentOtp = await EmailOtp.findOne({ email: cleanEmail, purpose: "register" })
+    .sort({ sentAt: -1 })
+    .lean();
+  if (recentOtp?.sentAt && Date.now() - new Date(recentOtp.sentAt).getTime() < 45 * 1000) {
+    const waitSec = Math.ceil((45 * 1000 - (Date.now() - new Date(recentOtp.sentAt).getTime())) / 1000);
+    return res.status(429).json({
+      success: false,
+      message: `Please wait ${waitSec}s before requesting another OTP.`,
+    });
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+  await EmailOtp.deleteMany({ email: cleanEmail, purpose: "register" });
+  await EmailOtp.create({
+    email: cleanEmail,
+    purpose: "register",
+    codeHash: sha256(code),
+    attempts: 0,
+    sentAt: new Date(),
+    verifiedAt: null,
+    verificationTokenHash: "",
+    expiresAt,
+  });
+
+  const roleLabel = getRoleLabel(safeRole);
+  const result = await sendRegistrationOtpEmail({ email: cleanEmail, code, roleLabel });
+  if ((result.sent || 0) <= 0) {
+    return res.status(502).json({
+      success: false,
+      message: result.lastError || result.reason || "Unable to send OTP email right now.",
+    });
+  }
+
+  return res.json({
+    success: true,
+    message: `A 6-digit OTP has been sent to ${cleanEmail}.`,
+    data: { email: cleanEmail, sent: true },
+  });
+};
+
+exports.verifyRegistrationOtp = async (req, res) => {
+  const cleanEmail = String(req.body?.email || "").trim().toLowerCase();
+  const rawCode = String(req.body?.code || "").replace(/\D/g, "").trim();
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+  }
+  if (rawCode.length !== 6) {
+    return res.status(400).json({ success: false, message: "Please enter the 6-digit OTP sent to your email." });
+  }
+
+  const record = await EmailOtp.findOne({
+    email: cleanEmail,
+    purpose: "register",
+    expiresAt: { $gt: new Date() },
+  }).sort({ createdAt: -1 });
+
+  if (!record) {
+    return res.status(400).json({
+      success: false,
+      message: "OTP expired or not found. Please request a new OTP.",
+    });
+  }
+
+  if (record.attempts >= 5) {
+    await EmailOtp.deleteOne({ _id: record._id });
+    return res.status(429).json({
+      success: false,
+      message: "Too many invalid attempts. Please request a new OTP.",
+    });
+  }
+
+  if (!safeHexEqual(record.codeHash, sha256(rawCode))) {
+    record.attempts += 1;
+    if (record.attempts >= 5) {
+      await EmailOtp.deleteOne({ _id: record._id });
+      return res.status(429).json({
+        success: false,
+        message: "Too many invalid attempts. Please request a new OTP.",
+      });
+    }
+    await record.save();
+    return res.status(400).json({
+      success: false,
+      message: `Invalid OTP. ${5 - record.attempts} attempt(s) remaining.`,
+    });
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  record.verifiedAt = new Date();
+  record.verificationTokenHash = sha256(rawToken);
+  record.expiresAt = new Date(Date.now() + 20 * 60 * 1000);
+  await record.save();
+
+  return res.json({
+    success: true,
+    message: "Email verified! Now create your password.",
+    data: {
+      verified: true,
+      email: cleanEmail,
+      emailVerificationToken: rawToken,
+    },
+  });
+};
+
 exports.register = async (req, res) => {
-  const { name, identifier, email, phone, whatsappNumber, password, accountType, role } = req.body || {};
+  const {
+    name,
+    identifier,
+    email,
+    phone,
+    whatsappNumber,
+    password,
+    accountType,
+    role,
+    emailVerificationToken,
+  } = req.body || {};
   const cleanName = String(name || "").trim();
   const rawIdentifier = String(identifier || "").trim();
+  const rawOtpToken = String(emailVerificationToken || "").trim();
 
   let cleanEmail = String(email || "").trim().toLowerCase();
   let cleanPhone = String(phone || "").trim();
@@ -144,14 +317,37 @@ exports.register = async (req, res) => {
     }
   }
 
-  if (!cleanName || !password) {
-    return res.status(400).json({ success: false, message: "Full name and password are required" });
+  if (!password) {
+    return res.status(400).json({ success: false, message: "Password is required" });
   }
   if (!cleanEmail && !cleanPhone) {
     return res.status(400).json({ success: false, message: "Please provide either an email address or a mobile number" });
   }
   if (String(password).length < 8) {
     return res.status(400).json({ success: false, message: "Password must be at least 8 characters long" });
+  }
+
+  // Require OTP token OR name (legacy quick-publish modals send name and remain unverified until verified)
+  let otpVerifiedRecord = null;
+  if (rawOtpToken) {
+    if (!cleanEmail) {
+      return res.status(400).json({ success: false, message: "Email address is required with OTP verification." });
+    }
+    otpVerifiedRecord = await EmailOtp.findOne({
+      email: cleanEmail,
+      purpose: "register",
+      verificationTokenHash: sha256(rawOtpToken),
+      verifiedAt: { $ne: null },
+      expiresAt: { $gt: new Date() },
+    });
+    if (!otpVerifiedRecord) {
+      return res.status(400).json({
+        success: false,
+        message: "Email verification expired or invalid. Please verify your email OTP again.",
+      });
+    }
+  } else if (!cleanName) {
+    return res.status(400).json({ success: false, message: "Please verify your email OTP first, or provide your full name." });
   }
 
   if (cleanEmail) {
@@ -207,6 +403,7 @@ exports.register = async (req, res) => {
       return res.status(400).json({ success: false, message: check.message });
     }
   }
+  const isPreVerified = Boolean(otpVerifiedRecord);
   const userData = {
     name: cleanName,
     password,
@@ -214,6 +411,7 @@ exports.register = async (req, res) => {
     authProvider: "local",
     phone: cleanPhone,
     whatsappNumber: cleanWhatsapp,
+    isEmailVerified: isPreVerified,
     loginCount: 1,
     lastLoginAt: new Date(),
     lastLoginProvider: cleanPhone && !rawIdentifier.includes("@") ? "phone" : cleanEmail ? "email" : "phone",
@@ -222,31 +420,36 @@ exports.register = async (req, res) => {
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
 
   const user = await User.create(userData);
+  if (otpVerifiedRecord) {
+    await EmailOtp.deleteMany({ email: cleanEmail, purpose: "register" }).catch(() => {});
+  }
   const linkInfo = await linkSeededProfilesForUser(user).catch(() => ({ linked: {} }));
   logRegistration(user, userData.lastLoginProvider);
   let verificationEmailSent = false;
   if (cleanEmail && isZohoEmailConfigured()) {
+    const greetingName = cleanName || "there";
+    const subjectTitle = cleanName ? `Welcome to Investor Ally, ${cleanName}!` : "Welcome to Investor Ally!";
     // 1. Welcome / Registration Confirmation email
     sendZohoEmail({
-      to: { email: cleanEmail, name: cleanName },
-      title: `Welcome to Investor Ally, ${cleanName}!`,
+      to: { email: cleanEmail, name: cleanName || cleanEmail },
+      title: subjectTitle,
       message: [
-        `Hi ${cleanName},`,
+        `Hi ${greetingName},`,
         "",
-        `Your Investor Ally account (${safeRole}) has been created successfully!`,
-        "You can now explore verified startups, 2,480+ investors, AI angels, YC founders, courses, events, and expert consultants.",
-        "",
-        "Complete your profile in your panel to unlock full platform features.",
+        `Your Investor Ally account (${getRoleLabel(safeRole)}) has been created successfully${isPreVerified ? " and your email is verified" : ""}!`,
+        "Please complete your profile (Full Name is required) in your panel to unlock all features.",
       ].join("\n"),
       link: "https://www.investorally.cv/login",
     }).catch(() => {});
 
-    // 2. Verification code/link email
-    try {
-      const verifyResult = await issueAndSendEmailVerification(user, req);
-      verificationEmailSent = Boolean(verifyResult.sent);
-    } catch {
-      verificationEmailSent = false;
+    // 2. Only send post-signup verification link if email was NOT already OTP-verified
+    if (!isPreVerified) {
+      try {
+        const verifyResult = await issueAndSendEmailVerification(user, req);
+        verificationEmailSent = Boolean(verifyResult.sent);
+      } catch {
+        verificationEmailSent = false;
+      }
     }
   }
   const token = generateToken(user);

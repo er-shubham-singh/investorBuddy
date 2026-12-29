@@ -396,6 +396,27 @@ export default function UserPanelPage() {
               </div>
             </div>
 
+            {/* Mandatory Full Name Banner */}
+            {!String(user.name || "").trim() && (
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-rose-950">
+                    Complete your profile — Full Name is required
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-rose-800">
+                    You verified your email via OTP! Please enter your Full Name and startup contact details in Profile.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("profile")}
+                  className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700"
+                >
+                  Complete Profile →
+                </button>
+              </div>
+            )}
+
             {/* Email Verification Action Banner for existing unverified / no-email accounts */}
             {!user.isEmailVerified && (
               <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">

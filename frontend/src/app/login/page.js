@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -40,8 +40,12 @@ function LoginFormInner() {
               ? "investor"
               : "user";
 
+  const emailParam = String(searchParams.get("email") || "").trim();
   const [loginMode, setLoginMode] = useState(initialMode); // "user" | "investor" | "founder" | "cofounder" | "consultant" | "client"
-  const [identifier, setIdentifier] = useState(() => String(searchParams.get("email") || "").trim());
+  const [identifier, setIdentifier] = useState(emailParam);
+  useEffect(() => {
+    if (emailParam) setIdentifier(emailParam);
+  }, [emailParam]);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);

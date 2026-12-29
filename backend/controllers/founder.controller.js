@@ -383,6 +383,9 @@ exports.getMine = async (req, res) => {
 exports.upsertMine = async (req, res) => {
   const existing = await Founder.findOne({ user: req.user._id });
   const name = String(req.body.name || existing?.name || req.user.name || "").trim();
+  if (!name) {
+    return res.status(400).json({ success: false, message: "Full name is required." });
+  }
   const company = String(req.body.company || existing?.company || req.user.company || "").trim();
   const parts = name.split(/\s+/);
   const payload = {
@@ -409,6 +412,9 @@ exports.upsertMine = async (req, res) => {
       { $set: payload },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
+  }
+  if (!String(req.user.name || "").trim() || req.body.name) {
+    await User.findByIdAndUpdate(req.user._id, { $set: { name } }).catch(() => {});
   }
   res.json({ success: true, message: "Founder profile saved successfully.", data: { founder } });
 };

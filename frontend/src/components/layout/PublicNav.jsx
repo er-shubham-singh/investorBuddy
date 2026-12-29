@@ -445,7 +445,7 @@ export default function PublicNav() {
                 >
                   {user ? (
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white ring-2 ring-[#dce4c9]">
-                      {user.name?.charAt(0)?.toUpperCase() || "U"}
+                      {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || "U"}
                     </span>
                   ) : (
                     <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-[#f3f5ef] text-[#0a2e24]">
@@ -461,7 +461,9 @@ export default function PublicNav() {
                   >
                     {user && (
                       <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3">
-                        <p className="truncate text-xs font-bold text-slate-950">{user.name}</p>
+                        <p className="truncate text-xs font-bold text-slate-950">
+                          {user.name || user.email?.split("@")[0] || "Complete Profile"}
+                        </p>
                         <p className="truncate text-[11px] text-slate-500">{user.email || user.phone}</p>
                       </div>
                     )}
