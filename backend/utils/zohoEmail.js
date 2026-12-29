@@ -539,6 +539,55 @@ function buildSeededClaimUrl({ role = "founder", email = "", existingRole = "" }
   return `${base}/register?${params.toString()}`;
 }
 
+function renderCustomCampaignEmailHtml({
+  subject = "Welcome to Investor Ally",
+  body = "",
+  buttonLabel = "Open Dashboard",
+  buttonUrl = "",
+  unsubscribeUrl = "",
+}) {
+  const safeBody = escapeHtml(body);
+  const safeUrl = buttonUrl ? buildAbsoluteLink(buttonUrl) : "";
+  const innerHtml = `
+    <p style="margin:14px 0 0; font-size:15px; line-height:1.7; color:#334155; white-space:pre-line;">${safeBody}</p>
+  `;
+
+  return buildEmailShell({
+    preheader: String(body || subject).replace(/\s+/g, " ").slice(0, 120),
+    badge: "Welcome",
+    title: subject,
+    innerHtml,
+    ctaLabel: buttonLabel && safeUrl ? buttonLabel : "",
+    ctaUrl: safeUrl,
+    unsubscribeUrl,
+  });
+}
+
+async function sendCustomCampaignEmail({
+  email,
+  name = "",
+  subject,
+  body,
+  buttonLabel = "Open Dashboard",
+  buttonUrl = "",
+}) {
+  const unsubscribeUrl = buildUnsubscribeUrl(email);
+  return sendZohoEmail({
+    to: { email, name },
+    title: subject,
+    message: body,
+    link: buttonUrl || DEFAULT_PUBLIC_SITE_URL,
+    htmlbody: renderCustomCampaignEmailHtml({
+      subject,
+      body,
+      buttonLabel,
+      buttonUrl,
+      unsubscribeUrl,
+    }),
+    ignoreUnsubscribe: false,
+  });
+}
+
 module.exports = {
   DEFAULT_PUBLIC_SITE_URL,
   getPublicSiteUrl,
@@ -547,6 +596,7 @@ module.exports = {
   sendZohoEmail,
   sendVerificationEmail,
   sendRegistrationOtpEmail,
+  sendCustomCampaignEmail,
   buildSeededClaimUrl,
   buildAbsoluteLink,
   createUnsubscribeToken,

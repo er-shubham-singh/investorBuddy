@@ -13,6 +13,7 @@ const notifications = require("../controllers/notification.controller");
 const monitoring = require("../controllers/monitoring.controller");
 const consultancy = require("../controllers/consultancy.controller");
 const payout = require("../controllers/payout.controller");
+const emailCampaign = require("../controllers/emailCampaign.controller");
 
 router.use(protect, authorize("admin"));
 router.get("/dashboard", admin.dashboard);
@@ -61,5 +62,11 @@ router.delete("/consultants/:id", consultancy.adminDelete);
 router.get("/payouts/overview", payout.adminOverview);
 router.post("/payouts", payout.adminCreatePayout);
 router.patch("/payouts/:id", payout.adminProcessPayout);
+router.get("/welcome-mail/categories", emailCampaign.getCategories);
+router.get("/welcome-mail/recipients", emailCampaign.listRecipients);
+router.post("/welcome-mail/send", emailCampaign.sendCampaign);
+router.get("/welcome-mail/campaigns", emailCampaign.listCampaigns);
+router.get("/welcome-mail/unsubscribed", emailCampaign.listUnsubscribed);
+router.post("/welcome-mail/unsubscribed/remove-from-db", emailCampaign.removeUnsubscribedFromDb);
 
 module.exports = router;
