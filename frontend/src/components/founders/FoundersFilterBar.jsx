@@ -13,11 +13,18 @@ const CONTACT_OPTIONS = [
   ["both", "Both Mail & Chat"],
 ];
 
-export default function FoundersFilterBar({ query = {}, industries = [], badges = [] }) {
+export default function FoundersFilterBar({
+  query = {},
+  industries = [],
+  badges = [],
+  tabs = [],
+  tabCounts = {},
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
   const [search, setSearch] = useState(query.search || "");
+  const [draftTab, setDraftTab] = useState(query.tab || "all");
   const [draftRole, setDraftRole] = useState(query.role || "");
   const [draftIndustry, setDraftIndustry] = useState(query.industry || "");
   const [draftBadge, setDraftBadge] = useState(query.badge || "");
@@ -25,23 +32,27 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
 
   useEffect(() => {
     setSearch(query.search || "");
+    setDraftTab(query.tab || "all");
     setDraftRole(query.role || "");
     setDraftIndustry(query.industry || "");
     setDraftBadge(query.badge || "");
     setDraftContact(query.contact || "");
-  }, [query.search, query.role, query.industry, query.badge, query.contact]);
+  }, [query.search, query.tab, query.role, query.industry, query.badge, query.contact]);
 
+  const activeTabObj = tabs.find((t) => t.id === (query.tab || "all"));
   const contactLabel = CONTACT_OPTIONS.find(([v]) => v === (query.contact || ""))?.[1];
   const activeFilters = [
+    query.tab && query.tab !== "all" && activeTabObj && { key: "tab", label: activeTabObj.label, mobileOnly: true },
     query.badge && { key: "badge", label: query.badge },
     query.role && { key: "role", label: query.role },
     query.industry && { key: "industry", label: query.industry },
     query.contact && { key: "contact", label: contactLabel || query.contact },
   ].filter(Boolean);
 
-  function pushQuery(next) {
+  function pushQuery(next, tabOverride) {
+    const nextTab = tabOverride !== undefined ? tabOverride : query.tab || "all";
     const params = new URLSearchParams();
-    if (query.tab && query.tab !== "all") params.set("tab", query.tab);
+    if (nextTab && nextTab !== "all") params.set("tab", nextTab);
     Object.entries(next).forEach(([k, v]) => {
       if (v && k !== "tab") params.set(k, v);
     });
@@ -61,6 +72,7 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
   }
 
   function openDrawer() {
+    setDraftTab(query.tab || "all");
     setDraftRole(query.role || "");
     setDraftIndustry(query.industry || "");
     setDraftBadge(query.badge || "");
@@ -70,25 +82,43 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
 
   function applyFilters() {
     setOpen(false);
-    pushQuery({
-      search: search.trim(),
-      role: draftRole,
-      industry: draftIndustry,
-      badge: draftBadge,
-      contact: draftContact,
-    });
+    const tabChanged = draftTab !== (query.tab || "all");
+    pushQuery(
+      {
+        search: search.trim(),
+        role: draftRole,
+        industry: draftIndustry,
+        badge: tabChanged && draftTab === "yc" ? "" : draftBadge,
+        contact: draftContact,
+      },
+      draftTab,
+    );
   }
 
   function resetAll() {
+    setDraftTab("all");
     setDraftRole("");
     setDraftIndustry("");
     setDraftBadge("");
     setDraftContact("");
     setOpen(false);
-    pushQuery({ search: search.trim() });
+    pushQuery({ search: search.trim() }, "all");
   }
 
   function removeOne(key) {
+    if (key === "tab") {
+      pushQuery(
+        {
+          search: query.search || "",
+          role: query.role || "",
+          industry: query.industry || "",
+          badge: query.badge || "",
+          contact: query.contact || "",
+        },
+        "all",
+      );
+      return;
+    }
     pushQuery({
       search: query.search || "",
       role: key === "role" ? "" : query.role || "",
@@ -114,11 +144,16 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
           />
         </div>
 
-        <FilterTriggerButton count={activeFilters.length} onClick={openDrawer} />
+        <FilterTriggerButton
+          count={activeFilters.length}
+          onClick={openDrawer}
+        />
 
         <button
           type="submit"
-          className="vuronix-gradient-btn hidden h-10 shrink-0 items-center rounded-xl px-5 text-xs font-semibold text-white sm:inline-flex"
+          className={`vuronix-gradient-btn h-10 shrink-0 items-center rounded-xl px-4 text-xs font-semibold text-white sm:px-5 ${
+            search.trim() ? "inline-flex" : "hidden sm:inline-flex"
+          }`}
         >
           Search
         </button>
@@ -131,7 +166,9 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
               key={f.key}
               type="button"
               onClick={() => removeOne(f.key)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24]"
+              className={`inline-flex items-center gap-1.5 rounded-full border border-[#1d5744]/30 bg-[#eef3e8] px-3 py-1 text-xs font-semibold text-[#0a2e24] ${
+                f.mobileOnly ? "md:hidden" : ""
+              }`}
             >
               <span>{f.label}</span>
               <span className="opacity-70">×</span>
@@ -139,7 +176,7 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
           ))}
           <button
             type="button"
-            onClick={() => pushQuery({ search: query.search || "" })}
+            onClick={() => pushQuery({ search: query.search || "" }, "all")}
             className="text-xs font-semibold text-slate-500 hover:text-[#0a2e24]"
           >
             Clear all
@@ -151,11 +188,45 @@ export default function FoundersFilterBar({ query = {}, industries = [], badges 
         open={open}
         onClose={() => setOpen(false)}
         title="Filter Founders & Agencies"
-        subtitle="Narrow by category, role, industry & outreach"
+        subtitle="Narrow by cohort, category, role, industry & outreach"
         onReset={resetAll}
         onApply={applyFilters}
         resetLabel="Reset All"
       >
+        {tabs.length > 0 && (
+          <div className="md:hidden">
+            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Founder Cohort
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {tabs.map((t) => {
+                const active = draftTab === t.id;
+                const cnt = Number(tabCounts[t.id] || 0);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setDraftTab(t.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1d5744]"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active ? "bg-white/20 text-white" : "bg-white text-slate-600"
+                      }`}
+                    >
+                      {cnt.toLocaleString("en-IN")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {badges.length > 0 && (
           <div>
             <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">

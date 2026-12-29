@@ -61,6 +61,23 @@ function ChatWorkspaceInner() {
 
   // Mobile toggle: show list vs active conversation
   const [showMobileChat, setShowMobileChat] = useState(false);
+  const showMobileChatRef = useRef(false);
+  useEffect(() => {
+    showMobileChatRef.current = showMobileChat;
+  }, [showMobileChat]);
+
+  function formatThreadTime(dateStr) {
+    if (!dateStr) return "";
+    const d = new Date(dateStr);
+    const now = new Date();
+    const isToday =
+      d.getDate() === now.getDate() &&
+      d.getMonth() === now.getMonth() &&
+      d.getFullYear() === now.getFullYear();
+    return isToday
+      ? d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  }
 
   // Credits modal & Email modal
   const [creditsModalOpen, setCreditsModalOpen] = useState(false);
@@ -221,24 +238,42 @@ function ChatWorkspaceInner() {
 
     const onDirectMsg = (msg) => {
       if (!msg) return;
+      const fromMe = user?._id && String(msg.sender) === String(user._id);
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+      const isCurrentlyOpen =
+        activeTarget?.threadKey &&
+        msg.threadKey === activeTarget.threadKey &&
+        (isDesktop || showMobileChatRef.current);
+
       setThreads((prev) => {
         const rest = prev.filter((t) => t.threadKey !== msg.threadKey);
         const existing = prev.find((t) => t.threadKey === msg.threadKey);
+        const prevUnread = Number(existing?.unreadCount || 0);
+        const nextUnread = fromMe || isCurrentlyOpen ? 0 : prevUnread + 1;
         return [
           {
             threadKey: msg.threadKey,
             lastMessage: msg.text,
             lastAt: msg.createdAt,
-            otherName: existing?.otherName || msg.senderName,
+            lastFromMe: Boolean(fromMe),
+            otherName: existing?.otherName || msg.senderName || "Member",
             otherType: existing?.otherType || msg.senderRole,
             otherRefId: existing?.otherRefId || String(msg.sender),
             hasEmail: Boolean(existing?.hasEmail || msg.senderEmail),
+            unreadCount: nextUnread,
+            chatUnlocked: existing?.chatUnlocked ?? true,
           },
           ...rest,
         ];
       });
       if (activeTarget?.threadKey && msg.threadKey === activeTarget.threadKey) {
         setMessages((prev) => (prev.some((m) => String(m._id) === String(msg._id)) ? prev : [...prev, msg]));
+        if (!fromMe && isCurrentlyOpen) {
+          fetch(`${API_URL}/credits/messages/${encodeURIComponent(msg.threadKey)}/read`, {
+            method: "POST",
+            credentials: "include",
+          }).catch(() => {});
+        }
       }
     };
 
@@ -248,7 +283,7 @@ function ChatWorkspaceInner() {
       socket.off("credits_updated", onCredits);
       socket.off("direct_message", onDirectMsg);
     };
-  }, [activeTarget?.threadKey]);
+  }, [activeTarget?.threadKey, user?._id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -262,6 +297,11 @@ function ChatWorkspaceInner() {
       name: t.otherName,
       hasEmail: Boolean(t.hasEmail),
     });
+    setThreads((prev) =>
+      prev.map((row) =>
+        row.threadKey === t.threadKey ? { ...row, unreadCount: 0 } : row,
+      ),
+    );
     setShowMobileChat(true);
     await loadMessages(t.threadKey);
   }
@@ -356,10 +396,12 @@ function ChatWorkspaceInner() {
           threadKey: newKey,
           lastMessage: savedMsg.text,
           lastAt: savedMsg.createdAt,
+          lastFromMe: true,
           otherName: activeTarget.name,
           otherType: activeTarget.recipientType,
           otherRefId: activeTarget.recipientId,
           hasEmail: Boolean(activeTarget.hasEmail),
+          unreadCount: 0,
           chatUnlocked: true,
         },
         ...prev.filter((t) => t.threadKey !== newKey),
@@ -466,8 +508,22 @@ function ChatWorkspaceInner() {
     );
   }
 
+  const totalUnread = useMemo(
+    () => threads.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0),
+    [threads],
+  );
+  const otherUnreadCount = useMemo(
+    () =>
+      threads.reduce(
+        (sum, t) =>
+          t.threadKey === activeTarget?.threadKey ? sum : sum + Number(t.unreadCount || 0),
+        0,
+      ),
+    [threads, activeTarget?.threadKey],
+  );
+
   const navItems = [
-    { id: "chat", label: "Messages / Chat", icon: MessageCircle, badge: threads.length },
+    { id: "chat", label: "Messages / Chat", icon: MessageCircle, badge: totalUnread > 0 ? totalUnread : threads.length },
     { id: "credits", label: "Credits & Pricing", icon: Zap, href: "/credits" },
     { divider: true },
     { id: "investors", label: "Investors (2,480+)", icon: Briefcase, href: "/investors" },
@@ -509,7 +565,14 @@ function ChatWorkspaceInner() {
           >
             <div className="border-b border-slate-100 p-3">
               <div className="flex items-center justify-between gap-2 pb-2.5">
-                <p className="text-sm font-bold text-slate-950">Chats ({threads.length})</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold text-slate-950">Chats ({threads.length})</p>
+                  {totalUnread > 0 && (
+                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white">
+                      {totalUnread > 99 ? "99+" : totalUnread}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -571,27 +634,49 @@ function ChatWorkspaceInner() {
               ) : (
                 filteredThreads.map((t) => {
                   const selected = activeTarget?.threadKey === t.threadKey;
+                  const unread = Number(t.unreadCount || 0);
                   return (
                     <button
                       key={t.threadKey}
                       type="button"
                       onClick={() => selectThread(t)}
-                      className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition ${
-                        selected ? "bg-[#eef1e8]" : "hover:bg-slate-50"
+                      className={`flex w-full items-center gap-3 px-3.5 py-3 text-left transition ${
+                        selected ? "bg-[#eef1e8]" : unread > 0 ? "bg-emerald-50/40 hover:bg-emerald-50/70" : "hover:bg-slate-50"
                       }`}
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white">
+                      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white">
                         {t.otherName?.charAt(0)?.toUpperCase() || "C"}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="truncate text-xs font-bold text-slate-950">{t.otherName}</p>
-                          <span className="shrink-0 text-[9px] text-slate-400">
-                            {t.lastAt ? new Date(t.lastAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : ""}
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-[13px] font-bold text-slate-950">{t.otherName}</p>
+                          <span
+                            className={`shrink-0 text-[10px] tabular-nums ${
+                              unread > 0 ? "font-bold text-emerald-700" : "text-slate-400"
+                            }`}
+                          >
+                            {formatThreadTime(t.lastAt)}
                           </span>
                         </div>
-                        <p className="truncate text-[10px] font-medium capitalize text-[#1d5744]">{t.otherType}</p>
-                        <p className="truncate text-[11px] text-slate-500">{t.lastMessage}</p>
+                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                          <p
+                            className={`truncate text-xs ${
+                              unread > 0 ? "font-semibold text-slate-900" : "text-slate-500"
+                            }`}
+                          >
+                            {t.lastFromMe ? "You: " : ""}
+                            {t.lastMessage}
+                          </p>
+                          {unread > 0 ? (
+                            <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white tabular-nums">
+                              {unread > 99 ? "99+" : unread}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-[9px] font-medium capitalize text-slate-400">
+                              {t.otherType}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </button>
                   );
@@ -626,10 +711,15 @@ function ChatWorkspaceInner() {
                     <button
                       type="button"
                       onClick={() => setShowMobileChat(false)}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
+                      className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 px-2 text-slate-700 md:hidden"
                       aria-label="Back to chats"
                     >
                       <ArrowLeft size={16} />
+                      {otherUnreadCount > 0 && (
+                        <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[9px] font-bold text-white tabular-nums">
+                          {otherUnreadCount > 99 ? "99+" : otherUnreadCount}
+                        </span>
+                      )}
                     </button>
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a2e24] text-xs font-bold text-white">
                       {activeTarget.name?.charAt(0)?.toUpperCase() || "C"}

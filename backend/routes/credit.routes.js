@@ -12,6 +12,7 @@ router.post("/verify-payment", credits.verifyPayment);
 router.post("/send-email", credits.sendCreditEmail);
 router.get("/threads", credits.listThreads);
 router.get("/messages/:threadKey", credits.getThreadMessages);
+router.post("/messages/:threadKey/read", credits.markThreadRead);
 router.post("/messages", credits.sendDirectMessage);
 
 module.exports = router;

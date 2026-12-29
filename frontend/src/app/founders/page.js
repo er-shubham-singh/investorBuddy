@@ -126,8 +126,8 @@ export default async function FoundersPage({ searchParams }) {
             </div>
           </div>
 
-          {/* 5-Tab Bar: All (default) | YC Alumni | Ricoz Innovation Alumni | WTFund | Other */}
-          <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3" role="tablist" aria-label="Founder cohorts">
+          {/* 5-Tab Bar: Desktop visible; on mobile these chips live inside the Filters drawer */}
+          <div className="mt-6 hidden flex-wrap gap-2 border-b border-slate-200 pb-3 md:flex" role="tablist" aria-label="Founder cohorts">
             {TABS.map((t) => {
               const active = tab === t.id;
               const cnt = Number(tabCounts[t.id] || 0);
@@ -161,6 +161,8 @@ export default async function FoundersPage({ searchParams }) {
               query={{ ...query, tab }}
               industries={industries}
               badges={tab === "yc" ? [] : stages}
+              tabs={TABS}
+              tabCounts={tabCounts}
             />
           </div>
 

@@ -670,13 +670,25 @@ exports.sendCreditEmail = async (req, res) => {
 
 exports.listThreads = async (req, res) => {
   const uid = String(req.user._id);
-  const messages = await DirectMessage.find({
-    $or: [{ sender: req.user._id }, { recipientUser: req.user._id }],
-  })
-    .sort({ createdAt: -1 })
-    .limit(200)
-    .lean();
+  const [messages, unreadAgg] = await Promise.all([
+    DirectMessage.find({
+      $or: [{ sender: req.user._id }, { recipientUser: req.user._id }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(300)
+      .lean(),
+    DirectMessage.aggregate([
+      {
+        $match: {
+          recipientUser: req.user._id,
+          $or: [{ readAt: null }, { readAt: { $exists: false } }],
+        },
+      },
+      { $group: { _id: "$threadKey", count: { $sum: 1 } } },
+    ]),
+  ]);
 
+  const unreadMap = new Map(unreadAgg.map((row) => [row._id, Number(row.count || 0)]));
   const byThread = new Map();
   for (const m of messages) {
     if (byThread.has(m.threadKey)) continue;
@@ -685,14 +697,17 @@ exports.listThreads = async (req, res) => {
       threadKey: m.threadKey,
       lastMessage: m.text,
       lastAt: m.createdAt,
-      otherName: isMeSender ? m.recipientName : m.senderName,
+      lastFromMe: isMeSender,
+      otherName: (isMeSender ? m.recipientName : m.senderName) || "Member",
       otherType: isMeSender ? m.recipientType : m.senderRole,
       otherRefId: isMeSender ? m.recipientRefId : String(m.sender),
       hasEmail: Boolean(isMeSender ? m.recipientEmail : m.senderEmail),
+      unreadCount: unreadMap.get(m.threadKey) || 0,
     });
   }
 
   const threads = Array.from(byThread.values());
+  const totalUnread = threads.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0);
   if (req.user.role === "admin") {
     threads.forEach((t) => {
       t.chatUnlocked = true;
@@ -718,7 +733,7 @@ exports.listThreads = async (req, res) => {
 
   res.json({
     success: true,
-    data: { threads },
+    data: { threads, totalUnread },
   });
 };
 
@@ -727,15 +742,41 @@ exports.getThreadMessages = async (req, res) => {
   if (!threadKey) {
     return res.status(400).json({ success: false, message: "Missing thread key." });
   }
-  const messages = await DirectMessage.find({
-    threadKey,
-    $or: [{ sender: req.user._id }, { recipientUser: req.user._id }],
-  })
-    .sort({ createdAt: 1 })
-    .limit(200)
-    .lean();
+  const [messages] = await Promise.all([
+    DirectMessage.find({
+      threadKey,
+      $or: [{ sender: req.user._id }, { recipientUser: req.user._id }],
+    })
+      .sort({ createdAt: 1 })
+      .limit(200)
+      .lean(),
+    DirectMessage.updateMany(
+      {
+        threadKey,
+        recipientUser: req.user._id,
+        $or: [{ readAt: null }, { readAt: { $exists: false } }],
+      },
+      { $set: { readAt: new Date() } },
+    ).catch(() => {}),
+  ]);
 
   res.json({ success: true, data: { messages } });
+};
+
+exports.markThreadRead = async (req, res) => {
+  const threadKey = String(req.params.threadKey || "").trim();
+  if (!threadKey) {
+    return res.status(400).json({ success: false, message: "Missing thread key." });
+  }
+  const result = await DirectMessage.updateMany(
+    {
+      threadKey,
+      recipientUser: req.user._id,
+      $or: [{ readAt: null }, { readAt: { $exists: false } }],
+    },
+    { $set: { readAt: new Date() } },
+  );
+  res.json({ success: true, data: { markedRead: result.modifiedCount || 0 } });
 };
 
 exports.sendDirectMessage = async (req, res) => {
@@ -790,7 +831,7 @@ exports.sendDirectMessage = async (req, res) => {
   const msg = await DirectMessage.create({
     threadKey,
     sender: req.user._id,
-    senderName: req.user.name,
+    senderName: req.user.name || req.user.email?.split("@")[0] || "Member",
     senderRole: req.user.role,
     senderEmail: req.user.email || "",
     recipientUser: target.userId || null,

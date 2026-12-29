@@ -18,10 +18,12 @@ const directMessageSchema = new mongoose.Schema(
     recipientEmail: { type: String, trim: true, lowercase: true, default: "" },
     text: { type: String, required: true, trim: true, maxlength: 2000 },
     creditsUsed: { type: Number, default: 5, min: 0 },
+    readAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
 directMessageSchema.index({ threadKey: 1, createdAt: 1 });
+directMessageSchema.index({ recipientUser: 1, readAt: 1, threadKey: 1 });
 
 module.exports = mongoose.model("DirectMessage", directMessageSchema);
