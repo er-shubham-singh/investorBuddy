@@ -470,162 +470,12 @@ export default function AdminWelcomeMailPage() {
             </div>
           </div>
 
-          {/* Composer + Live Preview */}
-          <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                2. Compose Email &amp; Button
-              </p>
-
-              <label className="block text-xs font-semibold text-slate-700">
-                Subject *
-                <input
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Welcome to Investor Ally — Claim Your Profile"
-                  className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
-                />
-              </label>
-
-              <label className="block text-xs font-semibold text-slate-700">
-                Email Content * <span className="font-normal text-slate-400">(supports {"{{name}}"} and {"{{email}}"})</span>
-                <textarea
-                  rows={6}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Write your message here..."
-                  className="mt-1.5 w-full rounded-lg border border-slate-200 p-3 text-sm font-normal leading-relaxed outline-none focus:border-[#1d5744]"
-                />
-              </label>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Button Text *
-                  <input
-                    value={buttonLabel}
-                    onChange={(e) => setButtonLabel(e.target.value)}
-                    placeholder="Open Dashboard"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
-                  />
-                </label>
-
-                <div className="text-xs font-semibold text-slate-700">
-                  Button Link Mode
-                  <div className="mt-1.5 flex h-10 rounded-lg border border-slate-200 bg-slate-50 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setUseAutoClaimLink(true)}
-                      className={`flex-1 rounded-md text-[11px] font-bold transition ${
-                        useAutoClaimLink ? "bg-[#0a2e24] text-white" : "text-slate-600"
-                      }`}
-                    >
-                      Auto (?email=)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUseAutoClaimLink(false)}
-                      className={`flex-1 rounded-md text-[11px] font-bold transition ${
-                        !useAutoClaimLink ? "bg-[#0a2e24] text-white" : "text-slate-600"
-                      }`}
-                    >
-                      Custom URL
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {!useAutoClaimLink ? (
-                <label className="block text-xs font-semibold text-slate-700">
-                  Custom Button URL
-                  <input
-                    value={buttonUrl}
-                    onChange={(e) => setButtonUrl(e.target.value)}
-                    placeholder="https://www.investorally.cv/..."
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
-                  />
-                </label>
-              ) : (
-                <p className="inline-flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
-                  <Link2 size={13} className="mt-0.5 shrink-0" />
-                  <span>
-                    Automatically links unregistered contacts to <code>/register?mode=&lt;role&gt;&amp;email=&lt;their-email&gt;</code> and already-registered users to <code>/login?mode=&lt;role&gt;&amp;email=&lt;their-email&gt;</code>.
-                  </span>
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={sending || selectedCount === 0}
-                  onClick={() => handleSend({ sendToCategory: false })}
-                  className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {sending ? <ButtonLoader label="Sending..." /> : <><Send size={13} /> Send to Selected ({selectedCount})</>}
-                </button>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={maxBatch}
-                    onChange={(e) => setMaxBatch(e.target.value)}
-                    className="h-10 w-20 rounded-xl border border-slate-200 px-2.5 text-center text-xs font-bold outline-none focus:border-[#1d5744]"
-                    title="Max contacts per batch (1-500)"
-                  />
-                  <button
-                    type="button"
-                    disabled={sending}
-                    onClick={() => handleSend({ sendToCategory: true })}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1d5744]/40 bg-emerald-50 px-4 text-xs font-semibold text-[#0a2e24] hover:bg-emerald-100 disabled:opacity-50"
-                  >
-                    <Users size={13} /> Send Batch (Top {maxBatch})
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Email Preview */}
-            <div className="rounded-xl border border-slate-200 bg-[#f0f3ee] p-4">
-              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Live Email Preview
-              </p>
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-                  <span className="text-sm font-bold tracking-tight text-[#0a2e24]">Investor Ally</span>
-                  <span className="rounded-full bg-[#eef3e8] px-2.5 py-0.5 text-[10px] font-bold text-[#1d5744]">
-                    Welcome
-                  </span>
-                </div>
-                <div className="space-y-3 p-5">
-                  <h3 className="text-base font-bold leading-snug text-slate-950">
-                    {subject.replace(/\{\{\s*name\s*\}\}/gi, "Ishita") || "Subject preview"}
-                  </h3>
-                  <p className="whitespace-pre-line text-xs leading-6 text-slate-600">
-                    {body
-                      .replace(/\{\{\s*name\s*\}\}/gi, "Ishita")
-                      .replace(/\{\{\s*email\s*\}\}/gi, "ishita@example.com") || "Message preview..."}
-                  </p>
-                  {buttonLabel.trim() && (
-                    <span className="inline-block rounded-lg bg-[#0a2e24] px-4 py-2 text-xs font-semibold text-white">
-                      {buttonLabel}
-                    </span>
-                  )}
-                </div>
-                <div className="border-t border-slate-100 bg-[#fafbfa] px-5 py-3 text-[10px] text-slate-400">
-                  Investor Ally · www.investorally.cv ·{" "}
-                  <span className="underline">Unsubscribe</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Recipients Table with Checkboxes (similar to Push Broadcast) */}
+          {/* Recipients Table with Checkboxes (moved right under Category) */}
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-sm font-bold text-slate-950">
-                  3. Select Recipients — {activeCatObj?.label || selectedCategory} ({pagination.total.toLocaleString("en-IN")})
+                  2. Select Recipients — {activeCatObj?.label || selectedCategory} ({pagination.total.toLocaleString("en-IN")})
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   Check individual contacts across any page. Unsubscribed emails are disabled automatically.
@@ -784,6 +634,168 @@ export default function AdminWelcomeMailPage() {
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Composer + Live Preview (below Recipients table) */}
+          <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                3. Compose Email &amp; Button
+              </p>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Subject *
+                <input
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Welcome to Investor Ally — Claim Your Profile"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Email Content * <span className="font-normal text-slate-400">(supports {"{{name}}"} and {"{{email}}"})</span>
+                <textarea
+                  rows={6}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  placeholder="Write your message here..."
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 p-3 text-sm font-normal leading-relaxed outline-none focus:border-[#1d5744]"
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Button Text *
+                  <input
+                    value={buttonLabel}
+                    onChange={(e) => setButtonLabel(e.target.value)}
+                    placeholder="Open Dashboard"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
+                  />
+                </label>
+
+                <div className="text-xs font-semibold text-slate-700">
+                  Button Link Mode
+                  <div className="mt-1.5 flex h-10 rounded-lg border border-slate-200 bg-slate-50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setUseAutoClaimLink(true)}
+                      className={`flex-1 rounded-md text-[11px] font-bold transition ${
+                        useAutoClaimLink ? "bg-[#0a2e24] text-white" : "text-slate-600"
+                      }`}
+                    >
+                      Auto (?email=)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUseAutoClaimLink(false)}
+                      className={`flex-1 rounded-md text-[11px] font-bold transition ${
+                        !useAutoClaimLink ? "bg-[#0a2e24] text-white" : "text-slate-600"
+                      }`}
+                    >
+                      Custom URL
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {!useAutoClaimLink ? (
+                <label className="block text-xs font-semibold text-slate-700">
+                  Custom Button URL
+                  <input
+                    value={buttonUrl}
+                    onChange={(e) => setButtonUrl(e.target.value)}
+                    placeholder="https://www.investorally.cv/..."
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#1d5744]"
+                  />
+                </label>
+              ) : (
+                <p className="inline-flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
+                  <Link2 size={13} className="mt-0.5 shrink-0" />
+                  <span>
+                    Automatically links unregistered contacts to <code>/register?mode=&lt;role&gt;&amp;email=&lt;their-email&gt;</code> and already-registered users to <code>/login?mode=&lt;role&gt;&amp;email=&lt;their-email&gt;</code>.
+                  </span>
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={sending || selectedCount === 0}
+                  onClick={() => handleSend({ sendToCategory: false })}
+                  className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {sending ? <ButtonLoader label="Sending..." /> : <><Send size={13} /> Send to Selected ({selectedCount})</>}
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={maxBatch}
+                    onChange={(e) => setMaxBatch(e.target.value)}
+                    className="h-10 w-20 rounded-xl border border-slate-200 px-2.5 text-center text-xs font-bold outline-none focus:border-[#1d5744]"
+                    title="Max contacts per batch (1-500)"
+                  />
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => handleSend({ sendToCategory: true })}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1d5744]/40 bg-emerald-50 px-4 text-xs font-semibold text-[#0a2e24] hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    <Users size={13} /> Send Batch (Top {maxBatch})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Email Preview */}
+            <div className="rounded-xl border border-slate-200 bg-[#f0f3ee] p-4">
+              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Live Email Preview
+                {Object.values(selectedMap)[0]
+                  ? ` — Sample: ${Object.values(selectedMap)[0].name}`
+                  : " — Sample"}
+              </p>
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+                  <span className="text-sm font-bold tracking-tight text-[#0a2e24]">Investor Ally</span>
+                  <span className="rounded-full bg-[#eef3e8] px-2.5 py-0.5 text-[10px] font-bold text-[#1d5744]">
+                    Welcome
+                  </span>
+                </div>
+                <div className="space-y-3 p-5">
+                  <h3 className="text-base font-bold leading-snug text-slate-950">
+                    {subject.replace(
+                      /\{\{\s*name\s*\}\}/gi,
+                      Object.values(selectedMap)[0]?.name || "Name",
+                    ) || "Subject preview"}
+                  </h3>
+                  <p className="whitespace-pre-line text-xs leading-6 text-slate-600">
+                    {body
+                      .replace(
+                        /\{\{\s*name\s*\}\}/gi,
+                        Object.values(selectedMap)[0]?.name || "Name",
+                      )
+                      .replace(
+                        /\{\{\s*email\s*\}\}/gi,
+                        Object.values(selectedMap)[0]?.email || "email@example.com",
+                      ) || "Message preview..."}
+                  </p>
+                  {buttonLabel.trim() && (
+                    <span className="inline-block rounded-lg bg-[#0a2e24] px-4 py-2 text-xs font-semibold text-white">
+                      {buttonLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="border-t border-slate-100 bg-[#fafbfa] px-5 py-3 text-[10px] text-slate-400">
+                  Investor Ally · www.investorally.cv ·{" "}
+                  <span className="underline">Unsubscribe</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

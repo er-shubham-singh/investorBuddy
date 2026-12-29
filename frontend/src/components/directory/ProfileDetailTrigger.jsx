@@ -19,6 +19,9 @@ import {
   X,
 } from "lucide-react";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import CreditsModal from "@/components/credits/CreditsModal";
+import { toast } from "@/components/ui/ToastProvider";
+import { API_URL } from "@/lib/config";
 import { formatCurrency } from "@/lib/format";
 
 /**
@@ -37,6 +40,12 @@ export default function ProfileDetailTrigger({
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockedLocal, setUnlockedLocal] = useState(false);
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
+  const [lockReason, setLockReason] = useState("");
+  const [lockRequired, setLockRequired] = useState(0);
+  const [currentBalance, setCurrentBalance] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -453,19 +462,62 @@ export default function ProfileDetailTrigger({
         )
       : null;
 
+  async function handleOpen(e) {
+    e?.stopPropagation();
+    if (unlockedLocal || !recipientType || !recipientId) {
+      setOpen(true);
+      return;
+    }
+    setUnlocking(true);
+    try {
+      const r = await fetch(`${API_URL}/credits/unlock-view`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ recipientType, recipientId }),
+      });
+      if (r.status === 401) {
+        toast.info("Please sign in to view full details (new accounts get 60 free credits).");
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
+      const payload = await r.json();
+      if (r.status === 402 || payload.code === "LOW_CREDITS") {
+        setCurrentBalance(Number(payload.balance ?? 0));
+        setLockRequired(Number(payload.required || 2));
+        setLockReason(
+          payload.message || `Viewing ${titleText} requires credits once (free to reopen after).`,
+        );
+        setCreditsModalOpen(true);
+        return;
+      }
+      if (!r.ok) throw new Error(payload.message || "Unable to open profile details.");
+      setUnlockedLocal(true);
+      const used = Number(payload.data?.creditsUsed || 0);
+      if (used > 0) {
+        toast.success(`Unlocked ${titleText} (-${used} credits · free to view again)`, {
+          title: "Profile Unlocked",
+        });
+      }
+      setOpen(true);
+    } catch (err) {
+      toast.error(err.message || "Could not unlock profile details.");
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
   return (
     <>
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
+        disabled={unlocking}
+        onClick={handleOpen}
         title={`View full details for ${titleText}`}
-        className={`group/name inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-1 -mx-1 py-0.5 text-left font-semibold text-slate-950 transition hover:bg-[#eef3e8] hover:text-[#0a2e24] focus:outline-none focus:ring-2 focus:ring-[#1d5744]/40 ${className}`}
+        className={`group/name inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-1 -mx-1 py-0.5 text-left font-semibold text-slate-950 transition hover:bg-[#eef3e8] hover:text-[#0a2e24] focus:outline-none focus:ring-2 focus:ring-[#1d5744]/40 disabled:opacity-60 ${className}`}
       >
         <span className="truncate underline decoration-slate-300 decoration-dotted underline-offset-2 group-hover/name:decoration-[#1d5744]">
-          {titleText}
+          {unlocking ? `Unlocking...` : titleText}
         </span>
         <ArrowUpRight
           size={13}
@@ -473,6 +525,17 @@ export default function ProfileDetailTrigger({
         />
       </button>
       {modal}
+      <CreditsModal
+        open={creditsModalOpen}
+        onClose={() => setCreditsModalOpen(false)}
+        reason={lockReason}
+        requiredCredits={lockRequired}
+        currentBalance={currentBalance}
+        onSuccess={() => {
+          setCreditsModalOpen(false);
+          handleOpen();
+        }}
+      />
     </>
   );
 }

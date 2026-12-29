@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import ExpressInterestModal from "@/components/projects/ExpressInterestModal";
@@ -66,11 +67,19 @@ export default function ProjectCard({ project }) {
 
         <div className="card-3d-depth-sm px-5 pt-4">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <Link href={`/startups/${project.slug}`}>
-                <h3 className="text-lg font-semibold text-slate-950 transition group-hover:text-emerald-700">
+            <div className="min-w-0">
+              <Link
+                href={`/startups/${project.slug}`}
+                title={`Open ${project.name} details`}
+                className="group/name -mx-1 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-left transition hover:bg-[#eef3e8] focus:outline-none focus:ring-2 focus:ring-[#1d5744]/40"
+              >
+                <h3 className="truncate text-lg font-semibold text-slate-950 underline decoration-slate-300 decoration-dotted underline-offset-4 transition group-hover/name:text-[#0a2e24] group-hover/name:decoration-[#1d5744]">
                   {project.name}
                 </h3>
+                <ArrowUpRight
+                  size={16}
+                  className="shrink-0 text-slate-400 transition group-hover/name:-translate-y-0.5 group-hover/name:translate-x-0.5 group-hover/name:text-[#1d5744]"
+                />
               </Link>
               <p className="text-xs font-medium text-slate-400">
                 {project.industry || "Technology"} · {bidType} Bid

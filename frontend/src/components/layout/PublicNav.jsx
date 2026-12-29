@@ -36,7 +36,7 @@ const drawerLinks = [
   { href: "/startups", label: "Explore Startup", countKey: "startups" },
   { href: "/consultancy", label: "Explore Consultants", countKey: "consultants" },
   { href: "/investors", label: "Explore Investors", countKey: "investors" },
-  { href: "/investors?type=Angel+Investor", label: "AI Angels" },
+  { href: "/investors?type=Angel+Investor", label: "AI Angels", countKey: "aiAngels" },
   { href: "/founders", label: "Explore Founder", countKey: "founders" },
   { href: "/courses", label: "Courses", countKey: "courses" },
   { href: "/events", label: "Networking Events", countKey: "events" },

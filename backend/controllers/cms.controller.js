@@ -373,10 +373,11 @@ exports.getPublicCounts = async (_req, res) => {
   if (publicCountsCache.data && now - publicCountsCache.at < 60 * 1000) {
     return res.json({ success: true, data: publicCountsCache.data });
   }
-  const [startups, investors, consultants, ycFounders, founderRoleNonYc, nonFounderNetwork, registeredCofounders, courses, events] =
+  const [startups, investors, aiAngels, consultants, ycFounders, founderRoleNonYc, nonFounderNetwork, registeredCofounders, courses, events] =
     await Promise.all([
       Project.countDocuments({ status: "published" }),
       Investor.countDocuments({}),
+      Investor.countDocuments({ type: "Angel Investor" }),
       Consultant.countDocuments({ status: "published" }),
       Founder.countDocuments({ status: "published", badge: "YC Alumni" }),
       Founder.countDocuments({ status: "published", badge: { $ne: "YC Alumni" }, jobTitle: /founder/i }),
@@ -389,6 +390,7 @@ exports.getPublicCounts = async (_req, res) => {
     startups,
     founders: ycFounders + founderRoleNonYc + startups,
     investors,
+    aiAngels,
     consultants,
     cofounders: registeredCofounders + nonFounderNetwork,
     courses,

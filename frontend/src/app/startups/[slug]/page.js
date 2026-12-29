@@ -6,6 +6,7 @@ import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import ExpressInterestModal from "@/components/projects/ExpressInterestModal";
 import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import CardViewGate from "@/components/credits/CardViewGate";
 import { API_URL } from "@/lib/config";
 import {
   formatBidderCount,
@@ -110,6 +111,12 @@ export default async function ProjectDetail({ params }) {
     <main className="min-h-screen bg-slate-50/60">
       <PublicNav />
 
+      <CardViewGate
+        recipientType="startup"
+        recipientId={String(project._id)}
+        title={project.name}
+        subtitle={[project.industry, project.stage].filter(Boolean).join(" · ")}
+      >
       {/* Editorial Hero Header */}
       <section className="relative overflow-hidden border-b border-slate-200/80 bg-white">
         <div className="hero-grid pointer-events-none absolute inset-0 opacity-60" />
@@ -825,6 +832,7 @@ export default async function ProjectDetail({ params }) {
           </div>
         </aside>
       </section>
+      </CardViewGate>
 
       <PublicFooter />
     </main>

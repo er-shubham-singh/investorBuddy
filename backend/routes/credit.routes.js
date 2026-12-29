@@ -6,6 +6,8 @@ router.get("/plans", credits.getPlans);
 
 router.use(protect);
 router.get("/me", credits.getMyWallet);
+router.get("/view-status", credits.getViewStatus);
+router.post("/unlock-view", credits.unlockProfileView);
 router.get("/unlock-status", credits.getUnlockStatus);
 router.post("/create-order", credits.createOrder);
 router.post("/verify-payment", credits.verifyPayment);

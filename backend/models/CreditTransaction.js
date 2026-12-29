@@ -5,7 +5,7 @@ const creditTransactionSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     type: {
       type: String,
-      enum: ["purchase", "coupon", "admin_grant", "chat_message", "email_outreach", "project_slot"],
+      enum: ["purchase", "coupon", "admin_grant", "welcome_bonus", "profile_view", "chat_message", "email_outreach", "project_slot"],
       required: true,
       index: true,
     },
@@ -24,5 +24,6 @@ const creditTransactionSchema = new mongoose.Schema(
 );
 
 creditTransactionSchema.index({ user: 1, createdAt: -1 });
+creditTransactionSchema.index({ user: 1, type: 1, "meta.targetKey": 1 });
 
 module.exports = mongoose.model("CreditTransaction", creditTransactionSchema);

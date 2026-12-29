@@ -27,6 +27,7 @@ import {
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
+import CardViewGate from "@/components/credits/CardViewGate";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
@@ -207,6 +208,12 @@ export default function ConsultantDetailPage({ params }) {
             </Link>
           </div>
         ) : (
+          <CardViewGate
+            recipientType="consultant"
+            recipientId={String(consultant._id)}
+            title={consultant.name}
+            subtitle={[consultant.domain, consultant.currentRole].filter(Boolean).join(" · ")}
+          >
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             {/* Left: Profile & Expertise */}
             <div className="space-y-6">
@@ -828,6 +835,7 @@ export default function ConsultantDetailPage({ params }) {
               </div>
             </aside>
           </div>
+          </CardViewGate>
         )}
       </section>
 

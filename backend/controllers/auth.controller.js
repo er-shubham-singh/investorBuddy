@@ -1,6 +1,9 @@
 const crypto = require("crypto");
 const User = require("../models/User");
 const EmailOtp = require("../models/EmailOtp");
+const CreditTransaction = require("../models/CreditTransaction");
+const { WELCOME_BONUS_CREDITS } = require("../config/credits");
+const { emitToUser } = require("../utils/realtime");
 const env = require("../config/environment");
 const generateToken = require("../utils/generateToken");
 const { verifyFirebaseIdToken } = require("../utils/verifyFirebaseToken");
@@ -412,6 +415,7 @@ exports.register = async (req, res) => {
     phone: cleanPhone,
     whatsappNumber: cleanWhatsapp,
     isEmailVerified: isPreVerified,
+    creditBalance: WELCOME_BONUS_CREDITS,
     loginCount: 1,
     lastLoginAt: new Date(),
     lastLoginProvider: cleanPhone && !rawIdentifier.includes("@") ? "phone" : cleanEmail ? "email" : "phone",
@@ -420,6 +424,19 @@ exports.register = async (req, res) => {
   if (phoneNormalized) userData.phoneNormalized = phoneNormalized;
 
   const user = await User.create(userData);
+  if (WELCOME_BONUS_CREDITS > 0) {
+    await CreditTransaction.create({
+      user: user._id,
+      type: "welcome_bonus",
+      amount: WELCOME_BONUS_CREDITS,
+      balanceAfter: WELCOME_BONUS_CREDITS,
+      description: `Welcome bonus — ${WELCOME_BONUS_CREDITS} free credits on account creation`,
+    }).catch(() => {});
+    emitToUser(user._id, "credits_updated", {
+      creditBalance: WELCOME_BONUS_CREDITS,
+      projectCredits: Number(user.projectCredits || 0),
+    });
+  }
   if (otpVerifiedRecord) {
     await EmailOtp.deleteMany({ email: cleanEmail, purpose: "register" }).catch(() => {});
   }
@@ -437,6 +454,7 @@ exports.register = async (req, res) => {
         `Hi ${greetingName},`,
         "",
         `Your Investor Ally account (${getRoleLabel(safeRole)}) has been created successfully${isPreVerified ? " and your email is verified" : ""}!`,
+        `We added ${WELCOME_BONUS_CREDITS} free welcome credits to your wallet so you can unlock profiles and start connecting right away.`,
         "Please complete your profile (Full Name is required) in your panel to unlock all features.",
       ].join("\n"),
       link: "https://www.investorally.cv/login",
@@ -549,10 +567,20 @@ exports.firebaseLogin = async (req, res) => {
         isEmailVerified: Boolean(decoded.email_verified),
         role: safeNewRole,
         status: "active",
+        creditBalance: WELCOME_BONUS_CREDITS,
         loginCount: 1,
         lastLoginAt: new Date(),
         lastLoginProvider: providerLabel,
       });
+      if (WELCOME_BONUS_CREDITS > 0) {
+        await CreditTransaction.create({
+          user: user._id,
+          type: "welcome_bonus",
+          amount: WELCOME_BONUS_CREDITS,
+          balanceAfter: WELCOME_BONUS_CREDITS,
+          description: `Welcome bonus — ${WELCOME_BONUS_CREDITS} free credits on account creation`,
+        }).catch(() => {});
+      }
       logRegistration(user, providerLabel);
       if (email && isZohoEmailConfigured()) {
         sendZohoEmail({
@@ -562,6 +590,7 @@ exports.firebaseLogin = async (req, res) => {
             `Hi ${displayName},`,
             "",
             `Your Investor Ally account (${safeNewRole}) has been created successfully via ${providerLabel === "google" ? "Google" : "Firebase"}.`,
+            `We added ${WELCOME_BONUS_CREDITS} free welcome credits to your wallet so you can unlock profiles and start connecting right away.`,
             "Start exploring verified startups, investors, courses, upcoming events, and 1-on-1 expert consultants.",
           ].join("\n"),
           link: "https://www.investorally.cv",

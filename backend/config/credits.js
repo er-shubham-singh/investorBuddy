@@ -1,5 +1,13 @@
 // Single source of truth for Role-Based Pricing, Credit Packs (₹ INR) & Tiered Contact Costs
 
+const WELCOME_BONUS_CREDITS = 60;
+
+const PROFILE_VIEW_COSTS = {
+  top: 5, // Top-tier card detail view (one-time unlock per card)
+  mid: 3, // Mid-tier card detail view (one-time unlock per card)
+  low: 2, // Entry-tier card detail view (one-time unlock per card)
+};
+
 const CREDIT_COSTS = {
   top: 10, // Top-tier contacts (Institutional VCs, PE, Family Offices, Senior Advisors)
   mid: 5, // Mid-tier contacts (Micro VCs, Syndicates, Super Angels, Accelerators)
@@ -347,11 +355,24 @@ function getRoleGroupForRole(role) {
   return "startup";
 }
 
+function getViewUnlockCost(recipientType, doc) {
+  const tierInfo = getCreditTierForRecipient(recipientType, doc);
+  const cost = Number(PROFILE_VIEW_COSTS[tierInfo.tier] || PROFILE_VIEW_COSTS.low);
+  return {
+    tier: tierInfo.tier,
+    tierLabel: tierInfo.tierLabel,
+    viewCost: cost,
+  };
+}
+
 module.exports = {
+  WELCOME_BONUS_CREDITS,
+  PROFILE_VIEW_COSTS,
   CREDIT_COSTS,
   CREDIT_TIERS,
   CREDIT_PLANS,
   getCreditTierForRecipient,
+  getViewUnlockCost,
   getAllPlans,
   getPlanById,
   getRoleGroupForRole,

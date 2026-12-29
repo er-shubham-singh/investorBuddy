@@ -7,15 +7,19 @@ const Investor = require("../models/Investor");
 const Founder = require("../models/Founder");
 const Cofounder = require("../models/Cofounder");
 const Consultant = require("../models/Consultant");
+const Project = require("../models/Project");
 const Coupon = require("../models/Coupon");
 const CreditTransaction = require("../models/CreditTransaction");
 const DirectMessage = require("../models/DirectMessage");
 const { evaluateCoupon } = require("./coupon.controller");
 const {
+  WELCOME_BONUS_CREDITS,
+  PROFILE_VIEW_COSTS,
   CREDIT_COSTS,
   CREDIT_TIERS,
   CREDIT_PLANS,
   getCreditTierForRecipient,
+  getViewUnlockCost,
   getPlanById,
   getRoleGroupForRole,
 } = require("../config/credits");
@@ -174,6 +178,8 @@ exports.getPlans = async (req, res) => {
     data: {
       plansByRole: CREDIT_PLANS,
       costs: CREDIT_COSTS,
+      profileViewCosts: PROFILE_VIEW_COSTS,
+      welcomeBonusCredits: WELCOME_BONUS_CREDITS,
       tiers: CREDIT_TIERS,
       testMode: /^rzp_test_/i.test(keyId),
     },
@@ -484,6 +490,176 @@ async function isEmailUnlockedForRecipient(userId, target) {
   });
   return Boolean(txHit);
 }
+
+async function resolveViewTarget(recipientType, recipientId) {
+  const cleanType = String(recipientType || "").trim().toLowerCase();
+  const cleanId = String(recipientId || "").trim();
+  if (!cleanId || !mongoose.Types.ObjectId.isValid(cleanId)) return null;
+
+  if (cleanType === "startup" || cleanType === "project") {
+    const doc = await Project.findById(cleanId).select("name createdBy isFeatured").lean();
+    if (!doc) return null;
+    const costInfo = getViewUnlockCost("startup", doc);
+    return {
+      type: "startup",
+      refId: String(doc._id),
+      ownerUserId: doc.createdBy ? String(doc.createdBy) : null,
+      name: doc.name || "Startup",
+      targetKey: `startup:${String(doc._id)}`,
+      ...costInfo,
+    };
+  }
+
+  const target = await resolveRecipient(cleanType, cleanId);
+  if (!target) return null;
+  const costInfo = getViewUnlockCost(target.type, target);
+  return {
+    type: target.type,
+    refId: target.refId,
+    ownerUserId: target.userId ? String(target.userId) : null,
+    name: target.name || "Profile",
+    targetKey: `${target.type}:${String(target.refId)}`,
+    ...costInfo,
+  };
+}
+
+exports.getViewStatus = async (req, res) => {
+  const target = await resolveViewTarget(req.query.recipientType, req.query.recipientId);
+  if (!target) {
+    return res.json({
+      success: true,
+      data: {
+        unlocked: false,
+        cost: PROFILE_VIEW_COSTS.low,
+        tierLabel: "Entry Tier",
+        name: "",
+      },
+    });
+  }
+  const isAdmin = req.user.role === "admin";
+  const isOwner = Boolean(target.ownerUserId && String(req.user._id) === target.ownerUserId);
+  if (isAdmin || isOwner) {
+    return res.json({
+      success: true,
+      data: {
+        unlocked: true,
+        isAdmin,
+        isOwner,
+        cost: 0,
+        tierLabel: target.tierLabel,
+        name: target.name,
+        targetKey: target.targetKey,
+      },
+    });
+  }
+  const existing = await CreditTransaction.exists({
+    user: req.user._id,
+    type: "profile_view",
+    "meta.targetKey": target.targetKey,
+  });
+  return res.json({
+    success: true,
+    data: {
+      unlocked: Boolean(existing),
+      isAdmin: false,
+      isOwner: false,
+      cost: existing ? 0 : target.viewCost,
+      tierLabel: target.tierLabel,
+      name: target.name,
+      targetKey: target.targetKey,
+    },
+  });
+};
+
+exports.unlockProfileView = async (req, res) => {
+  const { recipientType, recipientId } = req.body || {};
+  const target = await resolveViewTarget(recipientType, recipientId);
+  if (!target) {
+    return res.status(404).json({ success: false, message: "Profile not found." });
+  }
+
+  const isAdmin = req.user.role === "admin";
+  const isOwner = Boolean(target.ownerUserId && String(req.user._id) === target.ownerUserId);
+  if (isAdmin || isOwner) {
+    return res.json({
+      success: true,
+      data: {
+        unlocked: true,
+        alreadyUnlocked: true,
+        creditsUsed: 0,
+        creditBalance: Number(req.user.creditBalance || 0),
+        name: target.name,
+        targetKey: target.targetKey,
+      },
+    });
+  }
+
+  const existing = await CreditTransaction.exists({
+    user: req.user._id,
+    type: "profile_view",
+    "meta.targetKey": target.targetKey,
+  });
+  if (existing) {
+    const fresh = await User.findById(req.user._id).select("creditBalance").lean();
+    return res.json({
+      success: true,
+      data: {
+        unlocked: true,
+        alreadyUnlocked: true,
+        creditsUsed: 0,
+        creditBalance: Number(fresh?.creditBalance || 0),
+        name: target.name,
+        targetKey: target.targetKey,
+      },
+    });
+  }
+
+  const cost = Number(target.viewCost || PROFILE_VIEW_COSTS.low);
+  const updatedUser = await User.findOneAndUpdate(
+    { _id: req.user._id, creditBalance: { $gte: cost } },
+    { $inc: { creditBalance: -cost } },
+    { returnDocument: "after" },
+  );
+
+  if (!updatedUser) {
+    const fresh = await User.findById(req.user._id).select("creditBalance").lean();
+    return res.status(402).json({
+      success: false,
+      code: "LOW_CREDITS",
+      required: cost,
+      balance: Number(fresh?.creditBalance || 0),
+      message: `Viewing ${target.name} requires ${cost} credits once (future views are free). Add credits to continue.`,
+    });
+  }
+
+  await CreditTransaction.create({
+    user: req.user._id,
+    type: "profile_view",
+    amount: -cost,
+    balanceAfter: updatedUser.creditBalance,
+    description: `Unlocked full details: ${target.name} (${target.type})`,
+    meta: {
+      targetKey: target.targetKey,
+      recipientType: target.type,
+      recipientRefId: target.refId,
+    },
+  });
+
+  emitWalletUpdate(updatedUser);
+
+  return res.json({
+    success: true,
+    message: `Unlocked ${target.name} (-${cost} credits · free to view again)`,
+    data: {
+      unlocked: true,
+      alreadyUnlocked: false,
+      creditsUsed: cost,
+      creditBalance: Number(updatedUser.creditBalance || 0),
+      name: target.name,
+      targetKey: target.targetKey,
+    },
+  });
+};
 
 exports.getUnlockStatus = async (req, res) => {
   if (req.user.role === "admin") {
