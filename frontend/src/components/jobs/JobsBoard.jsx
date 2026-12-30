@@ -24,6 +24,10 @@ import {
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import JobCardCompact from "@/components/jobs/JobCardCompact";
+import StructuredCandidateFields, {
+  makeBlankEducation,
+  makeBlankExperience,
+} from "@/components/jobs/StructuredCandidateFields";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
@@ -66,11 +70,12 @@ export default function JobsBoard() {
     name: "",
     email: "",
     phone: "",
-    degree: "",
-    college: "",
-    designation: "",
-    currentCompany: "",
-    experience: "",
+    experienceType: "fresher",
+    totalExperienceYears: "",
+    totalExperienceMonths: "",
+    workExperiences: [makeBlankExperience()],
+    educations: [makeBlankEducation()],
+    certifications: [],
     location: "",
     noticePeriod: "Immediate",
     currentCtc: "",
@@ -588,37 +593,6 @@ export default function JobsBoard() {
                   placeholder="City / Location"
                   className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
                 />
-                <input
-                  required
-                  value={formState.degree}
-                  onChange={(e) => setFormState({ ...formState, degree: e.target.value })}
-                  placeholder="Highest Degree (e.g., B.Tech CSE, MBA) *"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                />
-                <input
-                  value={formState.college}
-                  onChange={(e) => setFormState({ ...formState, college: e.target.value })}
-                  placeholder="College / University"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                />
-                <input
-                  value={formState.designation}
-                  onChange={(e) => setFormState({ ...formState, designation: e.target.value })}
-                  placeholder="Current Designation (e.g., SDE-1, Fresher)"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                />
-                <input
-                  value={formState.currentCompany}
-                  onChange={(e) => setFormState({ ...formState, currentCompany: e.target.value })}
-                  placeholder="Current Company"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                />
-                <input
-                  value={formState.experience}
-                  onChange={(e) => setFormState({ ...formState, experience: e.target.value })}
-                  placeholder="Total Experience (e.g., 2 years)"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                />
                 <select
                   value={formState.noticePeriod}
                   onChange={(e) => setFormState({ ...formState, noticePeriod: e.target.value })}
@@ -638,9 +612,11 @@ export default function JobsBoard() {
                   value={formState.expectedCtc}
                   onChange={(e) => setFormState({ ...formState, expectedCtc: e.target.value })}
                   placeholder="Expected CTC (₹)"
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744] sm:col-span-2"
+                  className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
                 />
               </div>
+
+              <StructuredCandidateFields formState={formState} setFormState={setFormState} />
 
               {/* Resume Upload Box (PDF / DOC / DOCX) + URL Fallback */}
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">

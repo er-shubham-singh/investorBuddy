@@ -273,6 +273,12 @@ exports.applyToJob = async (req, res) => {
     location,
     skills,
     experience,
+    experienceType,
+    totalExperienceYears,
+    totalExperienceMonths,
+    workExperiences,
+    educations,
+    certifications,
     currentCtc,
     expectedCtc,
     noticePeriod,
@@ -312,6 +318,54 @@ exports.applyToJob = async (req, res) => {
     }
   }
 
+  const cleanExpType = experienceType === "experienced" ? "experienced" : "fresher";
+  const expYears = Math.min(Math.max(Number(totalExperienceYears || 0) || 0, 0), 60);
+  const expMonths = Math.min(Math.max(Number(totalExperienceMonths || 0) || 0, 0), 11);
+
+  const cleanWorkExps = (Array.isArray(workExperiences) ? workExperiences : [])
+    .map((w) => ({
+      companyName: String(w?.companyName || "").trim(),
+      designation: String(w?.designation || "").trim(),
+      startDate: String(w?.startDate || "").trim(),
+      endDate: w?.currentlyWorking ? "" : String(w?.endDate || "").trim(),
+      currentlyWorking: Boolean(w?.currentlyWorking),
+      description: String(w?.description || "").trim().slice(0, 1000),
+    }))
+    .filter((w) => w.companyName || w.designation);
+
+  const cleanEducations = (Array.isArray(educations) ? educations : [])
+    .map((ed) => ({
+      collegeName: String(ed?.collegeName || "").trim(),
+      degree: String(ed?.degree || "").trim(),
+      duration: String(ed?.duration || "").trim(),
+      status: ed?.status === "pursuing" ? "pursuing" : "completed",
+    }))
+    .filter((ed) => ed.collegeName || ed.degree);
+
+  const cleanCertifications = (Array.isArray(certifications) ? certifications : [])
+    .map((ct) => ({
+      name: String(ct?.name || "").trim(),
+      issuer: String(ct?.issuer || "").trim(),
+      date: String(ct?.date || "").trim(),
+      credentialUrl: String(ct?.credentialUrl || "").trim(),
+    }))
+    .filter((ct) => ct.name);
+
+  // Auto-populate summary fields for compatibility with existing search, cards & filters
+  let summaryExperience = String(experience || "").trim();
+  if (!summaryExperience) {
+    if (cleanExpType === "experienced") {
+      const parts = [];
+      if (expYears > 0) parts.push(`${expYears} yr${expYears === 1 ? "" : "s"}`);
+      if (expMonths > 0) parts.push(`${expMonths} mo${expMonths === 1 ? "" : "s"}`);
+      summaryExperience = parts.join(" ") || "Experienced";
+    } else {
+      summaryExperience = "Fresher";
+    }
+  }
+  const primaryEdu = cleanEducations[0] || {};
+  const primaryWork = cleanWorkExps[0] || {};
+
   const application = await JobApplication.create({
     job: jobDoc?._id || null,
     applicantUser: req.user?._id || null,
@@ -321,13 +375,19 @@ exports.applyToJob = async (req, res) => {
     name: cleanName,
     email: cleanEmail,
     phone: String(phone || "").trim(),
-    degree: String(degree || "").trim(),
-    college: String(college || "").trim(),
-    designation: String(designation || "").trim(),
-    currentCompany: String(currentCompany || "").trim(),
+    experienceType: cleanExpType,
+    totalExperienceYears: cleanExpType === "experienced" ? expYears : 0,
+    totalExperienceMonths: cleanExpType === "experienced" ? expMonths : 0,
+    workExperiences: cleanExpType === "experienced" ? cleanWorkExps : [],
+    educations: cleanEducations,
+    certifications: cleanCertifications,
+    degree: String(degree || primaryEdu.degree || "").trim(),
+    college: String(college || primaryEdu.collegeName || "").trim(),
+    designation: String(designation || primaryWork.designation || (cleanExpType === "fresher" ? "Fresher" : "")).trim(),
+    currentCompany: String(currentCompany || primaryWork.companyName || "").trim(),
     location: String(location || "").trim(),
     skills: parseSkills(skills),
-    experience: String(experience || "").trim(),
+    experience: summaryExperience,
     currentCtc: String(currentCtc || "").trim(),
     expectedCtc: String(expectedCtc || "").trim(),
     noticePeriod: String(noticePeriod || "").trim(),
@@ -735,6 +795,12 @@ exports.adminListApplications = async (req, res) => {
       { skills: rx },
       { currentRound: rx },
       { interviewerName: rx },
+      { "workExperiences.companyName": rx },
+      { "workExperiences.designation": rx },
+      { "educations.degree": rx },
+      { "educations.collegeName": rx },
+      { "certifications.name": rx },
+      { "certifications.issuer": rx },
     ];
   }
 

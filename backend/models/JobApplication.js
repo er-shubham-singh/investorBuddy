@@ -27,6 +27,38 @@ const stageHistorySchema = new mongoose.Schema(
   { _id: false },
 );
 
+const workExperienceSchema = new mongoose.Schema(
+  {
+    companyName: { type: String, trim: true, default: "" },
+    designation: { type: String, trim: true, default: "" },
+    startDate: { type: String, trim: true, default: "" },
+    endDate: { type: String, trim: true, default: "" },
+    currentlyWorking: { type: Boolean, default: false },
+    description: { type: String, trim: true, maxlength: 1000, default: "" },
+  },
+  { _id: false },
+);
+
+const educationSchema = new mongoose.Schema(
+  {
+    collegeName: { type: String, trim: true, default: "" },
+    degree: { type: String, trim: true, default: "" },
+    duration: { type: String, trim: true, default: "" },
+    status: { type: String, enum: ["completed", "pursuing"], default: "completed" },
+  },
+  { _id: false },
+);
+
+const certificationSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true, default: "" },
+    issuer: { type: String, trim: true, default: "" },
+    date: { type: String, trim: true, default: "" },
+    credentialUrl: { type: String, trim: true, default: "" },
+  },
+  { _id: false },
+);
+
 const jobApplicationSchema = new mongoose.Schema(
   {
     job: { type: mongoose.Schema.Types.ObjectId, ref: "CmsItem", default: null, index: true },
@@ -37,6 +69,17 @@ const jobApplicationSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
     phone: { type: String, trim: true, default: "" },
+    experienceType: {
+      type: String,
+      enum: ["fresher", "experienced"],
+      default: "fresher",
+      index: true,
+    },
+    totalExperienceYears: { type: Number, min: 0, max: 60, default: 0 },
+    totalExperienceMonths: { type: Number, min: 0, max: 11, default: 0 },
+    workExperiences: { type: [workExperienceSchema], default: [] },
+    educations: { type: [educationSchema], default: [] },
+    certifications: { type: [certificationSchema], default: [] },
     degree: { type: String, trim: true, default: "", index: true },
     college: { type: String, trim: true, default: "" },
     designation: { type: String, trim: true, default: "", index: true },

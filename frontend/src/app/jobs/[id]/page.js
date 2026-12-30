@@ -22,6 +22,10 @@ import {
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
+import StructuredCandidateFields, {
+  makeBlankEducation,
+  makeBlankExperience,
+} from "@/components/jobs/StructuredCandidateFields";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
@@ -41,11 +45,12 @@ export default function JobDetailPage() {
     name: "",
     email: "",
     phone: "",
-    degree: "",
-    college: "",
-    designation: "",
-    currentCompany: "",
-    experience: "",
+    experienceType: "fresher",
+    totalExperienceYears: "",
+    totalExperienceMonths: "",
+    workExperiences: [makeBlankExperience()],
+    educations: [makeBlankEducation()],
+    certifications: [],
     location: "",
     noticePeriod: "Immediate",
     currentCtc: "",
@@ -374,37 +379,6 @@ export default function JobDetailPage() {
                         className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                       <input
-                        required
-                        value={formState.degree}
-                        onChange={(e) => setFormState({ ...formState, degree: e.target.value })}
-                        placeholder="Highest Degree *"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                      />
-                      <input
-                        value={formState.college}
-                        onChange={(e) => setFormState({ ...formState, college: e.target.value })}
-                        placeholder="College / University"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                      />
-                      <input
-                        value={formState.designation}
-                        onChange={(e) => setFormState({ ...formState, designation: e.target.value })}
-                        placeholder="Current Designation"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                      />
-                      <input
-                        value={formState.currentCompany}
-                        onChange={(e) => setFormState({ ...formState, currentCompany: e.target.value })}
-                        placeholder="Current Company"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                      />
-                      <input
-                        value={formState.experience}
-                        onChange={(e) => setFormState({ ...formState, experience: e.target.value })}
-                        placeholder="Experience (e.g., 2 yrs)"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
-                      />
-                      <input
                         value={formState.location}
                         onChange={(e) => setFormState({ ...formState, location: e.target.value })}
                         placeholder="City / Location"
@@ -420,12 +394,20 @@ export default function JobDetailPage() {
                         ))}
                       </select>
                       <input
+                        value={formState.currentCtc}
+                        onChange={(e) => setFormState({ ...formState, currentCtc: e.target.value })}
+                        placeholder="Current CTC (₹)"
+                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                      />
+                      <input
                         value={formState.expectedCtc}
                         onChange={(e) => setFormState({ ...formState, expectedCtc: e.target.value })}
                         placeholder="Expected CTC (₹)"
                         className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                     </div>
+
+                    <StructuredCandidateFields formState={formState} setFormState={setFormState} />
 
                     {/* Resume Upload */}
                     <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3">

@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
+import CandidateBackgroundSummary from "@/components/jobs/CandidateBackgroundSummary";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 import {
@@ -1750,6 +1751,10 @@ export default function AdminJobsPage() {
                   )}
                 </div>
               )}
+
+              <div className="mt-4">
+                <CandidateBackgroundSummary application={activeCandidate} />
+              </div>
 
               {activeCandidate.coverLetter && (
                 <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">

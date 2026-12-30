@@ -6,7 +6,6 @@ import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Briefcase,
-  Building2,
   CalendarDays,
   Download,
   ExternalLink,
@@ -23,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
+import CandidateBackgroundSummary from "@/components/jobs/CandidateBackgroundSummary";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL } from "@/lib/config";
 import {
@@ -334,31 +334,10 @@ export default function AdminApplicantDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
         {/* Left: All Filled Application Details + History */}
         <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-4 text-sm font-bold text-slate-950">All Applied Details</h2>
-            <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Highest Degree</p>
-                <p className="mt-1 font-bold text-slate-900">{application.degree || "—"}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">College / University</p>
-                <p className="mt-1 font-bold text-slate-900">{application.college || "—"}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Current Designation</p>
-                <p className="mt-1 font-bold text-slate-900">{application.designation || "—"}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Current Company</p>
-                <p className="mt-1 inline-flex items-center gap-1 font-bold text-slate-900">
-                  <Building2 size={12} className="text-slate-400" /> {application.currentCompany || "—"}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Total Experience</p>
-                <p className="mt-1 font-bold text-slate-900">{application.experience || "—"}</p>
-              </div>
+          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-sm font-bold text-slate-950">All Applied Details</h2>
+
+            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
               <div className="rounded-xl bg-slate-50 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Notice Period</p>
                 <p className="mt-1 font-bold text-slate-900">{application.noticePeriod || "—"}</p>
@@ -372,6 +351,8 @@ export default function AdminApplicantDetailPage() {
                 <p className="mt-1 font-bold text-emerald-900">{application.expectedCtc || "—"}</p>
               </div>
             </div>
+
+            <CandidateBackgroundSummary application={application} />
 
             {application.skills?.length > 0 && (
               <div className="mt-4">
