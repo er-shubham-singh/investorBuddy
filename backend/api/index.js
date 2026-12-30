@@ -7,6 +7,7 @@ const { seed } = require("../seeds/seed");
 let seededChecked = false;
 
 module.exports = async (req, res) => {
+  await env.loadEnvironment();
   await connectDB(env.mongoUri);
   if (!seededChecked) {
     seededChecked = true;

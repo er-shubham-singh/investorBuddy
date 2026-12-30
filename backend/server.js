@@ -14,6 +14,7 @@ initSocketServer(server);
 
 async function start() {
   try {
+    await env.loadEnvironment();
     await connectDB(env.mongoUri);
     if (env.nodeEnv !== "test") {
       const hasDemoInvestor = await User.exists({ email: "nisha@investorsbuddy.com" });

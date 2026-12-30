@@ -7,7 +7,7 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "build": "node --check server.js && node --check app.js",
-    "postbuild": "chmod +x ./bin/postbuild.sh && ./bin/postbuild.sh",
+    "postbuild": "bash ./bin/postbuild.sh",
     "seed": "node seeds/seed.js",
     "test": "node --test"
   },
@@ -19,6 +19,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-ssm": "^3.1198.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.12.0",
     "cookie-parser": "^1.4.7",

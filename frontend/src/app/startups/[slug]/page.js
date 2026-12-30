@@ -5,8 +5,9 @@ import PublicFooter from "@/components/layout/PublicFooter";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import ExpressInterestModal from "@/components/projects/ExpressInterestModal";
-import CreditOutreachButtons from "@/components/credits/CreditOutreachButtons";
+import StartupActionsMenu from "@/components/projects/StartupActionsMenu";
 import CardViewGate from "@/components/credits/CardViewGate";
+import ExpandableText from "@/components/ui/ExpandableText";
 import { API_URL } from "@/lib/config";
 import {
   formatBidderCount,
@@ -129,24 +130,27 @@ export default async function ProjectDetail({ params }) {
           className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/12 blur-3xl"
         />
 
-        <div className="relative mx-auto max-w-7xl px-5 pb-10 pt-6 md:px-8 md:pb-12 md:pt-8">
+        <div className="relative mx-auto max-w-7xl px-4 pb-7 pt-5 sm:px-5 md:px-8 md:pb-12 md:pt-8">
           {/* Top Breadcrumb Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <nav className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
               <Link
                 href="/startups"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"
               >
-                ← All Projects
+                ← <span className="hidden sm:inline">All Projects</span>
+                <span className="sm:hidden">Back</span>
               </Link>
               <span className="text-slate-300">/</span>
               <span className="truncate font-semibold text-slate-900">{project.name}</span>
             </nav>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {project.isVerified && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  <TiltIcon iconName="BadgeCheck" size={14} /> Verified Listing
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:px-3 sm:text-xs">
+                  <TiltIcon iconName="BadgeCheck" size={13} />
+                  <span className="hidden sm:inline">Verified Listing</span>
+                  <span className="sm:hidden">Verified</span>
                 </span>
               )}
               {websiteHref && (
@@ -154,7 +158,7 @@ export default async function ProjectDetail({ params }) {
                   href={websiteHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                  className="hidden items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3.5 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 sm:inline-flex"
                 >
                   {project.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
                   <TiltIcon iconName="ExternalLink" size={12} />
@@ -164,26 +168,26 @@ export default async function ProjectDetail({ params }) {
           </div>
 
           {/* 2-Column Hero */}
-          <div className="mt-7 grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+          <div className="mt-5 grid items-center gap-6 sm:mt-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
             {/* Left Identity Column */}
-            <div>
-              {/* Status Badges */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${getStageBadgeStyle(stageLabel)}`}>
-                  <TiltIcon iconName="Layers" size={12} /> {stageLabel}
+            <div className="min-w-0">
+              {/* Status Badges (compact on mobile, hide extra Bid Type pill below sm) */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:px-3 sm:py-1 sm:text-xs ${getStageBadgeStyle(stageLabel)}`}>
+                  <TiltIcon iconName="Layers" size={11} /> {stageLabel}
                 </span>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}>
-                  <span className={`h-2 w-2 rounded-full ${statusMeta.dotClass}`} />
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:px-3 sm:py-1 sm:text-xs ${statusMeta.badgeClass}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${statusMeta.dotClass}`} />
                   {statusMeta.label}
                 </span>
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+                <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 sm:inline-flex">
                   {bidType}
                 </span>
               </div>
 
               {/* Crest + Title */}
-              <div className="mt-5 flex items-center gap-4">
-                <div className="icon-3d-orb flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-2xl font-bold text-emerald-300 shadow-lg">
+              <div className="mt-4 flex items-center gap-3.5 sm:mt-5 sm:gap-4">
+                <div className="icon-3d-orb flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xl font-bold text-emerald-300 shadow-lg sm:h-16 sm:w-16 sm:rounded-2xl sm:text-2xl">
                   {project.coverImage ? (
                     <img src={project.coverImage} alt={project.name} className="h-full w-full object-cover" />
                   ) : (
@@ -191,86 +195,68 @@ export default async function ProjectDetail({ params }) {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-[42px] lg:leading-[1.1]">
+                  <h1 className="break-words text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-[42px] lg:leading-[1.1]">
                     {project.name}
                   </h1>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-slate-500">
                     {project.industry && <span>{project.industry}</span>}
                     {project.location && (
                       <span className="inline-flex items-center gap-1">
                         <TiltIcon iconName="MapPin" size={12} /> {project.location}
                       </span>
                     )}
-                    {project.foundedYear && <span>Est. {project.foundedYear}</span>}
+                    {project.foundedYear && <span className="hidden sm:inline">Est. {project.foundedYear}</span>}
                   </div>
                 </div>
               </div>
 
-              {/* Subtitle / Pitch */}
+              {/* Subtitle / Pitch (collapsed on mobile with View more) */}
               {heroSubtitle && (
-                <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-                  {heroSubtitle}
-                </p>
+                <ExpandableText
+                  text={heroSubtitle}
+                  mobileLines={3}
+                  minChars={120}
+                  className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:mt-5 sm:text-lg sm:leading-7"
+                />
               )}
 
-              {/* Tags */}
+              {/* Tags (show max 2 on mobile to keep screen clean, all on desktop) */}
               {tags.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {tags.map((tag) => (
+                <div className="mt-3.5 flex flex-wrap items-center gap-1.5 sm:mt-4 sm:gap-2">
+                  {tags.map((tag, idx) => (
                     <span
                       key={tag}
-                      className="rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1 text-xs font-semibold text-emerald-800"
+                      className={`rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 sm:px-3 sm:py-1 sm:text-xs ${
+                        idx >= 2 ? "hidden sm:inline-flex" : "inline-flex"
+                      }`}
                     >
                       #{tag}
                     </span>
                   ))}
+                  {tags.length > 2 && (
+                    <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 sm:hidden">
+                      +{tags.length - 2} more
+                    </span>
+                  )}
                 </div>
               )}
 
-              {/* Hero Action Buttons */}
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                {websiteHref && (
-                  <a
-                    href={websiteHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5"
-                  >
-                    Visit Live Website <TiltIcon iconName="ExternalLink" size={15} />
-                  </a>
-                )}
-                {pitchDeckHref && (
-                  <a
-                    href={pitchDeckHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50/40"
-                  >
-                    <TiltIcon iconName="FileText" size={15} className="text-indigo-600" /> View Pitch Deck
-                  </a>
-                )}
-                <a
-                  href="#bidding"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-                >
-                  <TiltIcon iconName="Users" size={15} className="text-emerald-600" /> {formatBidderCount(bidCount)}
-                </a>
-                {project.ownerUserId && (project.ownerCanChat || project.ownerHasEmail) && (
-                  <CreditOutreachButtons
-                    recipientType="user"
-                    recipientId={project.ownerUserId}
-                    recipientName={project.ownerName || project.name}
-                    canChat={Boolean(project.ownerCanChat)}
-                    hasEmail={Boolean(project.ownerHasEmail)}
-                    compact={false}
-                  />
-                )}
-              </div>
+              {/* Hero Action Buttons (Dropdown on mobile, inline row on desktop) */}
+              <StartupActionsMenu
+                projectName={project.name}
+                websiteHref={websiteHref}
+                pitchDeckHref={pitchDeckHref}
+                bidCount={bidCount}
+                ownerUserId={project.ownerUserId || ""}
+                ownerName={project.ownerName || project.name}
+                ownerCanChat={Boolean(project.ownerCanChat)}
+                ownerHasEmail={Boolean(project.ownerHasEmail)}
+              />
             </div>
 
             {/* Right Showcase Frame */}
             <div className="relative">
-              <div className="vuronix-surface relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 shadow-2xl shadow-indigo-950/15">
+              <div className="vuronix-surface relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 shadow-xl shadow-indigo-950/15 sm:rounded-3xl sm:shadow-2xl">
                 {project.coverImage ? (
                   <img
                     src={project.coverImage}
@@ -308,51 +294,51 @@ export default async function ProjectDetail({ params }) {
             </div>
           </div>
 
-          {/* 4-Card Executive KPI Strip */}
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          {/* 4-Card Executive KPI Strip (compact 2x2 grid on mobile) */}
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-3 lg:grid-cols-4">
+            <TiltCard3D intensity={5} lift={-3} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:rounded-2xl sm:p-4">
               <div className="card-3d-depth flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Bidders</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-950">{bidCount}</p>
-                  <p className="text-[11px] text-slate-500">{bidCount === 1 ? "investor participating" : "investors participating"}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">Total Bidders</p>
+                  <p className="mt-0.5 text-lg font-bold text-slate-950 sm:mt-1 sm:text-2xl">{bidCount}</p>
+                  <p className="hidden text-[11px] text-slate-500 sm:block">{bidCount === 1 ? "investor participating" : "investors participating"}</p>
                 </div>
-                <TiltIcon iconName="Users" variant="glass" size={18} className="h-10 w-10 text-indigo-600" />
+                <TiltIcon iconName="Users" variant="glass" size={16} className="hidden h-10 w-10 text-indigo-600 sm:flex" />
               </div>
             </TiltCard3D>
 
-            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <TiltCard3D intensity={5} lift={-3} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:rounded-2xl sm:p-4">
               <div className="card-3d-depth flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Bid Volume</p>
-                  <p className="mt-1 text-2xl font-bold text-emerald-700">{formatCurrency(totalBidAmount)}</p>
-                  <p className="text-[11px] text-slate-500">{bidType} structure</p>
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">Bid Volume</p>
+                  <p className="mt-0.5 truncate text-lg font-bold text-emerald-700 sm:mt-1 sm:text-2xl">{formatCurrency(totalBidAmount)}</p>
+                  <p className="hidden text-[11px] text-slate-500 sm:block">{bidType} structure</p>
                 </div>
-                <TiltIcon iconName="TrendingUp" variant="emerald" size={18} className="h-10 w-10" />
+                <TiltIcon iconName="TrendingUp" variant="emerald" size={16} className="hidden h-10 w-10 sm:flex" />
               </div>
             </TiltCard3D>
 
-            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <TiltCard3D intensity={5} lift={-3} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:rounded-2xl sm:p-4">
               <div className="card-3d-depth flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Raised / Target</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-950">{formatCurrency(project.fundingRaised)}</p>
-                  <p className="text-[11px] text-slate-500">of {formatCurrency(project.fundingRequired)} ({pct}%)</p>
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">Raised / Target</p>
+                  <p className="mt-0.5 truncate text-lg font-bold text-slate-950 sm:mt-1 sm:text-2xl">{formatCurrency(project.fundingRaised)}</p>
+                  <p className="truncate text-[10px] text-slate-500 sm:text-[11px]">of {formatCurrency(project.fundingRequired)} ({pct}%)</p>
                 </div>
-                <TiltIcon iconName="Target" variant="glass" size={18} className="h-10 w-10 text-emerald-700" />
+                <TiltIcon iconName="Target" variant="glass" size={16} className="hidden h-10 w-10 text-emerald-700 sm:flex" />
               </div>
             </TiltCard3D>
 
-            <TiltCard3D intensity={5} lift={-3} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <TiltCard3D intensity={5} lift={-3} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:rounded-2xl sm:p-4">
               <div className="card-3d-depth flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Min. Bid Amount</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-950">{formatCurrency(minBidAmount)}</p>
-                  <p className="text-[11px] text-slate-500">
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">Min. Bid</p>
+                  <p className="mt-0.5 truncate text-lg font-bold text-slate-950 sm:mt-1 sm:text-2xl">{formatCurrency(minBidAmount)}</p>
+                  <p className="truncate text-[10px] text-slate-500 sm:text-[11px]">
                     {project.valuation ? `Cap ${formatCurrency(project.valuation)}` : "Open valuation"}
                   </p>
                 </div>
-                <TiltIcon iconName="CircleDollarSign" variant="orb" size={18} className="h-10 w-10 text-emerald-300" />
+                <TiltIcon iconName="CircleDollarSign" variant="orb" size={16} className="hidden h-10 w-10 text-emerald-300 sm:flex" />
               </div>
             </TiltCard3D>
           </div>
@@ -361,12 +347,12 @@ export default async function ProjectDetail({ params }) {
 
       {/* Sticky Section Anchor Bar */}
       <div className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-5 py-3 md:px-8">
+        <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2.5 sm:gap-2 sm:px-5 sm:py-3 md:px-8">
           {sectionLinks.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="shrink-0 rounded-full border border-transparent px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+              className="shrink-0 rounded-full border border-slate-200/80 bg-slate-50/70 px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 sm:border-transparent sm:bg-transparent sm:px-3.5 sm:py-1.5 sm:text-xs"
             >
               {item.label}
             </a>
@@ -375,25 +361,30 @@ export default async function ProjectDetail({ params }) {
       </div>
 
       {/* Main Content + Sticky Deal Room Sidebar */}
-      <section className="mx-auto grid max-w-7xl gap-8 px-5 py-10 md:px-8 lg:grid-cols-[1fr_380px] lg:gap-10 lg:py-12">
-        <div className="min-w-0 space-y-8">
+      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:gap-8 sm:px-5 sm:py-10 md:px-8 lg:grid-cols-[1fr_380px] lg:gap-10 lg:py-12">
+        <div className="min-w-0 space-y-5 sm:space-y-8">
           {/* Executive Summary */}
           <div
             id="overview"
-            className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs md:p-8"
+            className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:rounded-3xl sm:p-6 md:p-8"
           >
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 sm:text-xs">
               <TiltIcon iconName="FileText" size={13} /> Executive Summary
             </p>
-            <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
               About {project.name}
             </h2>
-            <p className="mt-4 max-w-[70ch] whitespace-pre-line text-[15px] leading-7 text-slate-600">
-              {project.fullDescription ||
+            <ExpandableText
+              text={
+                project.fullDescription ||
                 project.shortDescription ||
                 project.tagline ||
-                `${project.name} is an active ${stageLabel} opportunity in ${project.industry || "technology"} open for investor bids on Investor Ally.`}
-            </p>
+                `${project.name} is an active ${stageLabel} opportunity in ${project.industry || "technology"} open for investor bids on Investor Ally.`
+              }
+              mobileLines={4}
+              minChars={180}
+              className="mt-3 max-w-[70ch] text-sm leading-6 text-slate-600 sm:mt-4 sm:text-[15px] sm:leading-7"
+            />
           </div>
 
           {/* Investor Bidding Orderbook */}
@@ -518,32 +509,43 @@ export default async function ProjectDetail({ params }) {
               </div>
 
               {(project.problemStatement || project.proposedSolution) && (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3.5 sm:gap-4 md:grid-cols-2">
                   {project.problemStatement && (
-                    <div className="rounded-3xl border border-rose-200/70 bg-white p-6 shadow-xs">
+                    <div className="rounded-2xl border border-rose-200/70 bg-white p-5 shadow-xs sm:rounded-3xl sm:p-6">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
                         The Problem
                       </span>
-                      <p className="mt-3 text-sm leading-7 text-slate-600">{project.problemStatement}</p>
+                      <ExpandableText
+                        text={project.problemStatement}
+                        mobileLines={3}
+                        minChars={160}
+                        className="mt-3 text-sm leading-6 text-slate-600 sm:leading-7"
+                        buttonClassName="text-rose-700"
+                      />
                     </div>
                   )}
                   {project.proposedSolution && (
-                    <div className="rounded-3xl border border-emerald-200/70 bg-white p-6 shadow-xs">
+                    <div className="rounded-2xl border border-emerald-200/70 bg-white p-5 shadow-xs sm:rounded-3xl sm:p-6">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                         The Solution
                       </span>
-                      <p className="mt-3 text-sm leading-7 text-slate-600">{project.proposedSolution}</p>
+                      <ExpandableText
+                        text={project.proposedSolution}
+                        mobileLines={3}
+                        minChars={160}
+                        className="mt-3 text-sm leading-6 text-slate-600 sm:leading-7"
+                      />
                     </div>
                   )}
                 </div>
               )}
 
               {secondaryMemoCards.length > 0 && (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3.5 sm:gap-4 md:grid-cols-2">
                   {secondaryMemoCards.map((card) => (
                     <div
                       key={card.title}
-                      className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs"
+                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:rounded-3xl sm:p-6"
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
@@ -551,7 +553,12 @@ export default async function ProjectDetail({ params }) {
                         </span>
                         <h3 className="text-base font-semibold text-slate-950">{card.title}</h3>
                       </div>
-                      <p className="mt-3 text-sm leading-7 text-slate-600">{card.text}</p>
+                      <ExpandableText
+                        text={card.text}
+                        mobileLines={3}
+                        minChars={150}
+                        className="mt-3 text-sm leading-6 text-slate-600 sm:leading-7"
+                      />
                     </div>
                   ))}
                 </div>
@@ -646,7 +653,13 @@ export default async function ProjectDetail({ params }) {
                       </span>
                       <p className="mt-1.5 text-lg font-semibold text-white">{project.founder.name}</p>
                       {project.founder.bio && (
-                        <p className="mt-1.5 text-sm leading-6 text-slate-300">{project.founder.bio}</p>
+                        <ExpandableText
+                          text={project.founder.bio}
+                          mobileLines={3}
+                          minChars={140}
+                          className="mt-1.5 text-sm leading-6 text-slate-300"
+                          buttonClassName="text-emerald-300"
+                        />
                       )}
                     </div>
                   </div>
@@ -672,7 +685,12 @@ export default async function ProjectDetail({ params }) {
                           </span>
                           <p className="mt-1.5 font-semibold text-slate-950">{member.name}</p>
                           {member.bio && (
-                            <p className="mt-1 text-xs leading-5 text-slate-600">{member.bio}</p>
+                            <ExpandableText
+                              text={member.bio}
+                              mobileLines={2}
+                              minChars={110}
+                              className="mt-1 text-xs leading-5 text-slate-600"
+                            />
                           )}
                           {(member.email || member.linkedin) && (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2">

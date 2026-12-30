@@ -66,6 +66,8 @@ router.get("/welcome-mail/categories", emailCampaign.getCategories);
 router.get("/welcome-mail/recipients", emailCampaign.listRecipients);
 router.post("/welcome-mail/send", emailCampaign.sendCampaign);
 router.get("/welcome-mail/campaigns", emailCampaign.listCampaigns);
+router.get("/welcome-mail/campaigns/:id", emailCampaign.getCampaignById);
+router.post("/welcome-mail/campaigns/:id/cancel", emailCampaign.cancelCampaign);
 router.get("/welcome-mail/unsubscribed", emailCampaign.listUnsubscribed);
 router.post("/welcome-mail/unsubscribed/remove-from-db", emailCampaign.removeUnsubscribedFromDb);
 

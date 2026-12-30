@@ -45,6 +45,8 @@ export default function AdminWelcomeMailPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, pages: 1 });
   const [selectedMap, setSelectedMap] = useState({}); // { [email]: { email, name, role } }
+  const [selectionMode, setSelectionMode] = useState("manual"); // "manual" | "all"
+  const [batchSkip, setBatchSkip] = useState(0);
 
   // Composer state
   const [subject, setSubject] = useState("Welcome to Investor Ally — Claim Your Profile");
@@ -54,7 +56,7 @@ export default function AdminWelcomeMailPage() {
   const [buttonLabel, setButtonLabel] = useState("Open Dashboard");
   const [useAutoClaimLink, setUseAutoClaimLink] = useState(true);
   const [buttonUrl, setButtonUrl] = useState("https://www.investorally.cv/register");
-  const [maxBatch, setMaxBatch] = useState(50);
+  const [maxBatch, setMaxBatch] = useState(100);
   const [sending, setSending] = useState(false);
   const [lastReport, setLastReport] = useState(null);
   const [showFailedReport, setShowFailedReport] = useState(true);
@@ -113,7 +115,12 @@ export default function AdminWelcomeMailPage() {
     try {
       const r = await fetch(`${API_URL}/admin/welcome-mail/campaigns`, { credentials: "include" });
       if (r.ok) {
-        setCampaigns((await r.json())?.data?.campaigns || []);
+        const list = (await r.json())?.data?.campaigns || [];
+        setCampaigns(list);
+        const running = list.find((c) => c.status === "running" || c.status === "queued");
+        if (running) {
+          setLastReport((prev) => (prev?._id === running._id ? prev : running));
+        }
       }
     } finally {
       setLoadingSecondary(false);
@@ -137,8 +144,42 @@ export default function AdminWelcomeMailPage() {
   useEffect(() => {
     loadOverview();
     loadRecipients("yc_alumni", 1, "", false);
+    loadCampaigns();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Poll live campaign progress every 2.5s while a background send is running
+  useEffect(() => {
+    const campaignId = lastReport?._id;
+    const isRunning = lastReport?.status === "running" || lastReport?.status === "queued";
+    if (!campaignId || !isRunning) return undefined;
+
+    const timer = setInterval(async () => {
+      try {
+        const r = await fetch(`${API_URL}/admin/welcome-mail/campaigns/${campaignId}`, {
+          credentials: "include",
+        });
+        if (!r.ok) return;
+        const fresh = (await r.json())?.data?.campaign;
+        if (fresh) {
+          setLastReport(fresh);
+          if (fresh.status !== "running" && fresh.status !== "queued") {
+            loadOverview();
+            loadCampaigns();
+            toast.success(
+              `Campaign ${fresh.status}: ${fresh.sentCount} sent, ${fresh.failedCount} failed.`,
+              { title: "Campaign Finished" },
+            );
+          }
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 2500);
+
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastReport?._id, lastReport?.status]);
 
   useEffect(() => {
     if (activeTab === "history") loadCampaigns();
@@ -183,7 +224,23 @@ export default function AdminWelcomeMailPage() {
     });
   }
 
+  async function handleCancelCampaign(campaignId) {
+    if (!campaignId) return;
+    try {
+      const r = await fetch(`${API_URL}/admin/welcome-mail/campaigns/${campaignId}/cancel`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await r.json();
+      if (!r.ok) throw new Error(payload.message || "Could not stop campaign.");
+      toast.info(payload.message || "Stopping campaign...");
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
   async function handleSend({ sendToCategory = false } = {}) {
+    const effectiveSendAll = sendToCategory || selectionMode === "all";
     if (!subject.trim() || !body.trim()) {
       toast.error("Please enter both Subject and Email content.");
       return;
@@ -193,13 +250,14 @@ export default function AdminWelcomeMailPage() {
       return;
     }
     const picked = Object.values(selectedMap);
-    if (!sendToCategory && picked.length === 0) {
-      toast.error("Select at least one recipient using checkboxes first.");
+    if (!effectiveSendAll && picked.length === 0) {
+      toast.error("Select at least one recipient using checkboxes (or switch to Select All).");
       return;
     }
-    if (sendToCategory) {
+    if (effectiveSendAll) {
+      const totalLabel = Number(pagination.total || 0).toLocaleString("en-IN");
       const ok = window.confirm(
-        `Send this email to up to ${maxBatch} contacts in "${activeCatObj?.label || selectedCategory}" (unsubscribed contacts are automatically skipped)?`,
+        `Send this email to ALL ${totalLabel} contact(s) in "${activeCatObj?.label || selectedCategory}"?\n\nUnsubscribed contacts are skipped automatically. Large sends run safely in the background with a live progress bar.`,
       );
       if (!ok) return;
     }
@@ -217,9 +275,10 @@ export default function AdminWelcomeMailPage() {
           buttonUrl: useAutoClaimLink ? "" : buttonUrl.trim(),
           useAutoClaimLink,
           category: selectedCategory,
-          selectedRecipients: sendToCategory ? [] : picked,
-          sendToCategory,
-          maxBatch: Number(maxBatch) || 50,
+          selectedRecipients: effectiveSendAll ? [] : picked,
+          sendToCategory: effectiveSendAll,
+          sendAllInCategory: effectiveSendAll,
+          search: search.trim(),
         }),
       });
       const payload = await r.json();
@@ -228,8 +287,12 @@ export default function AdminWelcomeMailPage() {
       const campaign = payload.data?.campaign;
       setLastReport(campaign);
       setShowFailedReport(true);
-      toast.success(payload.message || "Emails processed!", { title: "Campaign Sent" });
-      if (!sendToCategory) setSelectedMap({});
+      toast.success(payload.message || "Emails started!", {
+        title: payload.data?.runningInBackground ? "Sending in Background" : "Campaign Sent",
+      });
+      if (!effectiveSendAll) {
+        setSelectedMap({});
+      }
       loadOverview();
       loadCampaigns();
     } catch (err) {
@@ -376,37 +439,117 @@ export default function AdminWelcomeMailPage() {
       {/* TAB 1: COMPOSE & SEND */}
       {activeTab === "compose" && (
         <div className="space-y-6">
-          {/* Delivery Report Banner (right after sending) */}
+          {/* Delivery Report / Live Progress Banner */}
           {lastReport && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#0a2e24]">
-                  Last Send Report — {lastReport.subject}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setLastReport(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900"
-                >
-                  Dismiss
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-[#0a2e24]">
+                    {lastReport.status === "running" || lastReport.status === "queued"
+                      ? "Sending Live — "
+                      : "Send Report — "}
+                    {lastReport.subject}
+                  </h2>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      lastReport.status === "running" || lastReport.status === "queued"
+                        ? "bg-blue-100 text-blue-800"
+                        : lastReport.status === "cancelled"
+                          ? "bg-amber-100 text-amber-800"
+                          : lastReport.status === "failed"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-emerald-100 text-emerald-800"
+                    }`}
+                  >
+                    {lastReport.status || "completed"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {(lastReport.status === "running" || lastReport.status === "queued") && (
+                    <button
+                      type="button"
+                      onClick={() => handleCancelCampaign(lastReport._id)}
+                      className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                    >
+                      Stop Campaign
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLastReport(null)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  >
+                    Dismiss
+                  </button>
+                </div>
               </div>
+
+              {(lastReport.status === "running" || lastReport.status === "queued") && (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                    <span>
+                      Processed {Number(lastReport.processedCount || 0).toLocaleString("en-IN")} of{" "}
+                      {Number(lastReport.totalTargeted || 0).toLocaleString("en-IN")}
+                    </span>
+                    <span>
+                      {lastReport.totalTargeted > 0
+                        ? Math.round(
+                            ((Number(lastReport.processedCount || 0) +
+                              Number(lastReport.skippedUnsubscribedCount || 0)) /
+                              Number(lastReport.totalTargeted)) *
+                              100,
+                          )
+                        : 0}
+                      %
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-white">
+                    <div
+                      className="h-full rounded-full bg-[#0a2e24] transition-all duration-500"
+                      style={{
+                        width: `${
+                          lastReport.totalTargeted > 0
+                            ? Math.min(
+                                100,
+                                Math.round(
+                                  ((Number(lastReport.processedCount || 0) +
+                                    Number(lastReport.skippedUnsubscribedCount || 0)) /
+                                    Number(lastReport.totalTargeted)) *
+                                    100,
+                                ),
+                              )
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-slate-500">Total Targeted</p>
-                  <p className="mt-0.5 text-lg font-bold text-slate-950">{lastReport.totalTargeted}</p>
+                  <p className="mt-0.5 text-lg font-bold text-slate-950 tabular-nums">
+                    {Number(lastReport.totalTargeted || 0).toLocaleString("en-IN")}
+                  </p>
                 </div>
                 <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-emerald-700">Successfully Sent</p>
-                  <p className="mt-0.5 text-lg font-bold text-emerald-700">{lastReport.sentCount}</p>
+                  <p className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums">
+                    {Number(lastReport.sentCount || 0).toLocaleString("en-IN")}
+                  </p>
                 </div>
                 <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-rose-700">Not Received / Failed</p>
-                  <p className="mt-0.5 text-lg font-bold text-rose-600">{lastReport.failedCount}</p>
+                  <p className="mt-0.5 text-lg font-bold text-rose-600 tabular-nums">
+                    {Number(lastReport.failedCount || 0).toLocaleString("en-IN")}
+                  </p>
                 </div>
                 <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-amber-700">Skipped (Unsubscribed)</p>
-                  <p className="mt-0.5 text-lg font-bold text-amber-700">{lastReport.skippedUnsubscribedCount}</p>
+                  <p className="mt-0.5 text-lg font-bold text-amber-700 tabular-nums">
+                    {Number(lastReport.skippedUnsubscribedCount || 0).toLocaleString("en-IN")}
+                  </p>
                 </div>
               </div>
               {lastReport.failedDetails?.length > 0 && (
@@ -448,6 +591,7 @@ export default function AdminWelcomeMailPage() {
                     type="button"
                     onClick={() => {
                       setSelectedCategory(cat.id);
+                      setBatchSkip(0);
                       loadRecipients(cat.id, 1, search, hideUnsubscribed);
                     }}
                     className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition ${
@@ -478,29 +622,63 @@ export default function AdminWelcomeMailPage() {
                   2. Select Recipients — {activeCatObj?.label || selectedCategory} ({pagination.total.toLocaleString("en-IN")})
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Check individual contacts across any page. Unsubscribed emails are disabled automatically.
+                  Choose <strong>Select All</strong> to send across all {pagination.total.toLocaleString("en-IN")} contacts in safe batches, or <strong>Manual Select</strong> to tick individual checkboxes.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#eef3e8] px-3 py-1 text-[11px] font-bold text-[#0a2e24]">
-                  {selectedCount} selected
-                </span>
-                {selectedCount > 0 && (
+                {/* 2-Way Mode Toggle: Manual Select | Select All */}
+                <div className="flex h-9 rounded-lg border border-slate-200 bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectionMode("manual")}
+                    className={`rounded-md px-3 text-[11px] font-bold transition ${
+                      selectionMode === "manual" ? "bg-[#0a2e24] text-white shadow-xs" : "text-slate-600 hover:text-slate-950"
+                    }`}
+                  >
+                    Manual Select
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectionMode("all")}
+                    className={`rounded-md px-3 text-[11px] font-bold transition ${
+                      selectionMode === "all" ? "bg-[#0a2e24] text-white shadow-xs" : "text-slate-600 hover:text-slate-950"
+                    }`}
+                  >
+                    Select All ({pagination.total.toLocaleString("en-IN")})
+                  </button>
+                </div>
+
+                {selectionMode === "manual" && selectedCount > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedMap({})}
                     className="text-[11px] font-semibold text-rose-600 hover:underline"
                   >
-                    Clear all
+                    Clear ({selectedCount})
                   </button>
                 )}
               </div>
             </div>
 
+            {selectionMode === "all" && (
+              <div className="flex flex-col justify-between gap-2 border-b border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950 sm:flex-row sm:items-center">
+                <div>
+                  <p className="font-bold">
+                    All {pagination.total.toLocaleString("en-IN")} contact(s) selected
+                    {search.trim() ? ` (filtered by "${search.trim()}")` : ""}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-emerald-800">
+                    Sends to every active email in one click — runs safely in the background with live progress &amp; Stop button. Unsubscribed emails are skipped automatically.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 p-3">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  setBatchSkip(0);
                   loadRecipients(selectedCategory, 1, search, hideUnsubscribed);
                 }}
                 className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5"
@@ -531,10 +709,22 @@ export default function AdminWelcomeMailPage() {
 
               <button
                 type="button"
-                onClick={allOnPageSelected ? clearAllOnPage : selectAllOnPage}
+                onClick={() => {
+                  if (selectionMode === "all") {
+                    setSelectionMode("manual");
+                  } else if (allOnPageSelected) {
+                    clearAllOnPage();
+                  } else {
+                    selectAllOnPage();
+                  }
+                }}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:border-[#1d5744]"
               >
-                {allOnPageSelected ? "Unselect Page" : "Select Page"}
+                {selectionMode === "all"
+                  ? "Switch to Manual"
+                  : allOnPageSelected
+                    ? "Unselect Page"
+                    : "Select Page"}
               </button>
             </div>
 
@@ -562,11 +752,16 @@ export default function AdminWelcomeMailPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {recipients.map((rec) => {
-                      const checked = Boolean(selectedMap[rec.email]);
+                      const checked =
+                        !rec.unsubscribed &&
+                        (selectionMode === "all" || Boolean(selectedMap[rec.email]));
                       return (
                         <tr
                           key={`${rec.source}-${rec._id}`}
-                          onClick={() => toggleRecipient(rec)}
+                          onClick={() => {
+                            if (selectionMode === "all") setSelectionMode("manual");
+                            toggleRecipient(rec);
+                          }}
                           className={`cursor-pointer transition ${
                             rec.unsubscribed
                               ? "cursor-not-allowed bg-rose-50/40 opacity-65"
@@ -580,7 +775,10 @@ export default function AdminWelcomeMailPage() {
                               type="checkbox"
                               disabled={rec.unsubscribed}
                               checked={checked}
-                              onChange={() => toggleRecipient(rec)}
+                              onChange={() => {
+                                if (selectionMode === "all") setSelectionMode("manual");
+                                toggleRecipient(rec);
+                              }}
                             />
                           </td>
                           <td className="px-3 py-2.5 font-semibold text-slate-900">{rec.name}</td>
@@ -720,34 +918,46 @@ export default function AdminWelcomeMailPage() {
               )}
 
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={sending || selectedCount === 0}
-                  onClick={() => handleSend({ sendToCategory: false })}
-                  className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {sending ? <ButtonLoader label="Sending..." /> : <><Send size={13} /> Send to Selected ({selectedCount})</>}
-                </button>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={maxBatch}
-                    onChange={(e) => setMaxBatch(e.target.value)}
-                    className="h-10 w-20 rounded-xl border border-slate-200 px-2.5 text-center text-xs font-bold outline-none focus:border-[#1d5744]"
-                    title="Max contacts per batch (1-500)"
-                  />
+                {selectionMode === "all" ? (
                   <button
                     type="button"
-                    disabled={sending}
+                    disabled={sending || pagination.total === 0}
                     onClick={() => handleSend({ sendToCategory: true })}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1d5744]/40 bg-emerald-50 px-4 text-xs font-semibold text-[#0a2e24] hover:bg-emerald-100 disabled:opacity-50"
+                    className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-6 text-xs font-semibold text-white disabled:opacity-50"
                   >
-                    <Users size={13} /> Send Batch (Top {maxBatch})
+                    {sending ? (
+                      <ButtonLoader label="Starting campaign..." />
+                    ) : (
+                      <>
+                        <Send size={13} /> Send to All ({pagination.total.toLocaleString("en-IN")})
+                      </>
+                    )}
                   </button>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={sending || selectedCount === 0}
+                    onClick={() => handleSend({ sendToCategory: false })}
+                    className="vuronix-gradient-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {sending ? (
+                      <ButtonLoader label="Sending..." />
+                    ) : (
+                      <>
+                        <Send size={13} /> Send to Selected ({selectedCount})
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={sending || pagination.total === 0}
+                  onClick={() => handleSend({ sendToCategory: true })}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1d5744]/40 bg-emerald-50 px-4 text-xs font-semibold text-[#0a2e24] hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  <Users size={13} /> Send Entire Category ({pagination.total.toLocaleString("en-IN")})
+                </button>
               </div>
             </div>
 
