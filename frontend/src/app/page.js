@@ -2,6 +2,7 @@ import Link from "next/link";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
 import ProjectCard from "@/components/projects/ProjectCard";
+import JobCardCompact from "@/components/jobs/JobCardCompact";
 import FloatingHero from "@/components/home/FloatingHero";
 import TiltIcon from "@/components/ui/TiltIcon";
 import TiltCard3D from "@/components/ui/TiltCard3D";
@@ -10,16 +11,18 @@ import { formatCurrency } from "@/lib/format";
 
 async function getHomeData() {
   try {
-    const [projectsRes, statsRes, coursesRes, eventsRes] = await Promise.all([
+    const [projectsRes, statsRes, coursesRes, eventsRes, jobsRes] = await Promise.all([
       fetch(`${API_URL}/projects?limit=6`, { cache: "no-store" }),
       fetch(`${API_URL}/projects/stats/overview`, { cache: "no-store" }),
       fetch(`${API_URL}/courses`, { cache: "no-store" }),
       fetch(`${API_URL}/events?scope=upcoming`, { cache: "no-store" }),
+      fetch(`${API_URL}/jobs`, { cache: "no-store" }),
     ]);
     const projectsPayload = projectsRes.ok ? await projectsRes.json() : null;
     const statsPayload = statsRes.ok ? await statsRes.json() : null;
     const coursesPayload = coursesRes.ok ? await coursesRes.json() : null;
     const eventsPayload = eventsRes.ok ? await eventsRes.json() : null;
+    const jobsPayload = jobsRes.ok ? await jobsRes.json() : null;
 
     const projects = projectsPayload?.data?.projects || [];
     const stats = statsPayload?.data || null;
@@ -31,6 +34,7 @@ async function getHomeData() {
     );
     const allCourses = coursesPayload?.data?.courses || [];
     const allEvents = eventsPayload?.data?.events || [];
+    const allJobs = jobsPayload?.data?.jobs || [];
 
     return {
       projects,
@@ -40,6 +44,8 @@ async function getHomeData() {
       totalCourses: allCourses.length,
       events: allEvents.slice(0, 3),
       totalEvents: allEvents.length,
+      jobs: allJobs.slice(0, 3),
+      totalJobs: allJobs.length,
     };
   } catch {
     return {
@@ -50,6 +56,8 @@ async function getHomeData() {
       totalCourses: 0,
       events: [],
       totalEvents: 0,
+      jobs: [],
+      totalJobs: 0,
     };
   }
 }
@@ -66,10 +74,11 @@ const marqueeItems = [
 ];
 
 export default async function Home() {
-  const { projects, totalProjects, stats, courses, totalCourses, events, totalEvents } = await getHomeData();
+  const { projects, totalProjects, stats, courses, totalCourses, events, totalEvents, jobs, totalJobs } = await getHomeData();
   const hasMoreProjects = totalProjects > projects.length || projects.length >= 6;
   const hasMoreCourses = totalCourses > courses.length;
   const hasMoreEvents = totalEvents > events.length;
+  const hasMoreJobs = totalJobs > jobs.length;
 
   const metrics = [
     ["Verified Projects", stats ? `${stats.publishedCount || 0}` : "Live", "Sparkles"],
@@ -410,6 +419,46 @@ export default async function Home() {
                   className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-7 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
                 >
                   Explore More Events ({totalEvents - events.length} more)
+                  <TiltIcon iconName="ArrowRight" size={16} />
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Open Jobs & Internships (Small Compact Cards) */}
+      {jobs.length > 0 && (
+        <section className="section-white border-b border-slate-200 py-10 md:py-14">
+          <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#1d5744]">Careers &amp; Hiring</p>
+                <h2 className="mt-1.5 text-3xl font-semibold text-slate-950 md:text-4xl">
+                  Open Jobs &amp; Internships
+                </h2>
+              </div>
+              <Link
+                href="/jobs"
+                className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-[#0a2e24]"
+              >
+                View all <TiltIcon iconName="ArrowRight" size={16} />
+              </Link>
+            </div>
+
+            <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {jobs.map((job) => (
+                <JobCardCompact key={job._id} job={job} />
+              ))}
+            </div>
+
+            {hasMoreJobs && (
+              <div className="mt-8 flex justify-center">
+                <Link
+                  href="/jobs"
+                  className="vuronix-gradient-btn inline-flex h-11 items-center gap-2 rounded-full px-7 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5"
+                >
+                  Explore More Jobs ({totalJobs - jobs.length} more)
                   <TiltIcon iconName="ArrowRight" size={16} />
                 </Link>
               </div>

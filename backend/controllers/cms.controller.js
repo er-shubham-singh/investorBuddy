@@ -13,7 +13,19 @@ const { broadcastToAllUsers } = require("../utils/notifications");
 
 const ALLOWED_PAGE_KEYS = ["home", "about", "contact", "privacy", "terms"];
 const ALLOWED_ITEM_TYPES = ["service", "blog", "career", "partner", "testimonial", "faq", "pricing"];
-const ALLOWED_APP_STATUSES = ["new", "shortlisted", "interview", "hired", "rejected"];
+const ALLOWED_APP_STATUSES = [
+  "new",
+  "screening",
+  "shortlisted",
+  "next_round",
+  "interview",
+  "technical_round",
+  "hr_round",
+  "offer",
+  "hired",
+  "on_hold",
+  "rejected",
+];
 
 function makeSlug(text) {
   const base = String(text || "")
@@ -373,7 +385,7 @@ exports.getPublicCounts = async (_req, res) => {
   if (publicCountsCache.data && now - publicCountsCache.at < 60 * 1000) {
     return res.json({ success: true, data: publicCountsCache.data });
   }
-  const [startups, investors, aiAngels, consultants, ycFounders, founderRoleNonYc, nonFounderNetwork, registeredCofounders, courses, events] =
+  const [startups, investors, aiAngels, consultants, ycFounders, founderRoleNonYc, nonFounderNetwork, registeredCofounders, courses, events, jobs] =
     await Promise.all([
       Project.countDocuments({ status: "published" }),
       Investor.countDocuments({}),
@@ -385,6 +397,11 @@ exports.getPublicCounts = async (_req, res) => {
       Cofounder.countDocuments({ status: "published" }),
       Course.countDocuments({ status: "published" }),
       Event.countDocuments({ status: "published" }),
+      CmsItem.countDocuments({
+        collectionType: "career",
+        isPublished: true,
+        $or: [{ "metadata.jobStatus": { $exists: false } }, { "metadata.jobStatus": { $ne: "closed" } }],
+      }),
     ]);
   const data = {
     startups,
@@ -395,6 +412,7 @@ exports.getPublicCounts = async (_req, res) => {
     cofounders: registeredCofounders + nonFounderNetwork,
     courses,
     events,
+    jobs,
   };
   publicCountsCache = { at: now, data };
   res.json({ success: true, data });

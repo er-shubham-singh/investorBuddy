@@ -66,6 +66,7 @@ app.use("/api/v1/cms", require("./routes/cms.routes"));
 app.use("/api/v1/consultancy", require("./routes/consultancy.routes"));
 app.use("/api/v1/courses", require("./routes/course.routes"));
 app.use("/api/v1/events", require("./routes/event.routes"));
+app.use("/api/v1/jobs", require("./routes/job.routes"));
 app.use("/api/v1/monitoring", require("./routes/monitoring.routes"));
 app.use("/api/v1/email-preferences", require("./routes/emailPreference.routes"));
 app.use("/api/v1/admin", require("./routes/admin.routes"));

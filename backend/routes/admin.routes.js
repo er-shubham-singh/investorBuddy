@@ -14,6 +14,7 @@ const monitoring = require("../controllers/monitoring.controller");
 const consultancy = require("../controllers/consultancy.controller");
 const payout = require("../controllers/payout.controller");
 const emailCampaign = require("../controllers/emailCampaign.controller");
+const jobs = require("../controllers/job.controller");
 
 router.use(protect, authorize("admin"));
 router.get("/dashboard", admin.dashboard);
@@ -70,5 +71,15 @@ router.get("/welcome-mail/campaigns/:id", emailCampaign.getCampaignById);
 router.post("/welcome-mail/campaigns/:id/cancel", emailCampaign.cancelCampaign);
 router.get("/welcome-mail/unsubscribed", emailCampaign.listUnsubscribed);
 router.post("/welcome-mail/unsubscribed/remove-from-db", emailCampaign.removeUnsubscribedFromDb);
+router.get("/jobs/dashboard", jobs.adminDashboard);
+router.get("/jobs/applications", jobs.adminListApplications);
+router.get("/jobs/applications/:id", jobs.adminGetApplicationById);
+router.patch("/jobs/applications/:id", jobs.adminUpdateApplication);
+router.delete("/jobs/applications/:id", jobs.adminDeleteApplication);
+router.get("/jobs", jobs.adminListJobs);
+router.get("/jobs/:id", jobs.adminGetJobById);
+router.post("/jobs", jobs.adminCreateJob);
+router.patch("/jobs/:id", jobs.adminUpdateJob);
+router.delete("/jobs/:id", jobs.adminDeleteJob);
 
 module.exports = router;

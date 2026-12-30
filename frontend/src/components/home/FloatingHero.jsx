@@ -14,6 +14,7 @@ const quickActions = [
   { label: "Explore consultants", href: "/consultancy" },
   { label: "Explore courses", href: "/courses" },
   { label: "Networking events", href: "/events" },
+  { label: "Explore jobs", href: "/jobs" },
   { label: "Submit a startup", href: "/submit-startup" },
   { label: "Investor dashboard", href: "/investor-panel" },
   { label: "Book a meeting", href: "/consultancy" },

@@ -21,6 +21,7 @@ import {
   MessageCircle,
   MessageSquare,
   Moon,
+  Plus,
   Search,
   Settings,
   Sparkles,
@@ -55,16 +56,41 @@ const NAV_ITEMS = [
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
+const JOB_NAV_ITEMS = [
+  { href: "/admin/jobs?tab=dashboard", tab: "dashboard", label: "Job Dashboard", icon: LayoutDashboard },
+  { href: "/admin/jobs?tab=jobs", tab: "jobs", label: "Job Listings", icon: Briefcase },
+  { href: "/admin/jobs?tab=applicants", tab: "applicants", label: "Applicants", icon: Users },
+  { href: "/admin/jobs?tab=interviews", tab: "interviews", label: "Interviews", icon: CalendarDays },
+  { href: "/admin/jobs?tab=post", tab: "post", label: "Post New Job", icon: Plus },
+];
+
 export default function AdminLayout({ children }) {
   const pathname = usePathname();
+  const isJobsMode = pathname.startsWith("/admin/jobs");
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [newInquiriesCount, setNewInquiriesCount] = useState(0);
+  const [activeJobTab, setActiveJobTab] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarFilter, setSidebarFilter] = useState("");
   const [dark, setDark] = useState(false);
   const filterRef = useRef(null);
+
+  useEffect(() => {
+    if (!isJobsMode) return;
+    const syncTab = () => {
+      const sp = new URLSearchParams(window.location.search);
+      setActiveJobTab(sp.get("tab") || "dashboard");
+    };
+    syncTab();
+    window.addEventListener("popstate", syncTab);
+    window.addEventListener("ia-jobs-tab-change", syncTab);
+    return () => {
+      window.removeEventListener("popstate", syncTab);
+      window.removeEventListener("ia-jobs-tab-change", syncTab);
+    };
+  }, [isJobsMode, pathname]);
 
   useEffect(() => {
     const saved = localStorage.getItem("ib-theme");
@@ -133,10 +159,21 @@ export default function AdminLayout({ children }) {
   }
 
   const filteredNav = useMemo(() => {
+    const base = isJobsMode ? JOB_NAV_ITEMS : NAV_ITEMS;
     const q = sidebarFilter.trim().toLowerCase();
-    if (!q) return NAV_ITEMS;
-    return NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
-  }, [sidebarFilter]);
+    if (!q) return base;
+    return base.filter((item) => item.label.toLowerCase().includes(q));
+  }, [sidebarFilter, isJobsMode]);
+
+  function handleJobNavClick(e, tab) {
+    setMobileMenuOpen(false);
+    if (isJobsMode) {
+      e.preventDefault();
+      window.history.pushState({}, "", `/admin/jobs?tab=${tab}`);
+      setActiveJobTab(tab);
+      window.dispatchEvent(new CustomEvent("ia-jobs-tab-change", { detail: tab }));
+    }
+  }
 
   if (checking) {
     return <PageLoader title="Verifying Admin Console" subtitle="Checking administrator permissions..." fullScreen />;
@@ -146,13 +183,22 @@ export default function AdminLayout({ children }) {
     <div className="flex h-full flex-col justify-between">
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Top Admin Header */}
-        <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-3">
-          <Link href="/admin" className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 hover:bg-slate-100">
+        <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+          <Link
+            href={isJobsMode ? "/admin/jobs?tab=dashboard" : "/admin"}
+            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 hover:bg-slate-100"
+          >
             <span className="truncate text-sm font-semibold tracking-tight text-slate-900">
               Investor Ally
             </span>
-            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-              Admin
+            <span
+              className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                isJobsMode
+                  ? "border-emerald-200 bg-emerald-50 text-[#0a2e24]"
+                  : "border-slate-200 bg-slate-100 text-slate-600"
+              }`}
+            >
+              {isJobsMode ? "Jobs" : "Admin"}
             </span>
           </Link>
           {isMobile && (
@@ -165,6 +211,34 @@ export default function AdminLayout({ children }) {
               <X size={16} />
             </button>
           )}
+        </div>
+
+        {/* 2-Way Workspace Mode Toggle: Admin | Jobs */}
+        <div className="px-3 pb-2">
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+            <Link
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`inline-flex h-7 items-center justify-center gap-1 rounded-md text-[11px] font-semibold transition ${
+                !isJobsMode
+                  ? "bg-[#0a2e24] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              <LayoutDashboard size={12} /> Admin
+            </Link>
+            <Link
+              href="/admin/jobs?tab=dashboard"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`inline-flex h-7 items-center justify-center gap-1 rounded-md text-[11px] font-semibold transition ${
+                isJobsMode
+                  ? "bg-[#0a2e24] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              <Briefcase size={12} /> Jobs
+            </Link>
+          </div>
         </div>
 
         {/* Quick Find [F] */}
@@ -186,17 +260,34 @@ export default function AdminLayout({ children }) {
 
         {/* Scroll-free Compact Vertical Nav */}
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 md:overflow-visible">
+          {isJobsMode && (
+            <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#1d5744]">
+              Jobs &amp; Hiring Section
+            </p>
+          )}
           {filteredNav.map((item) => {
             const Icon = item.icon;
-            const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
+            const active = isJobsMode
+              ? activeJobTab === item.tab
+              : item.href === "/admin"
+                ? pathname === "/admin"
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[12px] transition ${
+                onClick={(e) => {
+                  if (isJobsMode && item.tab) {
+                    handleJobNavClick(e, item.tab);
+                  } else {
+                    setMobileMenuOpen(false);
+                  }
+                }}
+                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12px] transition ${
                   active
-                    ? "bg-slate-100 font-semibold text-slate-950"
+                    ? isJobsMode
+                      ? "bg-[#eef3e8] font-semibold text-[#0a2e24]"
+                      : "bg-slate-100 font-semibold text-slate-950"
                     : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950"
                 }`}
               >
@@ -204,12 +295,12 @@ export default function AdminLayout({ children }) {
                   <Icon size={14} className="shrink-0" />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {item.href === "/admin/approvals" && pendingCount > 0 && (
+                {!isJobsMode && item.href === "/admin/approvals" && pendingCount > 0 && (
                   <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 tabular-nums">
                     {pendingCount}
                   </span>
                 )}
-                {item.href === "/admin/inquiries" && newInquiriesCount > 0 && (
+                {!isJobsMode && item.href === "/admin/inquiries" && newInquiriesCount > 0 && (
                   <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 tabular-nums">
                     {newInquiriesCount}
                   </span>
@@ -217,11 +308,32 @@ export default function AdminLayout({ children }) {
               </Link>
             );
           })}
+          {isJobsMode && (
+            <Link
+              href="/jobs"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-2 flex items-center gap-2.5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 px-2.5 py-1.5 text-[12px] font-semibold text-[#0a2e24] hover:bg-emerald-100/70"
+            >
+              <Globe2 size={14} className="shrink-0" />
+              <span className="truncate">Public Job Board ↗</span>
+            </Link>
+          )}
         </nav>
       </div>
 
       {/* Bottom Controls pinned cleanly at bottom of h-screen / h-dvh */}
       <div className="space-y-1.5 border-t border-slate-200 p-2.5">
+        {isJobsMode && (
+          <Link
+            href="/admin"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:border-[#1d5744] hover:text-[#0a2e24]"
+          >
+            ← Back to Admin Panel
+          </Link>
+        )}
         <div className="flex items-center gap-1.5">
           <Link
             href="/"
@@ -285,7 +397,9 @@ export default function AdminLayout({ children }) {
           >
             <Menu size={17} />
           </button>
-          <span className="text-xs font-semibold text-slate-900">Admin Console</span>
+          <span className="text-xs font-semibold text-slate-900">
+            {isJobsMode ? "Jobs & Hiring" : "Admin Console"}
+          </span>
           <span className="w-8" />
         </div>
 

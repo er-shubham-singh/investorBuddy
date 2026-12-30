@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Bell,
+  Briefcase,
   Calendar,
   Check,
   ChevronDown,
@@ -112,6 +113,19 @@ export default function AdminDashboard() {
         <p className="hidden text-sm font-semibold text-slate-900 md:block">Overview</p>
 
         <div className="flex items-center gap-2">
+          {/* Admin / Jobs Mode Toggle right in Overview header */}
+          <div className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+            <span className="inline-flex h-7 items-center gap-1 rounded-md bg-[#0a2e24] px-2.5 text-[11px] font-semibold text-white">
+              Admin
+            </span>
+            <Link
+              href="/admin/jobs?tab=dashboard"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-white hover:text-[#0a2e24]"
+            >
+              <Briefcase size={12} /> Jobs
+            </Link>
+          </div>
+
           <div ref={createRef} className="relative">
             <button
               type="button"

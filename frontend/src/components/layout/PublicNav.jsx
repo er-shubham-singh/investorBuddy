@@ -40,6 +40,7 @@ const drawerLinks = [
   { href: "/founders", label: "Explore Founder", countKey: "founders" },
   { href: "/courses", label: "Courses", countKey: "courses" },
   { href: "/events", label: "Networking Events", countKey: "events" },
+  { href: "/jobs", label: "Explore Jobs", countKey: "jobs" },
   { href: "/co-founders", label: "Find My Co-Founder", countKey: "cofounders" },
   { href: "/submit-startup", label: "Add Project" },
   { href: "/chat", label: "Messages / Chat" },
@@ -182,6 +183,8 @@ export default function PublicNav() {
       router.push(`/founders?search=${encodeURIComponent(clean)}`);
     } else if (/investor|angel|vc\b|fund/i.test(clean)) {
       router.push(`/investors?search=${encodeURIComponent(clean)}`);
+    } else if (/job|hiring|career|intern|vacancy/i.test(clean)) {
+      router.push(`/jobs?search=${encodeURIComponent(clean)}`);
     } else {
       router.push(`/startups?search=${encodeURIComponent(clean)}`);
     }
@@ -350,6 +353,13 @@ export default function PublicNav() {
                       className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                     >
                       <UserPlus size={14} className="text-[#1d5744]" /> Find My Co-Founder
+                    </Link>
+                    <Link
+                      href="/jobs"
+                      onClick={() => setWorkspaceOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      <Briefcase size={14} className="text-[#1d5744]" /> Explore Jobs
                     </Link>
                     {user && myProjectCount > 0 && (
                       <Link
