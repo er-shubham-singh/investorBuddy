@@ -100,6 +100,7 @@ exports.getSubscriberStats = async (req, res) => {
     emailAccountsCount,
     startupEmailCount,
     investorEmailCount,
+    activeRoleAgg,
   ] = await Promise.all([
     PushSubscription.countDocuments(),
     PushSubscription.countDocuments({ audience: "guest" }),
@@ -117,7 +118,27 @@ exports.getSubscriberStats = async (req, res) => {
       role: "investor",
       email: { $exists: true, $nin: ["", null] },
     }),
+    User.aggregate([
+      { $match: { status: "active" } },
+      { $group: { _id: "$role", count: { $sum: 1 } } },
+    ]),
   ]);
+
+  const roleMap = activeRoleAgg.reduce((acc, row) => {
+    acc[row._id] = row.count;
+    return acc;
+  }, {});
+  const totalActiveAccounts = Object.values(roleMap).reduce((sum, n) => sum + Number(n || 0), 0);
+  const roleCounts = {
+    all: totalActiveAccounts,
+    startup: Number(roleMap.user || 0) + Number(roleMap.founder || 0) + Number(roleMap.cofounder || 0),
+    investor: Number(roleMap.investor || 0),
+    founder: Number(roleMap.founder || 0),
+    cofounder: Number(roleMap.cofounder || 0),
+    consultant: Number(roleMap.consultant || 0),
+    client: Number(roleMap.client || 0),
+  };
+
   res.json({
     success: true,
     data: {
@@ -132,6 +153,7 @@ exports.getSubscriberStats = async (req, res) => {
       emailAccountsCount,
       startupEmailCount,
       investorEmailCount,
+      roleCounts,
     },
   });
 };
@@ -140,7 +162,8 @@ exports.broadcastNotification = async (req, res) => {
   const title = String(req.body?.title || "").trim();
   const message = String(req.body?.message || "").trim();
   const link = String(req.body?.link || "/").trim() || "/";
-  const audience = ["all", "startup", "investor", "selected"].includes(req.body?.audience)
+  const validAudiences = ["all", "startup", "investor", "founder", "cofounder", "consultant", "client", "selected"];
+  const audience = validAudiences.includes(req.body?.audience)
     ? req.body.audience
     : "all";
   const selectedIds = Array.isArray(req.body?.userIds)
@@ -197,8 +220,8 @@ exports.broadcastNotification = async (req, res) => {
       userQuery._id = { $in: selectedIds };
     } else if (audience === "startup") {
       userQuery.role = { $in: ["user", "founder", "cofounder"] };
-    } else if (audience === "investor") {
-      userQuery.role = "investor";
+    } else if (["investor", "founder", "cofounder", "consultant", "client"].includes(audience)) {
+      userQuery.role = audience;
     }
     targetUsers = await User.find(userQuery).select("_id name email phone whatsappNumber role").lean();
   }
@@ -256,6 +279,10 @@ exports.broadcastNotification = async (req, res) => {
     success: true,
     message: `Notification sent! Push: ${pushResult.sent || 0} device(s), In-app: ${channels.push ? targetUsers.length : 0} account(s)${channels.email ? `, Email: ${emailResult.sent || 0}` : ""}${channels.whatsapp ? `, WhatsApp: ${whatsappResult.sent || 0}` : ""}.`,
     data: {
+      audience,
+      targetedCount: (channels.push || channels.whatsapp || channels.email)
+        ? targetUsers.length + (channels.email ? extraEmails.length : 0)
+        : 0,
       push: pushResult,
       inAppCount: channels.push ? targetUsers.length : 0,
       email: emailResult,

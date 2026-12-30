@@ -186,10 +186,8 @@ exports.listUsers = async (req, res) => {
   const query = {};
   if (role === "startup") {
     query.role = { $in: ["user", "founder", "cofounder"] };
-  } else if (role === "investor") {
-    query.role = "investor";
-  } else if (role === "admin") {
-    query.role = "admin";
+  } else if (["investor", "founder", "cofounder", "consultant", "client", "admin", "user"].includes(role)) {
+    query.role = role;
   }
   if (search && String(search).trim()) {
     const safe = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

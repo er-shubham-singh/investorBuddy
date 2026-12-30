@@ -257,6 +257,14 @@ async function sendBroadcastPush({ audience = "all", userIds = [], title, body, 
   } else if (audience === "investor") {
     subQuery.audience = "investor";
     userQuery.role = "investor";
+  } else if (["founder", "cofounder", "consultant", "client"].includes(audience)) {
+    const roleUsers = await User.find({ status: "active", role: audience }).select("_id").lean();
+    const roleUserIds = roleUsers.map((u) => u._id);
+    if (roleUserIds.length === 0) {
+      return { sent: 0, failed: 0, staleTokens: [], skipped: true, reason: "no_device_tokens" };
+    }
+    subQuery.user = { $in: roleUserIds };
+    userQuery._id = { $in: roleUserIds };
   }
 
   const [subs, users] = await Promise.all([
