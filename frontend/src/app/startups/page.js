@@ -31,7 +31,7 @@ export default async function StartupsPage({ searchParams }) {
   const { projects, facets } = await getProjects(query);
 
   return (
-    <main className="min-w-0 overflow-x-hidden">
+    <main className="min-w-0 overflow-x-clip">
       <PublicNav />
       <section className="section-indigo border-b border-slate-200">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-3 py-7 sm:px-5 sm:py-10 md:flex-row md:items-end md:px-8">

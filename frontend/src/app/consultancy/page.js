@@ -145,7 +145,7 @@ export default function ConsultancyDirectoryPage() {
   );
 
   return (
-    <main className="min-h-screen w-full min-w-0 overflow-x-hidden bg-slate-50/70">
+    <main className="min-h-screen w-full min-w-0 overflow-x-clip bg-slate-50/70">
       <PublicNav />
 
       {/* Elevated Hero Section */}

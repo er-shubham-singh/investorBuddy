@@ -20,10 +20,10 @@ export default function JobCardCompact({ job, onQuickApply = null }) {
 
   return (
     <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(10,46,36,0.08)] transition duration-200 hover:-translate-y-0.5 hover:border-[#1d5744]/50 hover:shadow-[0_12px_28px_-12px_rgba(10,46,36,0.18)] sm:p-5">
-      {/* Subtle diagonal emerald wash in top-right corner */}
+      {/* Subtle corner wash using neutral site bg theme color */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-gradient-to-br from-[#dff0d9]/80 via-[#edf6ea]/50 to-transparent"
+        className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-gradient-to-br from-[#f0f3ee] via-[#f5f7f3]/70 to-transparent"
       />
 
       <div className="relative flex flex-1 flex-col">
