@@ -171,19 +171,63 @@ export default async function ProjectDetail({ params }) {
           <div className="mt-5 grid items-center gap-6 sm:mt-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
             {/* Left Identity Column */}
             <div className="min-w-0">
-              {/* Status Badges (compact on mobile, hide extra Bid Type pill below sm) */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:px-3 sm:py-1 sm:text-xs ${getStageBadgeStyle(stageLabel)}`}>
-                  <TiltIcon iconName="Layers" size={11} /> {stageLabel}
-                </span>
-                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:px-3 sm:py-1 sm:text-xs ${statusMeta.badgeClass}`}>
-                  <span className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${statusMeta.dotClass}`} />
-                  {statusMeta.label}
-                </span>
-                <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 sm:inline-flex">
-                  {bidType}
-                </span>
-              </div>
+              {/* One-line Infinite Left-to-Right Loop: Stage, Bidding Status, Bid Type, Industry & Tags */}
+              {(() => {
+                const baseChips = [
+                  {
+                    key: "stage",
+                    label: stageLabel,
+                    icon: "Layers",
+                    cls: `border ${getStageBadgeStyle(stageLabel)}`,
+                  },
+                  {
+                    key: "status",
+                    label: statusMeta.label,
+                    dotClass: statusMeta.dotClass,
+                    cls: `border ${statusMeta.badgeClass}`,
+                  },
+                  bidType && {
+                    key: "bidType",
+                    label: bidType,
+                    cls: "border border-slate-200 bg-white text-slate-700",
+                  },
+                  project.industry && {
+                    key: "industry",
+                    label: project.industry,
+                    cls: "border border-emerald-200 bg-emerald-50 text-emerald-800",
+                  },
+                  ...tags.map((t, i) => ({
+                    key: `tag-${i}-${t}`,
+                    label: `#${t}`,
+                    cls: "border border-emerald-200/80 bg-emerald-50/70 text-emerald-800",
+                  })),
+                ].filter(Boolean);
+
+                // Ensure half-track is rich enough to fill mobile & desktop seamlessly
+                const halfChips =
+                  baseChips.length < 6 ? [...baseChips, ...baseChips] : baseChips;
+                const loopChips = [...halfChips, ...halfChips];
+
+                return (
+                  <div className="marquee-mask w-full overflow-hidden py-0.5">
+                    <div className="marquee-track-ltr items-center gap-2 pr-2">
+                      {loopChips.map((chip, idx) => (
+                        <span
+                          key={`${chip.key}-${idx}`}
+                          aria-hidden={idx >= halfChips.length ? "true" : undefined}
+                          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold sm:text-xs ${chip.cls}`}
+                        >
+                          {chip.icon && <TiltIcon iconName={chip.icon} size={11} />}
+                          {chip.dotClass && (
+                            <span className={`h-1.5 w-1.5 rounded-full ${chip.dotClass}`} />
+                          )}
+                          {chip.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Crest + Title */}
               <div className="mt-4 flex items-center gap-3.5 sm:mt-5 sm:gap-4">
@@ -218,27 +262,6 @@ export default async function ProjectDetail({ params }) {
                   minChars={120}
                   className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:mt-5 sm:text-lg sm:leading-7"
                 />
-              )}
-
-              {/* Tags (show max 2 on mobile to keep screen clean, all on desktop) */}
-              {tags.length > 0 && (
-                <div className="mt-3.5 flex flex-wrap items-center gap-1.5 sm:mt-4 sm:gap-2">
-                  {tags.map((tag, idx) => (
-                    <span
-                      key={tag}
-                      className={`rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 sm:px-3 sm:py-1 sm:text-xs ${
-                        idx >= 2 ? "hidden sm:inline-flex" : "inline-flex"
-                      }`}
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                  {tags.length > 2 && (
-                    <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 sm:hidden">
-                      +{tags.length - 2} more
-                    </span>
-                  )}
-                </div>
               )}
 
               {/* Hero Action Buttons (Dropdown on mobile, inline row on desktop) */}
