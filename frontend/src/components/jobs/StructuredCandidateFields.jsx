@@ -119,7 +119,7 @@ export default function StructuredCandidateFields({ formState, setFormState }) {
   return (
     <div className="space-y-4">
       {/* ── EXPERIENCE: FRESHER / EXPERIENCED ── */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
             <Briefcase size={13} className="text-[#1d5744]" /> Experience Status *
@@ -281,7 +281,7 @@ export default function StructuredCandidateFields({ formState, setFormState }) {
       </div>
 
       {/* ── EDUCATION (MULTIPLE DEGREES + PURSUING/COMPLETED) ── */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
           <GraduationCap size={14} className="text-violet-700" /> Education *
         </span>
@@ -365,7 +365,7 @@ export default function StructuredCandidateFields({ formState, setFormState }) {
       </div>
 
       {/* ── CERTIFICATIONS (OPTIONAL MULTIPLE) ── */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
             <Award size={14} className="text-amber-600" /> Certifications{" "}

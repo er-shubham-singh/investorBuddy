@@ -146,10 +146,7 @@ export default function JobsBoard() {
           setFormState((prev) => ({
             ...prev,
             name: prev.name || activeUser.name || "",
-            email: prev.email || activeUser.email || "",
             phone: prev.phone || activeUser.phone || "",
-            designation: prev.designation || activeUser.designation || "",
-            currentCompany: prev.currentCompany || activeUser.company || "",
             location: prev.location || activeUser.location || "",
             linkedin: prev.linkedin || activeUser.linkedin || "",
           }));
@@ -560,6 +557,8 @@ export default function JobsBoard() {
                     <Mail size={14} className="shrink-0 text-[#1d5744]" />
                     <input
                       type="email"
+                      name="applicant_email"
+                      autoComplete="off"
                       required
                       value={formState.email}
                       onChange={(e) => setFormState({ ...formState, email: e.target.value })}

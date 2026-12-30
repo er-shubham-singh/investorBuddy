@@ -79,10 +79,7 @@ export default function JobDetailPage() {
           setFormState((prev) => ({
             ...prev,
             name: prev.name || u.name || "",
-            email: prev.email || u.email || "",
             phone: prev.phone || u.phone || "",
-            designation: prev.designation || u.designation || "",
-            currentCompany: prev.currentCompany || u.company || "",
             location: prev.location || u.location || "",
             linkedin: prev.linkedin || u.linkedin || "",
           }));
@@ -150,7 +147,7 @@ export default function JobDetailPage() {
     <main className="min-h-screen bg-[#f5f7f3]">
       <PublicNav />
 
-      <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
+      <div className="mx-auto max-w-[1440px] px-2.5 py-4 sm:px-5 sm:py-6 lg:px-6">
         <Link
           href="/jobs"
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-[#1d5744] hover:text-[#0a2e24]"
@@ -175,10 +172,10 @@ export default function JobDetailPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="mt-4 grid gap-5 lg:grid-cols-[1.08fr_0.92fr]">
             {/* Left: Complete Job Details */}
-            <div className="space-y-5">
-              <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                 <div className="flex flex-wrap items-center gap-2">
                   {job.isFeatured && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
@@ -255,7 +252,7 @@ export default function JobDetailPage() {
                 </div>
               </section>
 
-              <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6">
+              <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                 <div>
                   <h2 className="text-base font-bold text-slate-950">About the Role</h2>
                   <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
@@ -299,8 +296,8 @@ export default function JobDetailPage() {
               </section>
             </div>
 
-            {/* Right: Apply Form */}
-            <section id="apply" className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:sticky lg:top-20">
+            {/* Right: Apply Form (no outer card wrapper so inputs sit full-width) */}
+            <section id="apply" className="h-fit space-y-3 lg:sticky lg:top-20">
               {submitted ? (
                 <div className="py-10 text-center">
                   <CheckCircle2 size={38} className="mx-auto text-emerald-600" />
@@ -354,6 +351,8 @@ export default function JobDetailPage() {
                           <Mail size={14} className="shrink-0 text-[#1d5744]" />
                           <input
                             type="email"
+                            name="applicant_email"
+                            autoComplete="off"
                             required
                             value={formState.email}
                             onChange={(e) => setFormState({ ...formState, email: e.target.value })}
@@ -370,19 +369,19 @@ export default function JobDetailPage() {
                         value={formState.name}
                         onChange={(e) => setFormState({ ...formState, name: e.target.value })}
                         placeholder="Full Name *"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                       <input
                         value={formState.phone}
                         onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
                         placeholder="Mobile Number"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                       <input
                         value={formState.location}
                         onChange={(e) => setFormState({ ...formState, location: e.target.value })}
                         placeholder="City / Location"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                       <select
                         value={formState.noticePeriod}
@@ -397,13 +396,13 @@ export default function JobDetailPage() {
                         value={formState.currentCtc}
                         onChange={(e) => setFormState({ ...formState, currentCtc: e.target.value })}
                         placeholder="Current CTC (₹)"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                       <input
                         value={formState.expectedCtc}
                         onChange={(e) => setFormState({ ...formState, expectedCtc: e.target.value })}
                         placeholder="Expected CTC (₹)"
-                        className="h-10 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                       />
                     </div>
 
@@ -466,20 +465,20 @@ export default function JobDetailPage() {
                       value={formState.skills}
                       onChange={(e) => setFormState({ ...formState, skills: e.target.value })}
                       placeholder="Key Skills (comma-separated)"
-                      className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                     />
                     <input
                       value={formState.linkedin}
                       onChange={(e) => setFormState({ ...formState, linkedin: e.target.value })}
                       placeholder="LinkedIn URL"
-                      className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#1d5744]"
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#1d5744]"
                     />
                     <textarea
                       rows={3}
                       value={formState.coverLetter}
                       onChange={(e) => setFormState({ ...formState, coverLetter: e.target.value })}
                       placeholder="Short note / why are you a good fit?"
-                      className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-[#1d5744]"
+                      className="w-full rounded-lg border border-slate-200 bg-white p-3 text-xs outline-none focus:border-[#1d5744]"
                     />
 
                     <button
