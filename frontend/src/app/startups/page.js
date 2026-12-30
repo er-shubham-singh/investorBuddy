@@ -31,10 +31,10 @@ export default async function StartupsPage({ searchParams }) {
   const { projects, facets } = await getProjects(query);
 
   return (
-    <main>
+    <main className="min-w-0 overflow-x-hidden">
       <PublicNav />
       <section className="section-indigo border-b border-slate-200">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 px-5 py-10 md:flex-row md:items-end md:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-3 py-7 sm:px-5 sm:py-10 md:flex-row md:items-end md:px-8">
           <div>
             <p className="text-sm font-semibold text-emerald-700">Global Startup Marketplace</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 md:text-4xl">
@@ -56,11 +56,11 @@ export default async function StartupsPage({ searchParams }) {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-8 md:px-8">
+      <section className="mx-auto w-full max-w-7xl min-w-0 px-3 py-5 sm:px-5 sm:py-8 md:px-8">
         <StartupsFilterBar query={query} facets={facets} />
 
         {projects.length ? (
-          <div className="mt-7 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid w-full grid-cols-1 gap-4 sm:mt-7 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
             {projects.map((project) => (
               <ProjectCard key={project._id} project={project} />
             ))}

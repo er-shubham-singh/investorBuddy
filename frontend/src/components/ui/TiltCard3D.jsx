@@ -39,7 +39,7 @@ export default function TiltCard3D({
   const MotionTag = motion[as] || motion.div;
 
   return (
-    <div className="perspective-stage h-full">
+    <div className="perspective-stage h-full w-full min-w-0 max-w-full">
       <MotionTag
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
@@ -50,7 +50,7 @@ export default function TiltCard3D({
           rotateY: shouldReduceMotion ? 0 : rotateY,
           transformStyle: "preserve-3d",
         }}
-        className={`card-3d-shell relative h-full ${className}`}
+        className={`card-3d-shell relative h-full w-full min-w-0 max-w-full ${className}`}
       >
         {glare && !shouldReduceMotion && (
           <div

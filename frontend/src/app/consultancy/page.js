@@ -19,6 +19,7 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
@@ -144,7 +145,7 @@ export default function ConsultancyDirectoryPage() {
   );
 
   return (
-    <main className="min-h-screen bg-slate-50/70">
+    <main className="min-h-screen w-full min-w-0 overflow-x-hidden bg-slate-50/70">
       <PublicNav />
 
       {/* Elevated Hero Section */}
@@ -166,7 +167,7 @@ export default function ConsultancyDirectoryPage() {
           }}
         />
 
-        <div className="relative mx-auto max-w-7xl px-5 py-10 md:px-8 md:py-12">
+        <div className="relative mx-auto max-w-7xl px-3 py-7 sm:px-5 sm:py-10 md:px-8 md:py-12">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/75 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700 shadow-xs backdrop-blur-md">
@@ -182,39 +183,35 @@ export default function ConsultancyDirectoryPage() {
                 Every expert&apos;s contact stays privately locked until you book.
               </p>
 
-              {/* Micro Trust Stats */}
-              <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 px-3 py-1.5 font-semibold text-slate-800 backdrop-blur-md">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {consultants.length} Verified Experts
-                </span>
-                {uniqueDomainsCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 px-3 py-1.5 font-semibold text-slate-700 backdrop-blur-md">
-                    <Briefcase size={12} className="text-indigo-600" />
-                    {uniqueDomainsCount} Domains
-                  </span>
-                )}
-                {minFee > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 px-3 py-1.5 font-semibold text-slate-700 backdrop-blur-md">
-                    Starting ₹{minFee.toLocaleString("en-IN")}/hr
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 font-semibold text-emerald-800 backdrop-blur-md">
-                  <ShieldCheck size={13} /> Razorpay Protected
-                </span>
+              {/* Micro Trust Stats — Infinite Right-to-Left Marquee */}
+              <div className="marquee-mask mt-5 w-full overflow-hidden">
+                <div className="marquee-track items-center gap-2.5 text-xs">
+                  {[0, 1].map((dupIdx) => (
+                    <div key={dupIdx} className="flex shrink-0 items-center gap-2.5 pr-2.5">
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3 py-1.5 font-semibold text-slate-800 backdrop-blur-md">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        {consultants.length} Verified Experts
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3 py-1.5 font-semibold text-slate-700 backdrop-blur-md">
+                        <Briefcase size={12} className="text-indigo-600" />
+                        {uniqueDomainsCount > 0 ? `${uniqueDomainsCount} Domains` : "All Domains"}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3 py-1.5 font-semibold text-slate-700 backdrop-blur-md">
+                        {minFee > 0 ? `Starting ₹${minFee.toLocaleString("en-IN")}/hr` : "Flexible Hourly Fees"}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 font-semibold text-emerald-800 backdrop-blur-md">
+                        <ShieldCheck size={13} /> Razorpay Protected
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/consultancy-panel"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-slate-300/90 bg-white/85 px-5 text-xs font-semibold text-slate-800 backdrop-blur-md transition hover:border-indigo-300 hover:bg-white sm:text-sm"
-              >
-                Consultants Dashboard
-              </Link>
+            <div className="w-full lg:w-auto lg:min-w-[240px]">
               <Link
                 href="/consultancy/register"
-                className="vuronix-gradient-btn inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg sm:text-sm"
+                className="vuronix-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
               >
                 <Plus size={16} /> Become a Consultant
               </Link>
@@ -223,7 +220,7 @@ export default function ConsultancyDirectoryPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl space-y-6 px-5 py-8 md:px-8">
+      <section className="mx-auto w-full max-w-7xl min-w-0 space-y-5 px-3 py-5 sm:space-y-6 sm:px-5 sm:py-8 md:px-8">
         {/* Search & Right-Side Filter Trigger Bar */}
         <div className="space-y-3">
           <form
@@ -231,15 +228,15 @@ export default function ConsultancyDirectoryPage() {
               e.preventDefault();
               loadConsultants({ search });
             }}
-            className="flex flex-col gap-2 rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-sm backdrop-blur-md sm:flex-row sm:items-center"
+            className="flex min-w-0 flex-col gap-2 rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-sm backdrop-blur-md sm:flex-row sm:items-center"
           >
-            <div className="relative flex flex-1 items-center">
-              <Search size={16} className="pointer-events-none absolute left-3.5 text-slate-400" />
+            <div className="relative flex min-w-0 flex-1 items-center">
+              <Search size={16} className="pointer-events-none absolute left-3.5 shrink-0 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name, expertise, skill (e.g., GST, Pitch Deck, AWS, AI)..."
-                className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                className="h-11 min-w-0 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
               />
             </div>
 
@@ -355,7 +352,7 @@ export default function ConsultancyDirectoryPage() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid w-full grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
             {consultants.map((c) => {
               const locked = !c.unlocked;
               const avail = AVAILABILITY_META[c.availability] || AVAILABILITY_META.Available;
@@ -369,12 +366,12 @@ export default function ConsultancyDirectoryPage() {
                   as="article"
                   intensity={6}
                   lift={-5}
-                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_8px_30px_-18px_rgba(15,23,42,0.18)] transition-colors hover:border-indigo-300 hover:shadow-[0_22px_45px_-20px_rgba(79,70,229,0.22)]"
+                  className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_8px_30px_-18px_rgba(15,23,42,0.18)] transition-colors hover:border-indigo-300 hover:shadow-[0_22px_45px_-20px_rgba(79,70,229,0.22)]"
                 >
                   {/* Subtle Top Accent Bar */}
                   <div className={`h-1 w-full bg-gradient-to-r ${avail.bar}`} />
 
-                  <div className="card-3d-depth flex flex-1 flex-col p-5">
+                  <div className="card-3d-depth flex min-w-0 flex-1 flex-col p-3.5 sm:p-5">
                     {/* Header: Avatar + Name + Availability */}
                     <div className="flex items-start gap-3.5">
                       <div className="relative shrink-0">
@@ -508,7 +505,7 @@ export default function ConsultancyDirectoryPage() {
                   </div>
 
                   {/* Clean Bottom Footer: Hourly Fee + Primary CTA */}
-                  <div className="card-3d-depth-sm flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
+                  <div className="card-3d-depth-sm flex min-w-0 flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 bg-slate-50/70 px-3.5 py-3 sm:px-5 sm:py-3.5">
                     <div>
                       <div className="flex items-baseline gap-1">
                         <span className="text-lg font-extrabold tracking-tight text-slate-950 tabular-nums">

@@ -514,9 +514,9 @@ export default function ProfileDetailTrigger({
         disabled={unlocking}
         onClick={handleOpen}
         title={`View full details for ${titleText}`}
-        className={`group/name inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-1 -mx-1 py-0.5 text-left font-semibold text-slate-950 transition hover:bg-[#eef3e8] hover:text-[#0a2e24] focus:outline-none focus:ring-2 focus:ring-[#1d5744]/40 disabled:opacity-60 ${className}`}
+        className={`group/name inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md px-1 -mx-1 py-0.5 text-left font-semibold text-slate-950 transition hover:bg-[#eef3e8] hover:text-[#0a2e24] focus:outline-none focus:ring-2 focus:ring-[#1d5744]/40 disabled:opacity-60 ${className}`}
       >
-        <span className="truncate underline decoration-slate-300 decoration-dotted underline-offset-2 group-hover/name:decoration-[#1d5744]">
+        <span className="min-w-0 truncate underline decoration-slate-300 decoration-dotted underline-offset-2 group-hover/name:decoration-[#1d5744]">
           {unlocking ? `Unlocking...` : titleText}
         </span>
         <ArrowUpRight

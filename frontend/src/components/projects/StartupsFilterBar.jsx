@@ -121,15 +121,15 @@ export default function StartupsFilterBar({ query = {}, facets = null }) {
         onSubmit={handleSearchSubmit}
         className="vuronix-surface flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
       >
-        <div className="relative flex flex-1 items-center">
-          <span className="pointer-events-none pl-3 text-slate-400">
+        <div className="relative flex min-w-0 flex-1 items-center">
+          <span className="pointer-events-none shrink-0 pl-3 text-slate-400">
             <TiltIcon iconName="Search" size={16} />
           </span>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search startups, sector, city..."
-            className="h-10 w-full border-0 bg-transparent px-3 text-sm outline-none focus:ring-0"
+            className="h-10 min-w-0 w-full border-0 bg-transparent px-2.5 text-sm outline-none focus:ring-0"
           />
         </div>
 
