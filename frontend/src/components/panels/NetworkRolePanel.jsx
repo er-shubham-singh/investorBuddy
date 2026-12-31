@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import PanelShell from "@/components/layout/PanelShell";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL, INDUSTRIES, INVESTOR_TYPES } from "@/lib/config";
@@ -972,6 +973,11 @@ export default function NetworkRolePanel({ roleType }) {
               {savingProfile ? <ButtonLoader label="Saving..." /> : `Save ${cfg.label} Profile`}
             </button>
           </form>
+        )}
+        {activeTab === "profile" && (
+          <div className="mt-5">
+            <DeleteAccountCard user={user} sourcePanel={`${roleType}-panel`} />
+          </div>
         )}
       </div>
     </PanelShell>

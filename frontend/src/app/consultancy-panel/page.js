@@ -46,6 +46,7 @@ import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import UpcomingMeetingPopup from "@/components/consultancy/UpcomingMeetingPopup";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import PanelShell from "@/components/layout/PanelShell";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
@@ -1348,6 +1349,12 @@ export default function ConsultancyPanelPage() {
                 {savingProfile ? <ButtonLoader label="Saving Profile..." /> : "Save Full Consultancy Profile"}
               </button>
             </form>
+          )}
+
+          {activeTab === "profile" && (
+            <div className="mt-5">
+              <DeleteAccountCard user={user} sourcePanel="consultancy-panel" />
+            </div>
           )}
 
           {/* BANK / UPI DETAILS */}

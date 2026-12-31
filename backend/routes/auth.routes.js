@@ -9,6 +9,7 @@ router.post("/login", auth.login);
 router.post("/firebase", auth.firebaseLogin);
 router.post("/logout", auth.logout);
 router.get("/me", protect, auth.me);
+router.delete("/me", protect, auth.deleteAccount);
 router.get("/linked-profiles", protect, auth.getLinkedProfiles);
 router.put("/profile", protect, auth.updateProfile);
 router.post("/send-email-verification", protect, auth.sendEmailVerification);

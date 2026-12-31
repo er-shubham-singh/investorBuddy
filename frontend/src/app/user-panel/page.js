@@ -9,6 +9,7 @@ import TiltIcon from "@/components/ui/TiltIcon";
 import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import PanelShell from "@/components/layout/PanelShell";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { API_URL } from "@/lib/config";
 import { signOutFirebase } from "@/lib/firebase";
@@ -725,6 +726,9 @@ export default function UserPanelPage() {
                   )}
                 </div>
               </div>
+            </div>
+            <div className="mt-6">
+              <DeleteAccountCard user={user} sourcePanel="user-panel" />
             </div>
       </div>
     </PanelShell>

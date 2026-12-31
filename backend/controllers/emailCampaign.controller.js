@@ -5,6 +5,7 @@ const Investor = require("../models/Investor");
 const Consultant = require("../models/Consultant");
 const EmailPreference = require("../models/EmailPreference");
 const EmailCampaign = require("../models/EmailCampaign");
+const EmailDeliveryLog = require("../models/EmailDeliveryLog");
 const {
   isZohoEmailConfigured,
   sendCustomCampaignEmail,
@@ -30,8 +31,23 @@ function buildSafeSearchOr(cat, search) {
   ];
 }
 
+function isFatalQuotaOrBlockError(reason = "") {
+  const txt = String(reason || "").toLowerCase();
+  return (
+    txt.includes("account blocked") ||
+    txt.includes("account suspended") ||
+    txt.includes("trial mail sending limit") ||
+    txt.includes("daily limit") ||
+    txt.includes("sending limit exceeded") ||
+    txt.includes("credit") && (txt.includes("insufficient") || txt.includes("exhausted") || txt.includes("low")) ||
+    txt.includes("invalid api") ||
+    txt.includes("unauthorized")
+  );
+}
+
 async function processCampaignChunks({
   campaignId,
+  categoryId = "custom",
   toSend,
   cleanSubject,
   cleanBody,
@@ -48,10 +64,13 @@ async function processCampaignChunks({
   let processedCount = 0;
   const failedDetails = [];
   let cancelled = false;
+  let stopReason = "";
+  let consecutiveFatalErrors = 0;
 
   for (let i = 0; i < toSend.length; i += chunkSize) {
     if (cancelledCampaigns.has(String(campaignId))) {
       cancelled = true;
+      stopReason = "Manually stopped by admin.";
       cancelledCampaigns.delete(String(campaignId));
       break;
     }
@@ -98,12 +117,50 @@ async function processCampaignChunks({
     );
 
     const newFails = [];
+    const logOps = [];
+    const now = new Date();
     for (const r of results) {
       processedCount += 1;
       if (r.ok) {
         sentCount += 1;
+        consecutiveFatalErrors = 0;
+        logOps.push({
+          updateOne: {
+            filter: { email: r.recipient.email, category: categoryId },
+            update: {
+              $set: {
+                name: r.recipient.name,
+                status: "sent",
+                reason: "",
+                campaignId,
+                subject: cleanSubject,
+                sentAt: now,
+              },
+            },
+            upsert: true,
+          },
+        });
       } else {
         failedCount += 1;
+        if (isFatalQuotaOrBlockError(r.reason)) {
+          consecutiveFatalErrors += 1;
+          stopReason = `Auto-stopped due to Zoho error: ${r.reason}`;
+        }
+        logOps.push({
+          updateOne: {
+            filter: { email: r.recipient.email, category: categoryId },
+            update: {
+              $set: {
+                name: r.recipient.name,
+                status: "failed",
+                reason: String(r.reason || "").slice(0, 300),
+                campaignId,
+                subject: cleanSubject,
+              },
+            },
+            upsert: true,
+          },
+        });
         if (failedDetails.length < 500) {
           const entry = {
             email: r.recipient.email,
@@ -116,14 +173,24 @@ async function processCampaignChunks({
       }
     }
 
+    if (logOps.length > 0) {
+      await EmailDeliveryLog.bulkWrite(logOps, { ordered: false }).catch(() => {});
+    }
+
     // Persist progress after every chunk so admin UI & refreshes stay 100% live
     const updateOp = {
-      $set: { sentCount, failedCount, processedCount },
+      $set: { sentCount, failedCount, processedCount, ...(stopReason ? { stopReason } : {}) },
       ...(newFails.length > 0
         ? { $push: { failedDetails: { $each: newFails, $slice: 500 } } }
         : {}),
     };
     await EmailCampaign.findByIdAndUpdate(campaignId, updateOp).catch(() => {});
+
+    // Stop immediately on account block / quota limit so remaining contacts stay clean
+    if (consecutiveFatalErrors >= 2 || (chunk.length === 1 && consecutiveFatalErrors >= 1)) {
+      cancelled = true;
+      break;
+    }
 
     if (delayMs > 0 && i + chunkSize < toSend.length) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -135,12 +202,13 @@ async function processCampaignChunks({
       sentCount,
       failedCount,
       processedCount,
+      stopReason,
       status: cancelled ? "cancelled" : "completed",
       completedAt: new Date(),
     },
   }).catch(() => {});
 
-  return { sentCount, failedCount, processedCount, failedDetails, cancelled };
+  return { sentCount, failedCount, processedCount, failedDetails, cancelled, stopReason };
 }
 
 const CATEGORY_DEFS = [
@@ -181,19 +249,24 @@ exports.getCategories = async (req, res) => {
   const counts = await Promise.all(
     CATEGORY_DEFS.map(async (cat) => {
       const Model = getModelBySource(cat.source);
-      const count = await Model.countDocuments(cat.filter).catch(() => 0);
+      const [count, alreadySentCount] = await Promise.all([
+        Model.countDocuments(cat.filter).catch(() => 0),
+        EmailDeliveryLog.countDocuments({ category: cat.id, status: "sent" }).catch(() => 0),
+      ]);
       return {
         id: cat.id,
         label: cat.label,
         source: cat.source,
         defaultRole: cat.defaultRole,
         count,
+        alreadySentCount,
       };
     }),
   );
 
-  const [unsubscribedCount, campaignsAgg] = await Promise.all([
+  const [unsubscribedCount, totalSentLoggedCount, campaignsAgg] = await Promise.all([
     EmailPreference.countDocuments({ unsubscribed: true }).catch(() => 0),
+    EmailDeliveryLog.countDocuments({ status: "sent" }).catch(() => 0),
     EmailCampaign.aggregate([
       {
         $group: {
@@ -220,6 +293,7 @@ exports.getCategories = async (req, res) => {
       zohoConfigured: isZohoEmailConfigured(),
       categories: counts,
       unsubscribedCount,
+      totalSentLoggedCount,
       summary,
     },
   });
@@ -231,6 +305,7 @@ exports.listRecipients = async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 10), 100);
   const search = String(req.query.search || "").trim();
   const hideUnsubscribed = String(req.query.hideUnsubscribed || "") === "1";
+  const hideAlreadySent = String(req.query.hideAlreadySent || "") === "1";
 
   const filter = { ...cat.filter };
   if (search) {
@@ -246,13 +321,19 @@ exports.listRecipients = async (req, res) => {
     ];
   }
 
-  let unsubEmails = [];
+  const excludedEmails = new Set();
   if (hideUnsubscribed) {
     const prefs = await EmailPreference.find({ unsubscribed: true }).select("email").lean();
-    unsubEmails = prefs.map((p) => String(p.email).toLowerCase());
-    if (unsubEmails.length > 0) {
-      filter.email = { ...EMAIL_PRESENT.email, $nin: ["", null, ...unsubEmails] };
-    }
+    prefs.forEach((p) => excludedEmails.add(String(p.email).toLowerCase()));
+  }
+  if (hideAlreadySent) {
+    const sentLogs = await EmailDeliveryLog.find({ category: cat.id, status: "sent" })
+      .select("email")
+      .lean();
+    sentLogs.forEach((s) => excludedEmails.add(String(s.email).toLowerCase()));
+  }
+  if (excludedEmails.size > 0) {
+    filter.email = { ...EMAIL_PRESENT.email, $nin: ["", null, ...Array.from(excludedEmails)] };
   }
 
   const Model = getModelBySource(cat.source);
@@ -279,21 +360,30 @@ exports.listRecipients = async (req, res) => {
     .map((d) => String(d.email || "").trim().toLowerCase())
     .filter((e) => e.includes("@"));
 
-  const [matchedUsers, matchedUnsubs] = await Promise.all([
+  const [matchedUsers, matchedUnsubs, matchedLogs, categorySentCount, categoryTotal] = await Promise.all([
     emails.length > 0
       ? User.find({ email: { $in: emails } }).select("email role isEmailVerified").lean()
       : [],
     emails.length > 0
       ? EmailPreference.find({ email: { $in: emails }, unsubscribed: true }).select("email").lean()
       : [],
+    emails.length > 0
+      ? EmailDeliveryLog.find({ email: { $in: emails }, category: cat.id })
+          .select("email status reason sentAt")
+          .lean()
+      : [],
+    EmailDeliveryLog.countDocuments({ category: cat.id, status: "sent" }).catch(() => 0),
+    Model.countDocuments(cat.filter).catch(() => 0),
   ]);
 
   const userMap = new Map(matchedUsers.map((u) => [String(u.email).toLowerCase(), u]));
   const unsubSet = new Set(matchedUnsubs.map((p) => String(p.email).toLowerCase()));
+  const logMap = new Map(matchedLogs.map((l) => [String(l.email).toLowerCase(), l]));
 
   const recipients = docs.map((d) => {
     const cleanEmail = String(d.email || "").trim().toLowerCase();
     const matchedUser = userMap.get(cleanEmail) || null;
+    const log = logMap.get(cleanEmail) || null;
     return {
       _id: String(d._id),
       source: cat.source,
@@ -311,6 +401,10 @@ exports.listRecipients = async (req, res) => {
       isRegistered: Boolean(matchedUser),
       isEmailVerified: Boolean(matchedUser?.isEmailVerified),
       unsubscribed: unsubSet.has(cleanEmail),
+      alreadySent: log?.status === "sent",
+      lastSendStatus: log?.status || "",
+      lastSendReason: log?.reason || "",
+      lastSentAt: log?.sentAt || null,
     };
   });
 
@@ -319,6 +413,8 @@ exports.listRecipients = async (req, res) => {
     data: {
       category: cat.id,
       categoryLabel: cat.label,
+      categorySentCount,
+      categoryRemainingCount: Math.max(0, categoryTotal - categorySentCount),
       recipients,
       pagination: {
         page,
@@ -341,6 +437,7 @@ exports.sendCampaign = async (req, res) => {
     selectedRecipients = [],
     sendToCategory = false,
     sendAllInCategory = false,
+    skipAlreadySent = true,
     maxBatch = 0,
     skipCount = 0,
     search = "",
@@ -425,23 +522,42 @@ exports.sendCampaign = async (req, res) => {
   }
 
   const allEmails = deduped.map((r) => r.email);
-  const [unsubDocs, existingUsers] = await Promise.all([
+  const [unsubDocs, alreadySentDocs, existingUsers] = await Promise.all([
     EmailPreference.find({ email: { $in: allEmails }, unsubscribed: true }).select("email").lean(),
+    skipAlreadySent
+      ? EmailDeliveryLog.find({ email: { $in: allEmails }, category: cat.id, status: "sent" })
+          .select("email")
+          .lean()
+      : [],
     User.find({ email: { $in: allEmails } }).select("email role").lean(),
   ]);
 
   const unsubSet = new Set(unsubDocs.map((p) => String(p.email).toLowerCase()));
+  const alreadySentSet = new Set(alreadySentDocs.map((s) => String(s.email).toLowerCase()));
   const existingRoleMap = new Map(existingUsers.map((u) => [String(u.email).toLowerCase(), u.role]));
 
   const toSend = [];
   const skippedDetails = [];
+  let skippedUnsubscribedCount = 0;
+  let skippedAlreadySentCount = 0;
 
   for (const r of deduped) {
     if (unsubSet.has(r.email)) {
+      skippedUnsubscribedCount += 1;
       skippedDetails.push({ email: r.email, name: r.name, reason: "Unsubscribed" });
+    } else if (skipAlreadySent && alreadySentSet.has(r.email)) {
+      skippedAlreadySentCount += 1;
+      skippedDetails.push({ email: r.email, name: r.name, reason: "Already sent" });
     } else {
       toSend.push(r);
     }
+  }
+
+  if (toSend.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: `All ${deduped.length.toLocaleString("en-IN")} selected recipient(s) were skipped (${skippedAlreadySentCount} already sent, ${skippedUnsubscribedCount} unsubscribed).`,
+    });
   }
 
   // Create campaign record right away
@@ -457,8 +573,10 @@ exports.sendCampaign = async (req, res) => {
     processedCount: 0,
     sentCount: 0,
     failedCount: 0,
-    skippedUnsubscribedCount: skippedDetails.length,
-    status: isLargeBatch ? "running" : "running",
+    skippedUnsubscribedCount,
+    skippedAlreadySentCount,
+    stopReason: "",
+    status: "running",
     failedDetails: [],
     skippedDetails: skippedDetails.slice(0, 200),
     sentBy: req.user._id,
@@ -469,6 +587,7 @@ exports.sendCampaign = async (req, res) => {
   if (!isLargeBatch) {
     await processCampaignChunks({
       campaignId: campaign._id,
+      categoryId: cat.id,
       toSend,
       cleanSubject,
       cleanBody,
@@ -483,15 +602,16 @@ exports.sendCampaign = async (req, res) => {
     const finalDoc = await EmailCampaign.findById(campaign._id).lean();
     return res.json({
       success: true,
-      message: `Sent ${finalDoc.sentCount} of ${deduped.length} email(s).${finalDoc.failedCount ? ` ${finalDoc.failedCount} failed.` : ""}${skippedDetails.length ? ` ${skippedDetails.length} skipped (unsubscribed).` : ""}`,
+      message: `Sent ${finalDoc.sentCount} of ${toSend.length} email(s).${finalDoc.failedCount ? ` ${finalDoc.failedCount} failed.` : ""}${skippedAlreadySentCount ? ` ${skippedAlreadySentCount} skipped (already sent).` : ""}${skippedUnsubscribedCount ? ` ${skippedUnsubscribedCount} skipped (unsubscribed).` : ""}${finalDoc.stopReason ? ` ${finalDoc.stopReason}` : ""}`,
       data: { campaign: finalDoc, runningInBackground: false },
     });
   }
 
-  // Large sends (26, 1,000, 7,000+): return 202 immediately & process cleanly in background
+  // Large sends (26, 1,000, 10,000+): return 202 immediately & process cleanly in background
   setImmediate(() => {
     processCampaignChunks({
       campaignId: campaign._id,
+      categoryId: cat.id,
       toSend,
       cleanSubject,
       cleanBody,
@@ -505,14 +625,14 @@ exports.sendCampaign = async (req, res) => {
     }).catch(async (err) => {
       console.error("Background email campaign failed:", err?.message || err);
       await EmailCampaign.findByIdAndUpdate(campaign._id, {
-        $set: { status: "failed", completedAt: new Date() },
+        $set: { status: "failed", stopReason: err?.message || "Unexpected error", completedAt: new Date() },
       }).catch(() => {});
     });
   });
 
   return res.status(202).json({
     success: true,
-    message: `Started sending ${toSend.length.toLocaleString("en-IN")} email(s) in the background! Track live progress below.`,
+    message: `Started sending ${toSend.length.toLocaleString("en-IN")} email(s) in the background${skippedAlreadySentCount ? ` (skipping ${skippedAlreadySentCount.toLocaleString("en-IN")} already sent)` : ""}! Track live progress below.`,
     data: { campaign, runningInBackground: true },
   });
 };
@@ -652,3 +772,54 @@ exports.removeUnsubscribedFromDb = async (req, res) => {
     data: { email, deleted, totalRemoved },
   });
 };
+
+exports.listSentLogs = async (req, res) => {
+  const category = String(req.query.category || "all").trim();
+  const status = String(req.query.status || "sent").trim();
+  const search = String(req.query.search || "").trim();
+  const page = Math.max(Number(req.query.page) || 1, 1);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 10), 100);
+
+  const filter = {};
+  if (category && category !== "all") filter.category = category;
+  if (status && ["sent", "failed"].includes(status)) filter.status = status;
+  if (search) {
+    const safe = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = new RegExp(safe, "i");
+    filter.$or = [{ email: rx }, { name: rx }, { reason: rx }, { subject: rx }];
+  }
+
+  const [logs, total, sentCount, failedCount] = await Promise.all([
+    EmailDeliveryLog.find(filter)
+      .sort({ sentAt: -1, updatedAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    EmailDeliveryLog.countDocuments(filter),
+    EmailDeliveryLog.countDocuments({
+      ...(category && category !== "all" ? { category } : {}),
+      status: "sent",
+    }),
+    EmailDeliveryLog.countDocuments({
+      ...(category && category !== "all" ? { category } : {}),
+      status: "failed",
+    }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      logs,
+      counts: { sent: sentCount, failed: failedCount },
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.max(1, Math.ceil(total / limit)),
+      },
+    },
+  });
+};
+
+exports.CATEGORY_DEFS = CATEGORY_DEFS;
+exports.getModelBySource = getModelBySource;

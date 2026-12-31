@@ -42,6 +42,11 @@ export default function AdminWelcomeMailPage() {
   const [loadingRecipients, setLoadingRecipients] = useState(false);
   const [search, setSearch] = useState("");
   const [hideUnsubscribed, setHideUnsubscribed] = useState(false);
+  const [skipAlreadySent, setSkipAlreadySent] = useState(true);
+  const [hideAlreadySent, setHideAlreadySent] = useState(false);
+  const [categorySentCount, setCategorySentCount] = useState(0);
+  const [categoryRemainingCount, setCategoryRemainingCount] = useState(0);
+  const [totalSentLoggedCount, setTotalSentLoggedCount] = useState(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, pages: 1 });
   const [selectedMap, setSelectedMap] = useState({}); // { [email]: { email, name, role } }
@@ -61,10 +66,17 @@ export default function AdminWelcomeMailPage() {
   const [lastReport, setLastReport] = useState(null);
   const [showFailedReport, setShowFailedReport] = useState(true);
 
-  // History & Unsubscribed tabs
+  // History, Sent Logs & Unsubscribed tabs
   const [campaigns, setCampaigns] = useState([]);
   const [expandedCampaignId, setExpandedCampaignId] = useState("");
   const [unsubscribedList, setUnsubscribedList] = useState([]);
+  const [sentLogs, setSentLogs] = useState([]);
+  const [sentLogStatus, setSentLogStatus] = useState("sent");
+  const [sentLogCategory, setSentLogCategory] = useState("all");
+  const [sentLogSearch, setSentLogSearch] = useState("");
+  const [sentLogCounts, setSentLogCounts] = useState({ sent: 0, failed: 0 });
+  const [sentLogPage, setSentLogPage] = useState(1);
+  const [sentLogPages, setSentLogPages] = useState(1);
   const [loadingSecondary, setLoadingSecondary] = useState(false);
   const [removingEmail, setRemovingEmail] = useState("");
 
@@ -76,6 +88,7 @@ export default function AdminWelcomeMailPage() {
         setZohoConfigured(Boolean(d.zohoConfigured));
         setCategories(d.categories || []);
         setUnsubscribedCount(Number(d.unsubscribedCount || 0));
+        setTotalSentLoggedCount(Number(d.totalSentLoggedCount || 0));
         if (d.summary) setSummary(d.summary);
       }
     } catch {
@@ -85,7 +98,38 @@ export default function AdminWelcomeMailPage() {
     }
   }
 
-  async function loadRecipients(cat = selectedCategory, p = 1, q = search, hideUnsub = hideUnsubscribed) {
+  async function loadSentLogs(cat = sentLogCategory, st = sentLogStatus, p = 1, q = sentLogSearch) {
+    setLoadingSecondary(true);
+    try {
+      const params = new URLSearchParams({
+        category: cat,
+        status: st,
+        page: String(p),
+        limit: "50",
+      });
+      if (q.trim()) params.set("search", q.trim());
+      const r = await fetch(`${API_URL}/admin/welcome-mail/sent-logs?${params}`, {
+        credentials: "include",
+      });
+      if (r.ok) {
+        const d = (await r.json())?.data || {};
+        setSentLogs(d.logs || []);
+        if (d.counts) setSentLogCounts(d.counts);
+        setSentLogPage(d.pagination?.page || p);
+        setSentLogPages(d.pagination?.pages || 1);
+      }
+    } finally {
+      setLoadingSecondary(false);
+    }
+  }
+
+  async function loadRecipients(
+    cat = selectedCategory,
+    p = 1,
+    q = search,
+    hideUnsub = hideUnsubscribed,
+    hideSent = hideAlreadySent,
+  ) {
     setLoadingRecipients(true);
     try {
       const params = new URLSearchParams({
@@ -95,6 +139,7 @@ export default function AdminWelcomeMailPage() {
       });
       if (q.trim()) params.set("search", q.trim());
       if (hideUnsub) params.set("hideUnsubscribed", "1");
+      if (hideSent) params.set("hideAlreadySent", "1");
 
       const r = await fetch(`${API_URL}/admin/welcome-mail/recipients?${params}`, {
         credentials: "include",
@@ -102,6 +147,8 @@ export default function AdminWelcomeMailPage() {
       if (r.ok) {
         const d = (await r.json())?.data || {};
         setRecipients(d.recipients || []);
+        setCategorySentCount(Number(d.categorySentCount || 0));
+        setCategoryRemainingCount(Number(d.categoryRemainingCount || 0));
         setPagination(d.pagination || { page: p, limit: 50, total: 0, pages: 1 });
         setPage(p);
       }
@@ -184,6 +231,8 @@ export default function AdminWelcomeMailPage() {
   useEffect(() => {
     if (activeTab === "history") loadCampaigns();
     if (activeTab === "unsubscribed") loadUnsubscribed();
+    if (activeTab === "sent") loadSentLogs(sentLogCategory, sentLogStatus, 1, sentLogSearch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   const selectedCount = useMemo(() => Object.keys(selectedMap).length, [selectedMap]);
@@ -278,6 +327,7 @@ export default function AdminWelcomeMailPage() {
           selectedRecipients: effectiveSendAll ? [] : picked,
           sendToCategory: effectiveSendAll,
           sendAllInCategory: effectiveSendAll,
+          skipAlreadySent,
           search: search.trim(),
         }),
       });
@@ -417,6 +467,7 @@ export default function AdminWelcomeMailPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
           { id: "compose", label: "Compose & Send", icon: Send },
+          { id: "sent", label: `Already Sent (${totalSentLoggedCount.toLocaleString("en-IN")})`, icon: CheckCircle2 },
           { id: "history", label: "Campaign History", icon: History },
           { id: "unsubscribed", label: `Unsubscribed (${unsubscribedCount})`, icon: MailX },
         ].map(({ id, label, icon: Icon }) => (
@@ -526,7 +577,7 @@ export default function AdminWelcomeMailPage() {
                 </div>
               )}
 
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-slate-500">Total Targeted</p>
                   <p className="mt-0.5 text-lg font-bold text-slate-950 tabular-nums">
@@ -546,12 +597,23 @@ export default function AdminWelcomeMailPage() {
                   </p>
                 </div>
                 <div className="rounded-lg bg-white p-3 text-xs">
+                  <p className="text-[#1d5744]">Skipped (Already Sent)</p>
+                  <p className="mt-0.5 text-lg font-bold text-[#0a2e24] tabular-nums">
+                    {Number(lastReport.skippedAlreadySentCount || 0).toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-white p-3 text-xs">
                   <p className="text-amber-700">Skipped (Unsubscribed)</p>
                   <p className="mt-0.5 text-lg font-bold text-amber-700 tabular-nums">
                     {Number(lastReport.skippedUnsubscribedCount || 0).toLocaleString("en-IN")}
                   </p>
                 </div>
               </div>
+              {lastReport.stopReason && (
+                <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                  {lastReport.stopReason}
+                </div>
+              )}
               {lastReport.failedDetails?.length > 0 && (
                 <div className="mt-3">
                   <button
@@ -695,17 +757,42 @@ export default function AdminWelcomeMailPage() {
                 </button>
               </form>
 
+              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-[#0a2e24]">
+                <input
+                  type="checkbox"
+                  checked={skipAlreadySent}
+                  onChange={(e) => setSkipAlreadySent(e.target.checked)}
+                />
+                Skip already sent ({categorySentCount.toLocaleString("en-IN")})
+              </label>
+
+              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={hideAlreadySent}
+                  onChange={(e) => {
+                    setHideAlreadySent(e.target.checked);
+                    loadRecipients(selectedCategory, 1, search, hideUnsubscribed, e.target.checked);
+                  }}
+                />
+                Hide sent rows
+              </label>
+
               <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
                 <input
                   type="checkbox"
                   checked={hideUnsubscribed}
                   onChange={(e) => {
                     setHideUnsubscribed(e.target.checked);
-                    loadRecipients(selectedCategory, 1, search, e.target.checked);
+                    loadRecipients(selectedCategory, 1, search, e.target.checked, hideAlreadySent);
                   }}
                 />
                 Hide unsubscribed
               </label>
+
+              <span className="rounded-full bg-[#eef3e8] px-2.5 py-1 text-[11px] font-bold text-[#0a2e24]">
+                {categoryRemainingCount.toLocaleString("en-IN")} unsent remaining
+              </span>
 
               <button
                 type="button"
@@ -785,19 +872,35 @@ export default function AdminWelcomeMailPage() {
                           <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">{rec.email}</td>
                           <td className="px-3 py-2.5 text-slate-500">{rec.subtitle || rec.role}</td>
                           <td className="px-3 py-2.5">
-                            {rec.unsubscribed ? (
-                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                                Unsubscribed
-                              </span>
-                            ) : rec.isRegistered ? (
-                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                                Registered{rec.isEmailVerified ? " ✓" : ""}
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                Seeded
-                              </span>
-                            )}
+                            <div className="flex flex-wrap gap-1">
+                              {rec.unsubscribed ? (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                  Unsubscribed
+                                </span>
+                              ) : rec.alreadySent ? (
+                                <span
+                                  title={rec.lastSentAt ? `Sent on ${new Date(rec.lastSentAt).toLocaleString("en-IN")}` : "Already sent"}
+                                  className="rounded-full bg-[#0a2e24] px-2 py-0.5 text-[10px] font-bold text-white"
+                                >
+                                  Sent ✓
+                                </span>
+                              ) : rec.lastSendStatus === "failed" ? (
+                                <span
+                                  title={rec.lastSendReason || "Failed previously"}
+                                  className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                                >
+                                  Failed (Retry)
+                                </span>
+                              ) : rec.isRegistered ? (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  Registered{rec.isEmailVerified ? " ✓" : ""}
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  Seeded
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1007,6 +1110,148 @@ export default function AdminWelcomeMailPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB 1B: ALREADY SENT & FAILED DELIVERY LOG */}
+      {activeTab === "sent" && (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-950">
+                Delivery Log — Already Sent ({sentLogCounts.sent.toLocaleString("en-IN")}) &amp; Failed ({sentLogCounts.failed.toLocaleString("en-IN")})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Every contact marked <strong>Sent ✓</strong> is automatically skipped when <strong>Skip already sent</strong> is checked, so you can safely resume after an account block or limit.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ["sent", `Sent (${sentLogCounts.sent})`],
+                ["failed", `Failed (${sentLogCounts.failed})`],
+              ].map(([val, lbl]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => {
+                    setSentLogStatus(val);
+                    loadSentLogs(sentLogCategory, val, 1, sentLogSearch);
+                  }}
+                  className={`h-8 rounded-full border px-3 text-xs font-semibold ${
+                    sentLogStatus === val
+                      ? "border-[#0a2e24] bg-[#0a2e24] text-white"
+                      : "border-slate-200 bg-white text-slate-700"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 p-3">
+            <select
+              value={sentLogCategory}
+              onChange={(e) => {
+                setSentLogCategory(e.target.value);
+                loadSentLogs(e.target.value, sentLogStatus, 1, sentLogSearch);
+              }}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold outline-none"
+            >
+              <option value="all">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label} ({Number(c.alreadySentCount || 0).toLocaleString("en-IN")} sent)
+                </option>
+              ))}
+            </select>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadSentLogs(sentLogCategory, sentLogStatus, 1, sentLogSearch);
+              }}
+              className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5"
+            >
+              <Search size={13} className="text-slate-400" />
+              <input
+                value={sentLogSearch}
+                onChange={(e) => setSentLogSearch(e.target.value)}
+                placeholder="Search sent/failed email, name, or reason..."
+                className="h-9 flex-1 bg-transparent text-xs outline-none"
+              />
+              <button type="submit" className="text-xs font-bold text-[#1d5744]">
+                Search
+              </button>
+            </form>
+          </div>
+
+          {loadingSecondary ? (
+            <p className="py-12 text-center text-xs text-slate-500">Loading delivery logs...</p>
+          ) : sentLogs.length === 0 ? (
+            <p className="py-12 text-center text-xs text-slate-500">No logged records for this filter yet.</p>
+          ) : (
+            <div className="max-h-[460px] overflow-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2.5">Name</th>
+                    <th className="px-3 py-2.5">Email</th>
+                    <th className="px-3 py-2.5">Category</th>
+                    <th className="px-3 py-2.5">Status / Reason</th>
+                    <th className="px-3 py-2.5">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sentLogs.map((log) => (
+                    <tr key={log._id} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5 font-semibold text-slate-900">{log.name || "—"}</td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">{log.email}</td>
+                      <td className="px-3 py-2.5 text-slate-500">{log.category}</td>
+                      <td className="px-3 py-2.5">
+                        {log.status === "sent" ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Sent ✓
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                            {log.reason || "Failed"}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] text-slate-400">
+                        {new Date(log.sentAt || log.updatedAt).toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {sentLogPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs">
+              <span className="text-slate-500">Page {sentLogPage} of {sentLogPages}</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={sentLogPage <= 1}
+                  onClick={() => loadSentLogs(sentLogCategory, sentLogStatus, sentLogPage - 1, sentLogSearch)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  <ArrowLeft size={13} /> Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={sentLogPage >= sentLogPages}
+                  onClick={() => loadSentLogs(sentLogCategory, sentLogStatus, sentLogPage + 1, sentLogSearch)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  Next <ArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

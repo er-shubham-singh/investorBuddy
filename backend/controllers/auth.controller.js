@@ -844,3 +844,47 @@ exports.verifyEmail = async (req, res) => {
     data: { user: serializeUser(user) },
   });
 };
+
+exports.deleteAccount = async (req, res) => {
+  const user = await User.findById(req.user._id).select("-password");
+  if (!user) {
+    return res.status(404).json({ success: false, message: "Account not found." });
+  }
+  if (user.role === "admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Admin accounts cannot be self-deleted.",
+    });
+  }
+
+  const confirmText = String(req.body?.confirmText || "").trim().toUpperCase();
+  if (confirmText !== "DELETE") {
+    return res.status(400).json({
+      success: false,
+      message: "Please type DELETE to permanently confirm account deletion.",
+    });
+  }
+
+  const { performAccountDeletion } = require("../utils/accountDeletion");
+  const audit = await performAccountDeletion({
+    targetUser: user,
+    deletedBy: user,
+    deletedByType: "self",
+    sourcePanel: String(req.body?.sourcePanel || `${user.role}-panel`).trim(),
+    reason: String(req.body?.reason || "").trim(),
+  });
+
+  const opts = getCookieOptions();
+  res.clearCookie("token", {
+    httpOnly: opts.httpOnly,
+    secure: opts.secure,
+    sameSite: opts.sameSite,
+    path: opts.path,
+  });
+
+  res.json({
+    success: true,
+    message: "Your account has been permanently deleted.",
+    data: { deletedAccountId: audit._id },
+  });
+};

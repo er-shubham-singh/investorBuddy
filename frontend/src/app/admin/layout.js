@@ -258,8 +258,8 @@ export default function AdminLayout({ children }) {
           </div>
         </div>
 
-        {/* Scroll-free Compact Vertical Nav */}
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 md:overflow-visible">
+        {/* Scrollable Vertical Nav */}
+        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:thin]">
           {isJobsMode && (
             <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#1d5744]">
               Jobs &amp; Hiring Section
@@ -381,8 +381,8 @@ export default function AdminLayout({ children }) {
         {sidebarInner(true)}
       </aside>
 
-      {/* Desktop Fixed Scroll-Free Sidebar (sticky h-screen) */}
-      <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:block md:h-screen">
+      {/* Desktop Fixed Sidebar with internal vertical scroll (sticky h-screen) */}
+      <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-hidden">
         {sidebarInner(false)}
       </aside>
 

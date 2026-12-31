@@ -26,6 +26,7 @@ import MeetingJoinControl from "@/components/consultancy/MeetingJoinControl";
 import UpcomingMeetingPopup from "@/components/consultancy/UpcomingMeetingPopup";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import PanelShell from "@/components/layout/PanelShell";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import TiltCard3D from "@/components/ui/TiltCard3D";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
@@ -472,6 +473,11 @@ export default function ClientPanelPage() {
                 {savingProfile ? <ButtonLoader label="Saving..." /> : "Save Profile"}
               </button>
             </form>
+          )}
+          {activeTab === "profile" && (
+            <div className="mt-5 max-w-2xl">
+              <DeleteAccountCard user={user} sourcePanel="client-panel" />
+            </div>
           )}
         </div>
       </PanelShell>

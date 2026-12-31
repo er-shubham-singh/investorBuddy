@@ -55,6 +55,7 @@ import FirebaseAuthButton from "@/components/auth/FirebaseAuthButton";
 import PanelAccessGate from "@/components/auth/PanelAccessGate";
 import PanelShell from "@/components/layout/PanelShell";
 import NotificationBell from "@/components/layout/NotificationBell";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { ButtonLoader, PageLoader } from "@/components/ui/Loader";
 import { toast } from "@/components/ui/ToastProvider";
 import { API_URL, BID_TYPES, INDUSTRIES, INVESTOR_TYPE_GROUPS, LIFECYCLE_STAGES } from "@/lib/config";
@@ -2132,6 +2133,8 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 </form>
+
+                <DeleteAccountCard user={user} sourcePanel="dashboard" />
               </div>
             </div>
           )}

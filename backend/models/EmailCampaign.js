@@ -22,6 +22,8 @@ const emailCampaignSchema = new mongoose.Schema(
     sentCount: { type: Number, default: 0, min: 0 },
     failedCount: { type: Number, default: 0, min: 0 },
     skippedUnsubscribedCount: { type: Number, default: 0, min: 0 },
+    skippedAlreadySentCount: { type: Number, default: 0, min: 0 },
+    stopReason: { type: String, trim: true, default: "" },
     status: {
       type: String,
       enum: ["queued", "running", "completed", "cancelled", "failed"],

@@ -29,6 +29,8 @@ router.patch("/interests/:id/status", interests.updateStatus);
 router.get("/cofounders", cofounders.adminList);
 router.patch("/cofounders/:id/status", cofounders.setStatus);
 router.get("/users", admin.listUsers);
+router.get("/users/analytics", admin.userEmailAnalytics);
+router.get("/users/deleted", admin.listDeletedUsers);
 router.patch("/users/:id/status", admin.updateUserStatus);
 router.delete("/users/:id", admin.deleteUser);
 router.get("/investors", async (req, res) => {
@@ -70,6 +72,7 @@ router.get("/welcome-mail/campaigns", emailCampaign.listCampaigns);
 router.get("/welcome-mail/campaigns/:id", emailCampaign.getCampaignById);
 router.post("/welcome-mail/campaigns/:id/cancel", emailCampaign.cancelCampaign);
 router.get("/welcome-mail/unsubscribed", emailCampaign.listUnsubscribed);
+router.get("/welcome-mail/sent-logs", emailCampaign.listSentLogs);
 router.post("/welcome-mail/unsubscribed/remove-from-db", emailCampaign.removeUnsubscribedFromDb);
 router.get("/jobs/dashboard", jobs.adminDashboard);
 router.get("/jobs/applications", jobs.adminListApplications);
