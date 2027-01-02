@@ -240,11 +240,11 @@ exports.listPublic = async (req, res) => {
   if (req.query.search) filter.$text = { $search: req.query.search };
 
   const sortMap = {
-    featured: { isFeatured: -1, createdAt: -1 },
-    newest: { createdAt: -1 },
-    mostFunded: { fundingRaised: -1, createdAt: -1 },
-    mostRounds: { roundsRaisedCount: -1, fundingRaised: -1 },
-    mostBidded: { bidCount: -1, totalBidAmount: -1 },
+    featured: { isFeatured: -1, createdAt: -1, _id: -1 },
+    newest: { createdAt: -1, _id: -1 },
+    mostFunded: { fundingRaised: -1, createdAt: -1, _id: -1 },
+    mostRounds: { roundsRaisedCount: -1, fundingRaised: -1, _id: -1 },
+    mostBidded: { bidCount: -1, totalBidAmount: -1, _id: -1 },
   };
   const sort = sortMap[req.query.sort] || sortMap.featured;
 

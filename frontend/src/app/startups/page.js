@@ -1,8 +1,8 @@
 import Link from "next/link";
 import PublicNav from "@/components/layout/PublicNav";
 import PublicFooter from "@/components/layout/PublicFooter";
-import ProjectCard from "@/components/projects/ProjectCard";
 import StartupsFilterBar from "@/components/projects/StartupsFilterBar";
+import StartupsInfiniteGrid from "@/components/projects/StartupsInfiniteGrid";
 import MyProjectsLink from "@/components/projects/MyProjectsLink";
 import TiltIcon from "@/components/ui/TiltIcon";
 import { API_URL } from "@/lib/config";
@@ -15,7 +15,8 @@ async function getProjects(searchParams) {
   if (searchParams.lifecycleStage) params.set("lifecycleStage", searchParams.lifecycleStage);
   if (searchParams.originType) params.set("originType", searchParams.originType);
   if (searchParams.sort) params.set("sort", searchParams.sort);
-  params.set("limit", "24");
+  params.set("page", "1");
+  params.set("limit", "15");
   try {
     const response = await fetch(`${API_URL}/projects?${params}`, { cache: "no-store" });
     if (!response.ok) return { projects: [], pagination: null, facets: null };
@@ -28,7 +29,7 @@ async function getProjects(searchParams) {
 
 export default async function StartupsPage({ searchParams }) {
   const query = await searchParams;
-  const { projects, facets } = await getProjects(query);
+  const { projects, pagination, facets } = await getProjects(query);
 
   return (
     <main className="min-w-0 overflow-x-clip">
@@ -59,29 +60,11 @@ export default async function StartupsPage({ searchParams }) {
       <section className="mx-auto w-full max-w-7xl min-w-0 px-3 py-5 sm:px-5 sm:py-8 md:px-8">
         <StartupsFilterBar query={query} facets={facets} />
 
-        {projects.length ? (
-          <div className="mt-5 grid w-full grid-cols-1 gap-4 sm:mt-7 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project._id} project={project} />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-slate-50 py-16 text-center">
-            <TiltIcon iconName="Search" className="mx-auto text-slate-400" />
-            <p className="mt-3 font-semibold text-slate-900">No matching startups found</p>
-            <p className="mt-2 text-sm text-slate-500">
-              Try clearing a filter or register a new startup on Investor Ally.
-            </p>
-            <div className="mt-5 flex justify-center gap-3">
-              <Link href="/startups" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">
-                Reset filters
-              </Link>
-              <Link href="/submit-startup" className="rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white">
-                Register Startup
-              </Link>
-            </div>
-          </div>
-        )}
+        <StartupsInfiniteGrid
+          initialProjects={projects}
+          initialPagination={pagination}
+          query={query}
+        />
       </section>
       <PublicFooter />
     </main>
